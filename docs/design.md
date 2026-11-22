@@ -1,0 +1,312 @@
+# 麻雀ゲーム 設計書(C#)
+
+Nov 11, 2026 · @がわとね
+
+## 1. 概要と目的
+
+本書は、C#で実装する日本式リーチ麻雀(四人打ち・東南戦)の設計をまとめたものである。ルールエンジンをUIから切り離した純粋なC#ライブラリとして作り、ブラウザ(Blazor WebAssembly)とコンソールのどちらからでも使え、将来はUnity・WPFにも載せ替えられる構成を目指す。
+
+- **対象**: 四人打ち、東風戦/東南戦、1人+CPU3人でのオフライン対戦(ブラウザ上で動作)
+- **スコープ外(初期版)**: 三麻、オンライン対戦、牌譜再生、成績保存
+- **前提**: .NET 8以降、C# 12。ゲームロジックは外部ライブラリに依存しない。公開は静的ファイルのみで、GitHub Pagesなど無料のホスティングに置く
+
+| 用語 | 意味 |
+| --- | --- |
+| 局 | 東1局、東2局のような1回の配牌から和了/流局まで |
+| 副露 | チー・ポン・カン(明槓)で他家の牌をもらい公開すること |
+| 面子 | 順子(連続3枚)または刻子(同種3枚) |
+| 向聴数 | 聴牌(テンパイ)まであと何枚必要かを表す数。0が聴牌 |
+
+## 2. 要件とルール設定
+
+初期版は「標準的なリーチ麻雀を最後まで遊べること」を要件とし、細かいルールは `RuleSet` クラスの設定値で切り替える。
+
+**機能要件**
+
+- 配牌、ツモ、打牌、鳴き(チー・ポン・大明槓)、暗槓・加槓、リーチ
+- ロン・ツモ和了、流局(荒牌平局、四風連打、九種九牌など)、連荘
+- 役判定、符計算、点数計算(ドラ・裏ドラ・赤ドラ含む)
+- CPU 3人の自動打牌、局・半荘の進行と結果表示
+
+**非機能要件**
+
+- 和了判定は1回あたり1ms未満(AIが毎打牌で数百回呼ぶため)
+- 乱数シードを固定すれば同じ牌山を再現できる(テスト・牌譜用)
+- ロジック部は `Console` や `UnityEngine` を一切参照しない
+
+**ルール設定(RuleSet)**
+
+| 項目 | 既定値 | 備考 |
+| --- | --- | --- |
+| 持ち点/返し点 | 25000 / 30000 |  |
+| 赤ドラ | 各色1枚(計3枚) | 0枚にも設定可 |
+| 喰いタン | あり |  |
+| 後付け | あり |  |
+| 西入・サドンデス | なし | 南4局終了で打ち切り |
+| 流し満貫 | あり |  |
+| ダブロン・トリプルロン | ダブロンのみ | 頭ハネも選択可 |
+
+## 3. 技術スタックと全体アーキテクチャ
+
+プロジェクトは層ごとに分け、依存は上から下の一方向にする。ルールを持つ Core はどのプロジェクトも参照しない。
+
+| 項目 | 採用 | 理由 |
+| --- | --- | --- |
+| 言語/ランタイム | C# 12 / .NET 8 | ブラウザ版・コンソール版で最新の構文を使える |
+| ブラウザ対応 | Blazor WebAssembly | C#のままブラウザで動かせ、Core/Engine/AIを無改造で再利用できる |
+| 公開先 | GitHub Pages(無料) | サーバー処理が不要で、静的ファイルを置くだけで公開できる。Cloudflare Pagesでも可 |
+| 将来のUnity対応 | Core/Engine/AIを `netstandard2.1` でも出力 | 必要になった時点で追加。その場合 `record struct` は `readonly struct` に置き換える |
+| DI | `Microsoft.Extensions.DependencyInjection` | 役(`IYaku`)とAIの差し替えに使う |
+| テスト | xUnit + FsCheck | 4章以降の判定ロジックを表形式のテストで網羅する |
+
+**プロジェクト構成(4層、依存は一方向)**
+
+```text
+UI層      Mahjong.Console / Mahjong.Web(Blazor)
+            │ IGameObserver でイベント購読
+            ▼
+Engine層  Mahjong.Engine(局の進行・ステートマシン)
+            │ IPlayerAgent 経由で問い合わせ
+            ▼
+AI層      Mahjong.AI(Random / Efficiency / Defensive)
+            │
+            ▼
+Core層    Mahjong.Core(牌・手牌・ルール・役・点数。依存なし)
+```
+
+UIはEngineのイベントを購読し、EngineはAIを `IPlayerAgent` 経由で呼ぶ。Coreだけで和了判定やAI同士の自動対戦ができるので、UIなしでテストできる。
+
+## 4. ドメインモデル
+
+牌は136枚を `0〜135` のIDで管理し、種類(34種)は `ID / 4` で求める。手牌の計算は34要素のカウント配列に落として行い、和了判定と向聴数計算を高速にする。値は不変(`record struct`)にして、副作用をGameStateに集約する。
+
+| 型 | 役割 | 主なメンバー |
+| --- | --- | --- |
+| `Tile` | 牌1枚(不変) | `Id`, `Kind`, `Suit`, `Number`, `IsRed` |
+| `TileKind` | 牌の種類34種 | 萬子/筒子/索子 各1〜9、風牌4、三元牌3 |
+| `Wall` | 牌山・王牌・ドラ表示牌 | `Draw()`, `DrawFromDeadWall()`, `RevealDora()` |
+| `Hand` | 手牌(閉じた牌+副露) | `Closed`, `Melds`, `Counts[34]`, `IsMenzen` |
+| `Meld` | 副露・槓 | `Type`, `Tiles`, `From`(誰から) |
+| `River` | 河(捨て牌の履歴) | `Discards`, `IsRiichiTile`, `IsTsumogiri` |
+| `Player` | 席・持ち点・手牌 | `Seat`, `Score`, `Hand`, `River`, `IsRiichi` |
+| `GameState` | 1局の全状態 | `Round`, `Dealer`, `Honba`, `Players`, `Wall` |
+
+```csharp
+public enum Suit { Man, Pin, Sou, Wind, Dragon }
+
+public readonly record struct Tile(int Id, bool IsRed = false)
+{
+    public int Kind => Id / 4;                       // 0..33
+    public Suit Suit => Kind switch
+    {
+        < 9 => Suit.Man, < 18 => Suit.Pin, < 27 => Suit.Sou,
+        < 31 => Suit.Wind, _ => Suit.Dragon
+    };
+    public int Number => Suit <= Suit.Sou ? Kind % 9 + 1 : 0;
+    public bool IsHonor => Kind >= 27;
+    public bool IsTerminal => Suit <= Suit.Sou && Number is 1 or 9;
+}
+
+public enum MeldType { Chi, Pon, Daiminkan, Ankan, Kakan }
+
+public sealed record Meld(MeldType Type, IReadOnlyList<Tile> Tiles, int FromSeat);
+
+public sealed class Hand
+{
+    public List<Tile> Closed { get; } = new();
+    public List<Meld> Melds { get; } = new();
+    public bool IsMenzen => Melds.All(m => m.Type == MeldType.Ankan);
+
+    public int[] ToCounts()                          // 34要素の枚数配列
+    {
+        var c = new int[34];
+        foreach (var t in Closed) c[t.Kind]++;
+        return c;
+    }
+}
+```
+
+> 実装メモ: `IsTerminal` の `Number is 1 or 9` は `&&` より優先されるパターンなので意図どおり動くが、読みやすさのため `(Number is 1 or 9)` と括弧を付けてもよい。
+
+## 5. ゲーム進行設計
+
+エンジンは1局を「状態と遷移」で表現するステートマシンとして実装する。状態ごとに「誰に何を問い合わせるか」が決まっているので、人間とAIを同じループで扱える。
+
+**1局の状態遷移(5状態)**
+
+```text
+配牌 → ツモ → 打牌選択 → **応答判定** → (全員パス)次の席のツモ
+          ▲        │              │
+          │        ├ ツモ和了 ─────┼→ 局終了
+          │        └ 暗槓・加槓 → 嶺上ツモ(ツモへ戻る)
+          │                       ├ ロン → 局終了
+          └──── ポン・チー・大明槓 → 打牌選択(大明槓は嶺上ツモ)
+                牌山が尽きる → 局終了(荒牌平局)
+```
+
+強調した「応答判定」は、打牌の直後に複数人の選択が競合する、最も複雑な状態である。暗槓・加槓のあとは嶺上牌をツモして「ツモ」状態に戻る。
+
+**応答判定の処理順**
+
+1. 打牌された牌に対し、他の3家全員に「ロン・ポン・大明槓・チー・パス」の選択肢を求める(合法なものだけ提示)
+2. 優先順位は **ロン > ポン・カン > チー** とする。ロンは複数人が同時に宣言した場合、RuleSet に従いダブロンまたは頭ハネとする
+3. 全員がパスなら次の席のツモへ。リーチ中のプレイヤーはツモ切りと暗槓しかできないよう、合法手の生成で制限する
+
+**流局と連荘**
+
+| 終了原因 | 親 | 本場 |
+| --- | --- | --- |
+| 親が和了 | 連荘 | +1 |
+| 子が和了 | 親交代 | 0にリセット |
+| 荒牌平局(親が聴牌) | 連荘 | +1 |
+| 荒牌平局(親がノーテン) | 親交代 | +1 |
+| 途中流局(九種九牌など) | 連荘 | +1 |
+
+## 6. 和了判定・役・点数計算
+
+和了判定は「牌種ごとの枚数配列に対する再帰的な面子分解」で行い、**分解結果をすべて列挙**する。同じ手牌でも分解が複数ある場合(三色同順と一盃口など)があり、点数が最大になる分解を採用するためである。
+
+**処理の流れ**
+
+1. 七対子・国士無双の特殊形を先に判定する
+2. 雀頭候補(2枚以上ある牌種)を1つ決め、残りを刻子/順子で再帰分解する
+3. 副露済みの面子を足して、4面子+1雀頭の分解結果を得る
+4. 分解ごとに役・符・翻を計算し、点数が最大のものを採用する
+
+```csharp
+public interface IYaku
+{
+    string Name { get; }
+    // 成立していれば翻数を返す(0なら不成立)。副露で下がる役は ctx.IsMenzen を見る
+    int Evaluate(WinContext ctx, Decomposition d);
+}
+
+public sealed record WinContext(
+    Hand Hand, Tile WinTile, bool IsTsumo, bool IsRiichi, bool IsIppatsu,
+    TileKind RoundWind, TileKind SeatWind, IReadOnlyList<TileKind> Doras);
+
+public sealed class ScoreCalculator
+{
+    private readonly IReadOnlyList<IYaku> _yakus;
+    public ScoreCalculator(IEnumerable<IYaku> yakus) => _yakus = yakus.ToList();
+
+    public ScoreResult Calculate(WinContext ctx)
+    {
+        ScoreResult? best = null;
+        foreach (var d in HandDecomposer.Enumerate(ctx.Hand))
+        {
+            int han = _yakus.Sum(y => y.Evaluate(ctx, d)) + DoraCounter.Count(ctx);
+            int fu = FuCalculator.Calculate(ctx, d);
+            var r = ScoreTable.From(han, fu, ctx.IsTsumo);
+            if (best is null || r.Payment > best.Payment) best = r;
+        }
+        return best ?? ScoreResult.None;
+    }
+}
+```
+
+> 実装メモ: 役が0翻(ドラのみ)の場合は和了不可として扱うこと。上の疑似コードではドラを足す前に役の翻数が1以上かを確認する必要がある。
+
+役は1つ1つを `IYaku` 実装として独立させ、DIで登録する。ローカル役の追加や、ルール設定による有効/無効の切り替えを、既存コードを触らずに行うためである。
+
+**点数計算式**(基本点から支払い額まで)
+
+```latex
+\text{基本点} = \text{符} \times 2^{\,\text{翻}+2} \quad (\text{満貫は2000で打ち切り})
+```
+
+ロンの支払いは、子の和了で基本点×4、親の和了で基本点×6。ツモの支払いは、子の和了で親が基本点×2・他の子が基本点×1、親の和了で3人とも基本点×2。いずれも100点単位に切り上げる。基本点が2000を超える手は満貫以上の固定点とする。
+
+## 7. AI(CPUプレイヤー)設計
+
+AIは `IPlayerAgent` インターフェースの実装として差し替え可能にする。ゲームエンジンはAIの中身を知らず、「この状況で何をするか」だけを問い合わせる。
+
+```csharp
+public interface IPlayerAgent
+{
+    Tile ChooseDiscard(PlayerView view);                  // 打牌(リーチ宣言フラグ付き)
+    CallDecision ChooseCall(PlayerView view, CallOptions options); // 鳴き/ロン/パス
+    bool ShouldTsumoAgari(PlayerView view);
+}
+```
+
+`PlayerView` は、そのプレイヤーから見える情報(自分の手牌・全員の河・副露・ドラ表示牌)だけを含み、他家の手牌は渡さない。AIが不正に相手の手牌を読めないようにするためである。
+
+| 段階 | 戦略 | 内容 |
+| --- | --- | --- |
+| Lv1 | ランダム | 和了できれば和了、それ以外は合法手からランダム |
+| Lv2 | 牌効率 | 向聴数が最小になる打牌のうち、受け入れ枚数が最大のものを選ぶ |
+| Lv3 | 押し引き | リーチ者がいる場合、危険度の高い牌を避け、手が遅ければオリる |
+
+**Lv2の打牌選択**: 各打牌候補について打牌後の向聴数と有効牌の残り枚数を求め、「向聴数が小さい→受け入れ枚数が多い→孤立した字牌・端牌を先に切る」の順で比較する。向聴数は面子手・七対子・国士の3つを別々に計算して最小値を取る。
+
+**Lv3の危険度**: 現物(相手の河にある牌)を最も安全とし、次に筋、スジ・壁、字牌の枚数で段階づけする。初期版はこのルールベースで十分で、強化する場合は牌譜データからの学習へ置き換える。
+
+> 実装メモ: 8章の方針(人間の入力待ちを `async Task` で表す)に合わせ、実装時は `IPlayerAgent` の各メソッドを `Task<T>` / `ValueTask<T>` を返す形にする。
+
+## 8. UI・入出力設計
+
+UIはコアライブラリを呼び出すだけの薄い層にする。コアは「状態の変化」をイベントとして発行し、UIはそれを購読して描画する。人間プレイヤーの入力待ちは `IPlayerAgent` の非同期実装(`async Task`)として表現し、UI側が操作を完了させるまでエンジンが待つ。
+
+```csharp
+public abstract record GameEvent;
+public record TileDrawn(int Seat, Tile? Tile) : GameEvent;       // 他家のツモ牌は null
+public record TileDiscarded(int Seat, Tile Tile, bool Riichi) : GameEvent;
+public record MeldDeclared(int Seat, Meld Meld) : GameEvent;
+public record RoundEnded(RoundResult Result) : GameEvent;
+
+public interface IGameObserver
+{
+    void OnEvent(GameEvent e);
+}
+```
+
+| UI | 用途 | 方針 |
+| --- | --- | --- |
+| コンソール | 開発初期の動作確認、AI同士の自動対戦 | 最初に作る。牌は `1m 2p 東 中` のような文字で表示 |
+| Blazor WebAssembly | 製品版(ブラウザ) | コアをプロジェクト参照し、`IGameObserver` を実装したコンポーネントで描画。牌はHTML/CSSまたはSVGで表示 |
+| Unity / WPF | 将来の拡張 | コアをそのまま取り込み、`IGameObserver` で描画する |
+
+コンソール版でAI4人の対戦を1万半荘まわせるようにしておくと、AIの強さ比較とバグ発見に使える。
+
+**ブラウザ版(Blazor WebAssembly)の注意点**
+
+- ブラウザはシングルスレッドで動く。AIの思考中に画面が固まらないよう、打牌ごとに `await Task.Yield()` を挟み、重い計算は小分けにする
+- 人間の入力待ちは `TaskCompletionSource` で表し、牌のクリックで完了させる
+- 初回は.NETランタイムごと読み込むため数MBかかる。読み込み中の表示を用意する
+- 公開は `dotnet publish` の出力(静的ファイル)をGitHub Pagesなどに置くだけで、費用は0円
+
+## 9. テスト・ディレクトリ構成・マイルストーン
+
+**テスト戦略**
+
+- **単体テスト(xUnit)**: 役判定・符計算・向聴数は、既知の手牌と正解点数の組を表にして `[Theory]` で網羅する。役1つにつき成立/不成立の例を最低2件
+- **プロパティテスト(FsCheck)**: ランダム手牌で「和了形なら向聴数が -1」「牌の総数は常に136」などの不変条件を検証
+- **シミュレーションテスト**: シード固定でAI4人を数千半荘まわし、点数の合計が常に10万点・例外なしで終了することを確認
+
+**ソリューション構成**
+
+```text
+Mahjong.sln
+├─ src/
+│   ├─ Mahjong.Core/        # 牌・手牌・牌山・ルール・役・点数・IPlayerAgent(依存なし)
+│   ├─ Mahjong.Engine/      # 局の進行、ステートマシン、イベント発行
+│   ├─ Mahjong.AI/          # IPlayerAgent の実装(Random, Efficiency, Defensive)
+│   ├─ Mahjong.Console/     # コンソールUI
+│   └─ Mahjong.Web/         # Blazor WebAssembly(ブラウザ版)
+└─ tests/
+    ├─ Mahjong.Core.Tests/
+    └─ Mahjong.Engine.Tests/
+```
+
+**マイルストーン**
+
+| 順 | 内容 | 完了条件 |
+| --- | --- | --- |
+| M1 | Core: 牌・手牌・和了判定・向聴数 | 七対子/国士を含む判定テストが通る |
+| M2 | Core: 役・符・点数計算 | 全役の成立/不成立テストが通る |
+| M3 | Engine: 1局の進行と鳴き・流局 | AIなしで牌譜どおりの局を再現できる |
+| M4 | AI Lv1/Lv2 + コンソールUI | 人間1人+CPU3人で半荘を最後まで遊べる |
+| M5 | AI Lv3、ブラウザ版(Blazor) | 押し引きが働き、ブラウザで半荘を遊べる(GitHub Pagesで公開) |
+
+**今後の拡張**: Unity/WPF版、三人麻雀、オンライン対戦(イベントのシリアライズ。対戦サーバーが必要になるため、ここから費用が発生しうる)、牌譜保存・再生、成績統計。
