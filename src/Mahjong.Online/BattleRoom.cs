@@ -98,6 +98,7 @@ public sealed class BattleRoom
     private BattleEffect? _effect;
     private int _effectId;
     private readonly List<string> _log = new();
+    private string[]? _endOfRoundLog;   // 局が終わった時点の出来事(結果を出している間に見せる)
     private int _seed;
     private string? _error;
 
@@ -419,6 +420,7 @@ public sealed class BattleRoom
                     break;
                 case RoundEnded end:
                     for (int s = 0; s < _engine!.State.PlayerCount; s++) _endOfRoundViews[s] = PlayerView.Create(_engine.State, s);
+                    _endOfRoundLog = _log.ToArray();
                     _scoresBeforeRound = _scores.ToArray();
                     for (int i = 0; i < end.Result.ScoreDeltas.Count; i++) _scores[i] += end.Result.ScoreDeltas[i];
                     _roundResult = end.Result;
@@ -552,7 +554,8 @@ public sealed class BattleRoom
             FinalResult = _finalResult is null ? null : rot.Game(_finalResult),
             IsRunning = IsPlaying,
             WaitingForOthers = m.IsReady && _roundResult is not null,
-            Log = _log.ToArray(),
+            // 局の結果を出している間は、局が終わった時点の出来事(エンジンは次の局の配牌まで進み「東2局 開始」に変わるため)
+            Log = _roundResult is not null && _endOfRoundLog is not null ? _endOfRoundLog : _log.ToArray(),
             Effect = _effect is null ? null : _effect with { Seat = _effect.Seat < 0 ? -1 : rot.Rel(_effect.Seat) },
             Seed = _seed,
             Error = _error,

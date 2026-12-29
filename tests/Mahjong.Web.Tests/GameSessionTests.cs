@@ -93,6 +93,25 @@ public class GameSessionTests
         Assert.Null(session.Error);
         Assert.Equal(105000, session.FinalResult!.FinalScores.Sum());
     }
+
+    [Fact]
+    public async Task 局の結果を出している間の出来事は終わった局のまま()
+    {
+        var session = CreateSession();
+        session.Changed += () =>
+        {
+            var human = session.Human;
+            if (human?.Turn is { } o) human.Submit(o.CanTsumo ? TurnAction.Tsumo() : TurnAction.Discard(o.Discards[^1]));
+            else if (human?.Call is { } c) human.Submit(CallDecision.Pass);
+        };
+        _ = session.StartAsync(GameLength.Tonpuu, AiLevel.Efficiency, seed: 7);
+        for (int i = 0; i < 200 && session.RoundResult is null; i++) await Task.Delay(50);
+        Assert.NotNull(session.RoundResult);
+        await Task.Delay(300);   // エンジンは次の局の配牌まで進む
+        var log = ((IGameSession)session).Log;
+        Assert.StartsWith("東1局", log[0]);
+        session.Quit();
+    }
     [Fact]
     public async Task 局の結果を表示している間は次の局に進まない()
     {

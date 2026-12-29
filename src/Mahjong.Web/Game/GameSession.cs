@@ -20,7 +20,9 @@ public sealed class GameSession(AgentFactory factory, ScoreCalculator calculator
     public CallOptions? Call => Human?.Call;
     public void Submit(TurnAction action) => Human?.Submit(action);
     public void Submit(CallDecision decision) => Human?.Submit(decision);
-    IReadOnlyList<string> IGameSession.Log => Log;
+    // 局の結果を出している間は、局が終わった時点の出来事を見せる(エンジンは次の局の配牌まで先に進み、「東2局 開始」に変わってしまうため)
+    IReadOnlyList<string> IGameSession.Log => RoundResult is not null && _endOfRoundLog is not null ? _endOfRoundLog : Log;
+    private IReadOnlyList<string>? _endOfRoundLog;
     public DateTime? Deadline => null;   // ひとりで遊ぶときは制限時間なし
     public int TimeLimitSeconds => 0;
     public bool WaitingForOthers => false;
@@ -209,6 +211,7 @@ public sealed class GameSession(AgentFactory factory, ScoreCalculator calculator
                 break;
             case RoundEnded end:
                 _endOfRoundView = PlayerView.Create(Engine!.State, 0);
+                _endOfRoundLog = Log.ToArray();
                 ScoresBeforeRound = _scores.ToArray();
                 for (int i = 0; i < end.Result.ScoreDeltas.Count; i++) _scores[i] += end.Result.ScoreDeltas[i];
                 RoundResult = end.Result;
