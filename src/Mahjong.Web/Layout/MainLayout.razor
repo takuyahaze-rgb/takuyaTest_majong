@@ -4,8 +4,10 @@
 @inject SoundBus Sounds
 
 @* 画面のどこかが押されたら、対局中の音を鳴らしてよい状態にする(iPhone 用。SoundBus)。
+   鳴らしてよい状態になるまで、押すたびに試す。止まった BGM もここで流し直す。
+   ボタンの中には押したことを外に伝えない(stopPropagation)ものがあるので、指を離したとき(touchend)でも試す。
    display: contents なので、この枠は見た目に影響しない *@
-<div class="app-root" @onclick="Sounds.Unlock">
+<div class="app-root" @onclick="Sounds.OnTap" @ontouchend="Sounds.OnTap">
     @Body
 </div>
 <SoundPlayer />

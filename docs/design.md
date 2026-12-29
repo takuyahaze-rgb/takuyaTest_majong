@@ -333,7 +333,12 @@ public interface IGameObserver
 - 流れ: `GameSession.OnEvent` が出来事を受けて `Effect`(`EffectInfo`: 連番Id・名前・席・大きい演出か)を設定する → `EffectView` コンポーネントが Id ごとに要素を作り直して CSS アニメーションを出し、音は `SoundBus.Play` に頼む。手書きの JavaScript は使わない
 - 鳴き・リーチは宣言した席の側(自分=下、下家=右、対面=上、上家=左)に約1.2秒。和了・流局は卓の中央に大きく出し、`ResultDelayMs`(1.5秒)待ってから結果ダイアログを出す(`IsResultReady`)
 - 卓の右上の「音 ON/OFF」ボタンで掛け声を止められる
-- 音の鳴らし方(`Game/SoundBus.cs`・`Components/SoundPlayer.razor`): iPhone・iPad の Safari は、画面をタップしたときに一度鳴らした `<audio>` 要素でないと、あとから自動で鳴らすのを許さない。音ごとに `<audio autoplay>` を作り直すやり方では、1 試合目は鳴っても、そのうちリーチ・ポンなどの声が鳴らなくなっていた。そこで、`MainLayout` に `<audio>` を 4 つだけずっと置いておき(`SoundPlayer`)、画面のどこかを最初にタップしたとき(`MainLayout` の `@onclick` → `SoundBus.Unlock`)に、4 つとも無音の `sounds/silence.wav`(0.05 秒)で鳴らして使えるようにする。掛け声・役の読み上げ・カウントダウン・ヒロインのハートの一言は `SoundBus.Play(ファイル)` で頼み、`SoundPlayer` が 4 つを順番に使い回して `src` を差し替え、ブラウザに元からある `HTMLMediaElement.prototype.load`・`play` を JS 相互運用で呼んで鳴らす(重なる音は別の要素で鳴るので、途中で切れない)。自己紹介・選んだときのセリフ・告白の声は、タップした直後に鳴る(告白のオートは鳴り終わりを使う)ので、いまも `<audio autoplay>` のまま
+- 音の鳴らし方(`Game/SoundBus.cs`・`Game/SoundPool.cs`・`Components/SoundPlayer.razor`): iPhone・iPad の Safari は、画面をタップしたときに一度鳴らした `<audio>` 要素でないと、あとから自動で鳴らすのを許さない。音ごとに `<audio autoplay>` を作り直すやり方では、1 試合目は鳴っても、そのうちリーチ・ポンなどの声が鳴らなくなっていた。そこで、`MainLayout` に音の `<audio>` を 6 つと BGM 用を 1 つだけずっと置いておき(`SoundPlayer`)、使っていない要素には無音の `sounds/silence.wav`(0.05 秒)を入れておく。画面をタップしたとき(`MainLayout` の `@onclick`・`@ontouchend` → `SoundBus.OnTap`。押したことを外に伝えないボタンがあるので指を離したときも)に、空いている要素で無音を鳴らして使えるようにする。1 回目に失敗しても(鳴らせたと分かるまで)タップのたびに試す
+  - 鳴らし方: 掛け声・役の読み上げ・カウントダウン・ヒロインのハートの一言・告白のセリフは `SoundBus.Play(ファイル, 鳴り終わったとき)` で頼む(止めるための番号を返す。`SoundBus.Stop(番号)`)。`SoundPlayer` は空いている要素を選んで(`SoundPool`。全部使っていたら、いちばん前に鳴らし始めた要素)`src` を差し替え、ブラウザに元からある `HTMLMediaElement.prototype.load`・`play`・`pause` を JS 相互運用で呼んで鳴らす。鳴っている声は空きにならないので、次の音(持ち時間のカチカチなど)で途中で切れない。鳴り終わった(`ended`)・鳴らせなかった要素は空きに戻し、無音を入れ直す(タップしたときに前の音が鳴らないように)。前の音の「鳴り終わった」が、あとから入れた音を鳴らす前に届いても取り違えないよう、要素ごとに番号札を付けて今の札の知らせだけを受け付ける
+  - 同時に頼んだ音は、待たずにいっしょに鳴らし始める(BGM の曲の読み込みや、ほかの音の始まりを待つと、ポン・リーチの声が遅れるため)
+  - 告白のセリフ: 「オート」ではタップせずに次のセリフへ進むので、`<audio autoplay>` では iPhone で鳴らないことがある。そのため `SoundBus` で鳴らし、鳴り終わりの知らせで次のセリフへ進む。タップで次へ進んだとき・場面を閉じたときは、前のセリフの声を止める
+  - 自己紹介・選んだときのセリフ・管理者画面の試聴は、タップした処理の中で `<audio autoplay>` を作るので(Blazor はタップの処理の中で画面を書き換える)、いまもそのまま
+  - 確かめられないこと: iPhone で BGM と声を同時に流せるか、電話などで音が止められたあとにまた鳴るかは、テストでは確かめられないので実機で確かめる
 - 対局中の BGM: 管理者画面の「BGM」で曲を選ぶと、URL の設定の `bgm=` に入る(`BgmSettings`。「なし」`none` が既定で、指定なし・知らない値もなし。そのときは付けない)。URL 管理画面でも発行済みの URL の BGM を変えられる(`ShareLinks.WithBgm`)。管理者画面で曲を押すと試聴でき、「なし」で止まる。曲は `wwwroot/sounds/bgm/` に置き(元のファイルは素材フォルダ `BGM/`。アプリには英数字の名前で写す)、曲を増やすときは `BgmSettings.All` に 1 行足す。いまは「君だけの風景」(`kimidake`、`sounds/bgm/kimidake_no_fukei.mp3`)だけ。対局画面を出しているあいだだけ流し(`Home` が描き直すたびに `SoundBus.SetBgm` で合わせる。同じ曲なら最初からにはしない)、曲の最後まで流れたら最初から繰り返す(`<audio loop>`)。告白の場面では声が聞こえるように止め、開始画面に戻ったときと、ほかの画面に移ったときも止める。BGM を選んだ URL では、対局画面の右上に「BGM ON/OFF」ボタンを出し、遊ぶ人が止められる(ページを開いているあいだ覚えておく。「音 ON/OFF」とは別)。BGM は `SoundPlayer` の BGM 用の `<audio>` 1 つで流し、最初のタップで掛け声の部品と一緒に鳴らしてよい状態にする。掛け声が聞こえるよう音量を 0.35 にする(ブラウザに元からある `Reflect.set` で `volume` を変える。iPhone・iPad は音量を変えられないので、元の大きさで流れる)
 - 掛け声は開発用ツール `tools/VoiceGen`(C#、Windows 専用)で作る。Windows の日本語音声合成で読み上げ、短い効果音と重ねて WAV に書き出す。作り直すときは `dotnet run --project tools/VoiceGen`。ツールはソリューションに含めない(GitHub Actions の Linux ビルドに影響させないため)
 - バトルスタートの画像は開発用ツール `tools/EffectGen`(C#、Windows 専用)で描く。ほかの演出と同じ「黒い筆の帯+縁取りした太い文字」の調子で、Windows のフォント(HG創英角ゴシックUB)を PNG に焼き込むため、スマホのフォントに左右されない。作り直すときは `dotnet run --project tools/EffectGen`(これもソリューション外)
@@ -386,7 +391,7 @@ public interface IGameObserver
   - 自分が和了した局(ダブロンで他家と同時の場合も含む)ごとに、好感度(ハート)が1つ増える。最大5個。結果ダイアログに「好感度アップ!」とハート、女の子の一言を出す。対局中は卓の左に女の子とハートを表示する
   - 絵は `HerionImage/`(元画像。素材としてリポジトリで管理する)から開発用ツール `tools/ImagePrep`(C#、Windows 専用、ソリューション外)で切り抜き・縮小し、`wwwroot/images/heroine/` に JPEG で置く(元は 1 枚 2〜4MB、加工後は全部で約 1.6MB)。`girls/` は顔(アイコン画像を4分割したもので、分割した原寸の PNG は `HerionImage/icon/icon_{ID}.png` にも保存する)、`backgrounds/` は開始画面の背景、`pictures/` はご褒美の絵(夕暮れの絵 2 枚)、`specials/` は告白で手に入る特別な画像
   - 開始画面の背景は開くたびに `HeroinePictures.Backgrounds` からランダムに選ぶ。好感度が上がったときは、結果ダイアログに `HeroinePictures.Rewards` からランダムに選んだご褒美の絵を出す
-  - 告白: 自分が和了した局でハートが5個になっていて、まだ告白されていなければ(`AffectionStore.ShouldConfess`)、結果ダイアログに「……の様子が、なんだかおかしい?」と出し、「次へ」で告白の場面(`ConfessionView`)を全画面で出す。呼び出された場面の地の文 → 告白セリフ(4 行。タップで 1 行ずつ進み、行ごとに音声を流す。セリフの枠の右上の「オート」を押すと、音声が終わったら(`<audio>` の ended)0.7 秒おいて次のセリフへ自動で進む。音が OFF のとき・地の文・音声が鳴り終わってから押したときは、文字の長さから読み終わるころを見積もって進む)→「特別な画像を手に入れた!」と画像を並べる。「対局に戻る」で告白済みを保存して次の局へ進む
+  - 告白: 自分が和了した局でハートが5個になっていて、まだ告白されていなければ(`AffectionStore.ShouldConfess`)、結果ダイアログに「……の様子が、なんだかおかしい?」と出し、「次へ」で告白の場面(`ConfessionView`)を全画面で出す。呼び出された場面の地の文 → 告白セリフ(4 行。タップで 1 行ずつ進み、行ごとに音声を流す。セリフの枠の右上の「オート」を押すと、音声が終わったら(`SoundBus` の鳴り終わりの知らせ)0.7 秒おいて次のセリフへ自動で進む。音が OFF のとき・地の文・音声が鳴り終わってから押したときは、文字の長さから読み終わるころを見積もって進む)→「特別な画像を手に入れた!」と画像を並べる。「対局に戻る」で告白済みを保存して次の局へ進む
   - 特別な画像: `HerionImage/Nichijou` の 3 枚のシート(四重奏・キャラクターシート・玲奈の表情シート)を `tools/ImagePrep` でヒロインごとに切り分け、`wwwroot/images/heroine/specials/{ID}_{番号}.jpg`(幅 700 以下)に置く。切り分けた原寸の PNG は `HerionImage/Nichijou/split_{ID}_{番号}.png` にも保存する。使う画像は `Heroine.SpecialNumbers` で番号を指定し、並びの 1 枚目を告白の場面に使う。玲奈 7 枚(1〜7)・美羽 2 枚(1・2)・美月 1 枚(2)・ひより 1 枚(2)。四重奏から切り出した美月の 1 番(シートでは「氷見 美桜」)とひよりの 1 番(「宮下 ひより」と書かれた別の子)は、見た目も名前も別の子なので使わない(ファイルは残してある)
   - アルバム: 開始画面の「📖 アルバム」で開く(`AlbumView`)。ヒロインごとのタブで切り替え、告白済みの子は特別な画像を一覧でき、告白をもう一度見られる。告白前の子は鍵付きで、見られる枚数と条件を出す。最初は選んでいる子(見られなければ見られる子)のタブを開く。画像をタップすると全画面で大きく表示し、左右にスワイプ(マウスはドラッグ、‹ › ボタンも可)で前後の画像へ進む。スワイプは Blazor のポインターイベントで指の移動量を追い、画像を並べた帯をずらして表示する(50px 以上動かしたら次へ。JavaScript は使わない)。告白済みの子はカードに 💌 が付く
   - 告白の音声: `tools/VoiceGen` が `Heroine.cs` をそのまま読み込み(ファイルをリンクしてコンパイルする。セリフを二重管理しない)、Windows の新しい音声合成(OneCore。`Windows.Media.SpeechSynthesis`)で `wwwroot/sounds/confession/{ID}_{行番号}.wav` に書き出す。System.Speech では声を 1 種類しか選べないため、OneCore の声(玲奈・ひよりは Haruka、美月・美羽は Ayumi)と高さ・速さの組み合わせでヒロインごとに声を変える(玲奈: 少し高く甘く、美月: 低めで落ち着いて、ひより: 高く早口、美羽: 高めでとてもゆっくり)。読み間違えやすい言葉(美羽→みう など)は読み方を置き換えてから読ませる。このため VoiceGen の対象は `net9.0-windows10.0.19041.0`
@@ -414,6 +419,7 @@ public interface IGameObserver
 - **プロパティテスト(FsCheck)**: ランダム手牌で「和了形なら向聴数が -1」「牌の総数は常に136」などの不変条件を検証
 - **シミュレーションテスト**: シード固定でAI4人を数千半荘まわし、点数の合計が常に10万点・例外なしで終了することを確認
 - **ブラウザ版のテスト(`tests/Mahjong.Web.Tests`)**: 画面(Razor)そのものは動かさず、画面の裏の C# を確かめる
+  - 音の部品の使い回し: 鳴っている音の部品を次の音で使わないこと、前の音の知らせであとの音を取り違えないこと(`SoundPoolTests`)
   - URL の設定: 書き出し(`GameModes.ShareUrl`)と読み戻し(`Parse` 系)が合うこと、既定の値なら付けないこと、URL 管理画面で 1 つの設定だけを変えてもほかの設定が変わらないこと(`ShareLinksTests`・`VoiceSettingsTests`・`HeroineVoicesTests`・`BgmSettingsTests`・`TableSettingsTests`・`CpuSettingsTests`・`ModeSelectTests`)
   - 素材の入れ忘れ: 設定に書いた画像・音声・BGM のファイルが `wwwroot` にすべてあること(`HeroineAssetsTests` など)。声ごとに、役の読み上げが役を見せている時間のうちに言い終わること(WAV の長さを読む)
   - 対局の進み方: `GameSession` の待ち(結果の演出・局が変わるときの演出)、オート、ヒロインモードの好感度と告白、URL の好感度・告白済みを入れてから告白の場面まで(`GameSessionTests`・`AutoTsumogiriTests`・`HeroineModeTests`・`UrlAffectionTests`)
@@ -438,10 +444,10 @@ Mahjong.sln
 │   ├─ Mahjong.Console/     # コンソールUI
 │   ├─ Mahjong.Web/         # Blazor WebAssembly(ブラウザ版)
 │   │   ├─ Game/            # 画面の裏の C#(対局の進行 GameSession・対戦 BattleClient・URL の設定 ShareLinks・
-│   │   │                   #   声 VoiceSettings/HeroineVoices・BGM BgmSettings・雀卓 TableSettings・音の窓口 SoundBus・好感度 AffectionStore など)
+│   │   │                   #   声 VoiceSettings/HeroineVoices・BGM BgmSettings・雀卓 TableSettings・音の窓口 SoundBus と部品の帳簿 SoundPool・好感度 AffectionStore など)
 │   │   ├─ Components/      # 部品(演出 EffectView・結果 ResultReveal・局が変わる演出 RoundIntro・音 SoundPlayer・クレジット CreditsButton・告白 ConfessionView など)
 │   │   ├─ Pages/           # 画面(遊ぶ画面 Home・管理者画面 Admin・URL 管理画面 AdminLinks)
-│   │   ├─ Layout/          # MainLayout(最初のタップで音を鳴らせるようにし、SoundPlayer を置く)
+│   │   ├─ Layout/          # MainLayout(タップで音を鳴らせるようにし、SoundPlayer を置く)
 │   │   └─ wwwroot/         # 公開するファイル(links.json・css・images/{tiles,effects,yaku,heroine,tables}・
 │   │                       #   sounds/{掛け声,yaku,heroine,confession,voices/{zundamon,metan},bgm}・silence.wav)
 │   ├─ Mahjong.Online/      # 対戦モードの部屋・席の回転・制限時間付きのエージェント(ASP.NET に依存しない)

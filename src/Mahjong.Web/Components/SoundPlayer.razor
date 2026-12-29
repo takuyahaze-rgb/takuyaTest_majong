@@ -1,6 +1,6 @@
-@* 対局中の音を鳴らす部品(SoundBus)。<audio> を決まった数だけずっと置いておき、順番に使い回す。
-   再生はブラウザ標準の HTMLMediaElement の load・play を C# から直接呼ぶ(JavaScript は書かない)。
-   最初は無音(sounds/silence.wav)を入れておき、画面が押されたときに全部を一度鳴らして、iPhone でも「鳴らしてよい」状態にする。 *@
+@* 対局中の音を鳴らす部品(SoundBus)。<audio> を決まった数だけずっと置いておき、空いているものから使い回す(SoundPool)。
+   再生はブラウザ標準の HTMLMediaElement の load・play・pause を C# から直接呼ぶ(JavaScript は書かない)。
+   使っていない部品には無音(sounds/silence.wav)を入れておき、画面が押されたときに鳴らして、iPhone でも「鳴らしてよい」状態にする。 *@
 @using Mahjong.Web.Game
 @inject SoundBus Bus
 @inject IJSRuntime JS
@@ -10,62 +10,115 @@
     @for (int i = 0; i < PoolSize; i++)
     {
         int k = i;   // ラムダ式で使うため写しておく
-        <audio @ref="elements[k]" src="@sources[k]" preload="auto" playsinline></audio>
+        <audio @ref="elements[k]" src="@sources[k]" preload="auto" playsinline @onended="() => OnEnded(k)"></audio>
     }
     @* BGM 用(曲の最後まで流れたら最初に戻る。無音のあいだは繰り返さない) *@
     <audio @ref="bgmElement" src="@bgmSource" loop="@(bgmSource != Silence)" preload="auto" playsinline></audio>
 </div>
 
 @code {
-    /// <summary>使い回す部品の数(続けて鳴る音が前の音を切らないだけあればよい)。</summary>
-    public const int PoolSize = 4;
+    /// <summary>使い回す部品の数(掛け声・役の読み上げ・持ち時間の音・ヒロインの一言が重なっても足りるだけ)。</summary>
+    public const int PoolSize = 6;
 
-    private const string Silence = "sounds/silence.wav";
-
-    private readonly ElementReference[] elements = new ElementReference[PoolSize];
-    private readonly string[] sources = Enumerable.Repeat(Silence, PoolSize).ToArray();
-    private readonly List<int> pending = new();   // 描き直したあとに鳴らす部品
-    private int next;
-
-    protected override void OnInitialized()
-    {
-        Bus.PlayRequested += OnPlayRequested;
-        Bus.UnlockRequested += OnUnlockRequested;
-        Bus.BgmChanged += OnBgmChanged;
-    }
-
-    private void OnPlayRequested(string src) => _ = InvokeAsync(() =>
-    {
-        int i = next;
-        next = (next + 1) % PoolSize;
-        sources[i] = src;
-        if (!pending.Contains(i)) pending.Add(i);
-        StateHasChanged();   // src を書き換えてから(OnAfterRenderAsync で)鳴らす
-    });
-
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        if (bgmPending)
-        {
-            bgmPending = false;
-            await SetVolumeAsync(bgmElement, BgmVolume);
-            await PlayAsync(bgmElement, reload: true);
-        }
-        if (pending.Count == 0) return;
-        var toPlay = pending.ToArray();
-        pending.Clear();
-        foreach (int i in toPlay) await PlayAsync(elements[i], reload: true);
-    }
+    /// <summary>使っていない部品に入れておく無音。</summary>
+    public const string Silence = "sounds/silence.wav";
 
     /// <summary>BGM の音量(掛け声・役の読み上げが聞こえるように小さめ。iPhone・iPad は音量を変えられないので、そのままの大きさ)。</summary>
     private const double BgmVolume = 0.35;
 
+    private readonly ElementReference[] elements = new ElementReference[PoolSize];
+    private readonly string[] sources = Enumerable.Repeat(Silence, PoolSize).ToArray();
+    private readonly SoundPool pool = new(PoolSize);
+    private readonly (SoundRequest Request, long Ticket)?[] current = new (SoundRequest, long)?[PoolSize];   // 部品ごとの今の音
+    private readonly List<(int Index, long Ticket)> pending = new();   // 描き直したあとに鳴らす部品
+    private bool unlocked;   // 押したときに無音を鳴らせた(鳴らしてよい状態になった)
+
     private ElementReference bgmElement;
     private string bgmSource = Silence;
     private bool bgmPending;   // 描き直したあとに BGM を流し始める
+    private bool bgmPlaying;   // BGM が流れている(流せなかったら、次に押したときに流し直す)
+
+    protected override void OnInitialized()
+    {
+        Bus.PlayRequested += OnPlayRequested;
+        Bus.StopRequested += OnStopRequested;
+        Bus.Tapped += OnTapped;
+        Bus.BgmChanged += OnBgmChanged;
+    }
+
+    private void OnPlayRequested(SoundRequest request) => _ = InvokeAsync(() =>
+    {
+        var (i, ticket) = pool.Take();
+        sources[i] = request.Src;
+        current[i] = (request, ticket);
+        pending.Add((i, ticket));
+        StateHasChanged();   // src を書き換えてから(OnAfterRender で)鳴らす
+    });
+
+    /// <summary>その番号の音を止めて、部品を空きに戻す(まだ鳴らし始めていなければ鳴らさない)。</summary>
+    private void OnStopRequested(long id) => _ = InvokeAsync(async () =>
+    {
+        int i = Array.FindIndex(current, c => c?.Request.Id == id);
+        if (i < 0 || current[i] is not { } c || !pool.Release(i, c.Ticket)) return;
+        current[i] = null;
+        await CallAsync("HTMLMediaElement.prototype.pause.call", elements[i]);
+        Reset(i);
+    });
+
+    protected override void OnAfterRender(bool firstRender)
+    {
+        // 待たずに全部いっしょに鳴らし始める(BGM の読み込みや、ほかの音の始まりを待って声が遅れないように)
+        if (bgmPending)
+        {
+            bgmPending = false;
+            _ = StartBgmAsync();
+        }
+        if (pending.Count == 0) return;
+        var toPlay = pending.ToArray();
+        pending.Clear();
+        foreach (var (i, ticket) in toPlay) _ = PlayPooledAsync(i, ticket);
+    }
+
+    /// <summary>部品で音を鳴らす。鳴らせなかったら、部品を空きに戻す。</summary>
+    private async Task PlayPooledAsync(int i, long ticket)
+    {
+        if (!pool.IsCurrent(i, ticket)) return;   // 鳴らす前に止めた
+        bool ok = await PlayAsync(elements[i], reload: true);
+        if (ok) pool.Started(i, ticket);
+        else if (pool.Release(i, ticket))
+        {
+            current[i] = null;
+            Reset(i);
+        }
+    }
+
+    /// <summary>音が最後まで鳴った。部品を空きに戻し、無音を入れておく(押したときに前の音が鳴らないように)。</summary>
+    private void OnEnded(int i)
+    {
+        if (!pool.Ended(i)) return;
+        var ended = current[i]?.Request.Ended;
+        current[i] = null;
+        Reset(i);
+        ended?.Invoke();
+    }
+
+    private void Reset(int i)
+    {
+        sources[i] = Silence;
+        StateHasChanged();
+    }
+
+    private async Task StartBgmAsync()
+    {
+        await CallAsync("Reflect.set", bgmElement, "volume", BgmVolume);
+        string src = bgmSource;
+        bool ok = await PlayAsync(bgmElement, reload: true);
+        if (src == bgmSource && Bus.Bgm is not null) bgmPlaying = ok;
+    }
 
     private void OnBgmChanged(string? src) => _ = InvokeAsync(async () =>
     {
+        bgmPlaying = false;
         if (src is null)
         {
             bgmPending = false;
@@ -74,57 +127,66 @@
         }
         bgmSource = src;
         bgmPending = true;
-        StateHasChanged();   // src を書き換えてから(OnAfterRenderAsync で)流す
+        StateHasChanged();   // src を書き換えてから(OnAfterRender で)流す
     });
 
-    /// <summary>音量を変える(Reflect.set(要素, "volume", 音量) と同じ)。</summary>
-    private Task SetVolumeAsync(ElementReference element, double volume) => CallAsync("Reflect.set", element, "volume", volume);
+    /// <summary>
+    /// 画面が押された処理の中で呼ばれる(iPhone は、ここで鳴らした部品だけ、あとから自動で鳴らせる)。
+    /// 鳴らしてよい状態になるまで、押すたびに空いている部品で無音を鳴らす。BGM が流れていなければ流し直す。
+    /// </summary>
+    private void OnTapped()
+    {
+        if (!unlocked)
+        {
+            for (int i = 0; i < PoolSize; i++)
+                if (pool.IsFree(i) && sources[i] == Silence) _ = UnlockAsync(elements[i]);
+            if (Bus.Bgm is null && bgmSource == Silence) _ = PlayAsync(bgmElement, reload: false);
+        }
+        if (Bus.Bgm is not null && !bgmPlaying && !bgmPending) _ = RetryBgmAsync();
+    }
 
-    /// <summary>ブラウザに元からある関数を呼ぶ。呼べなかったとき(要素がまだ無い など)は何もしない。</summary>
-    private async Task CallAsync(string identifier, params object[] args)
+    private async Task UnlockAsync(ElementReference element)
+    {
+        if (await PlayAsync(element, reload: false)) unlocked = true;
+    }
+
+    private async Task RetryBgmAsync()
+    {
+        bool ok = await PlayAsync(bgmElement, reload: false);
+        if (Bus.Bgm is not null) bgmPlaying = ok;
+    }
+
+    /// <summary>その部品を鳴らす(reload なら最初から)。鳴らせたら true。鳴らせなかったとき(音が止められている など)は false。</summary>
+    private async Task<bool> PlayAsync(ElementReference element, bool reload)
+    {
+        // HTMLMediaElement.prototype.load.call(要素) と同じ(書き換えた src を読み込み直し、最初から鳴らす)
+        if (reload && !await CallAsync("HTMLMediaElement.prototype.load.call", element)) return false;
+        return await CallAsync("HTMLMediaElement.prototype.play.call", element);
+    }
+
+    /// <summary>ブラウザに元からある関数を呼ぶ。呼べたら true(要素がまだ無い・鳴らすのを止められた などは false)。</summary>
+    private async Task<bool> CallAsync(string identifier, params object[] args)
     {
         try
         {
             await JS.InvokeVoidAsync(identifier, args);
+            return true;
         }
         catch (JSException)
         {
+            return false;
         }
         catch (InvalidOperationException)
         {
-        }
-    }
-
-    /// <summary>画面が押された処理の中で呼ばれる。待たずに全部の部品を一度鳴らす(無音)。</summary>
-    private void OnUnlockRequested()
-    {
-        foreach (var e in elements) _ = PlayAsync(e, reload: false);
-        // BGM の部品も鳴らしてよい状態にする(押す前に BGM が決まっていて鳴らせなかったときは、ここで流れ始める)
-        if (Bus.Bgm is not null || bgmSource == Silence) _ = PlayAsync(bgmElement, reload: false);
-    }
-
-    /// <summary>その部品を最初から鳴らす。鳴らせなかったとき(音が止められている など)は何もしない。</summary>
-    private async Task PlayAsync(ElementReference element, bool reload)
-    {
-        try
-        {
-            // HTMLMediaElement.prototype.load.call(要素) と同じ(書き換えた src を読み込み直し、最初から鳴らす)
-            if (reload) await JS.InvokeVoidAsync("HTMLMediaElement.prototype.load.call", element);
-            await JS.InvokeVoidAsync("HTMLMediaElement.prototype.play.call", element);
-        }
-        catch (JSException)
-        {
-        }
-        catch (InvalidOperationException)
-        {
-            // 描く前に呼ばれた(要素がまだ無い)
+            return false;
         }
     }
 
     public void Dispose()
     {
         Bus.PlayRequested -= OnPlayRequested;
-        Bus.UnlockRequested -= OnUnlockRequested;
+        Bus.StopRequested -= OnStopRequested;
+        Bus.Tapped -= OnTapped;
         Bus.BgmChanged -= OnBgmChanged;
     }
 }

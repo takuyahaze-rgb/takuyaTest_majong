@@ -1,8 +1,11 @@
 @* ヒロインの告白の場面(全画面)。画面をタップするたびに次のセリフへ進み、セリフごとに音声を流す。
    セリフの右上の「オート」を押すと、音声が終わったら自動で次のセリフへ進む(音が OFF のときは文字の長さに合わせて待つ)。
    最後に「特別な画像を手に入れた!」と、手に入った画像を並べる。
-   音声は <audio autoplay> を @key で作り直して鳴らす(JavaScript は使わない)。 *@
+   音声は SoundBus(画面にずっと置いてある SoundPlayer)で鳴らす。オートでタップせずに次のセリフへ進んでも、iPhone で鳴るように。
+   次のセリフへ進んだら、前のセリフの音声は止める。 *@
 @using Mahjong.Web.Game
+@inject SoundBus Sounds
+@implements IDisposable
 
 <div class="confession" style="--heroine-color:@Heroine.Color" @onclick="Next">
     <img class="confession-picture" src="@Heroine.ConfessionImage" alt="" draggable="false" />
@@ -27,10 +30,6 @@
             <p>「@Heroine.ConfessionLines[step]」</p>
             <span class="next-mark">▼</span>
         </div>
-        @if (SoundOn)
-        {
-            <audio @key="@("voice" + step)" src="@(Voice?.Confession(step) ?? Heroine.ConfessionVoice(step))" autoplay @onended="OnVoiceEnded"></audio>
-        }
     }
     else
     {
@@ -69,8 +68,29 @@
     {
         if (step >= Heroine.ConfessionLines.Count) return;
         step++;
+        PlayVoice();
         if (auto) ScheduleFallback();
     }
+
+    private long? voiceId;   // 鳴らしているセリフの音声(SoundBus の番号)
+
+    /// <summary>前のセリフの音声を止めて、今のセリフの音声を鳴らす(ご褒美の画面では鳴らさない)。</summary>
+    private void PlayVoice()
+    {
+        StopVoice();
+        if (!SoundOn || step < 0 || step >= Heroine.ConfessionLines.Count) return;
+        int forStep = step;
+        voiceId = Sounds.Play(Voice?.Confession(step) ?? Heroine.ConfessionVoice(step),
+            ended: () => _ = InvokeAsync(() => OnVoiceEnded(forStep)));
+    }
+
+    private void StopVoice()
+    {
+        if (voiceId is { } id) Sounds.Stop(id);
+        voiceId = null;
+    }
+
+    public void Dispose() => StopVoice();
 
     private bool auto;   // セリフを自動で進めるか
 
@@ -87,9 +107,9 @@
     }
 
     /// <summary>音声が終わったら、少し間をおいて次のセリフへ。</summary>
-    private void OnVoiceEnded()
+    private void OnVoiceEnded(int forStep)
     {
-        if (auto) _ = AdvanceLaterAsync(step, 700);
+        if (auto && forStep == step) _ = AdvanceLaterAsync(step, 700);
     }
 
     /// <summary>
