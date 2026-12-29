@@ -38,23 +38,43 @@ public static class HeroineVoices
     /// <summary>その女の子で選べる声(標準の声は入らない)。</summary>
     public static IReadOnlyList<HeroineVoice> For(string heroineId) => All.Where(v => v.HeroineId == heroineId).ToArray();
 
-    /// <summary>URL の hvoice= の値(rena:metan,…)から、女の子ごとの声を読む(知らない女の子・声は無視して標準にする)。</summary>
+    /// <summary>標準の声を選んだことを URL に書くときの名前(rena:standard)。</summary>
+    public const string StandardId = "standard";
+
+    /// <summary>
+    /// URL で指定がないときのその女の子の声。オリジナルの声(四国めたん など)があればその声、無ければ null(標準の声)。
+    /// </summary>
+    public static HeroineVoice? DefaultFor(string heroineId) => For(heroineId).FirstOrDefault();
+
+    /// <summary>
+    /// URL の hvoice= の値(rena:metan,…)から、女の子ごとの声を読む。書いていない子は既定の声(<see cref="DefaultFor"/>)、
+    /// rena:standard のように standard と書いた子は標準の声(結果に入れない)。知らない女の子・声は無視する。
+    /// 結果には、標準以外の声を使う子だけが入る。
+    /// </summary>
     public static IReadOnlyDictionary<string, HeroineVoice> Parse(string? value)
     {
         var result = new Dictionary<string, HeroineVoice>();
+        foreach (var h in HeroineCatalog.All)
+            if (DefaultFor(h.Id) is { } d) result[h.Id] = d;
         foreach (var part in (value ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
             var kv = part.Split(':', 2, StringSplitOptions.TrimEntries);
             if (kv.Length != 2 || HeroineCatalog.Find(kv[0]) is not { } h) continue;
-            if (All.FirstOrDefault(v => v.HeroineId == h.Id && string.Equals(v.Id, kv[1], StringComparison.OrdinalIgnoreCase)) is { } voice)
+            if (string.Equals(kv[1], StandardId, StringComparison.OrdinalIgnoreCase)) result.Remove(h.Id);
+            else if (All.FirstOrDefault(v => v.HeroineId == h.Id && string.Equals(v.Id, kv[1], StringComparison.OrdinalIgnoreCase)) is { } voice)
                 result[h.Id] = voice;
         }
         return result;
     }
 
-    /// <summary>女の子ごとの声を URL の hvoice= の値にする(紹介の順に並べる。標準の子は入れない)。</summary>
+    /// <summary>
+    /// 女の子ごとの声を URL の hvoice= の値にする(紹介の順に並べる)。既定の声と同じ子は入れず、
+    /// 既定と違う子だけを入れる(標準の声にした子は rena:standard)。
+    /// </summary>
     public static string ToQuery(IReadOnlyDictionary<string, HeroineVoice>? voices) =>
         voices is null ? "" : string.Join(",", HeroineCatalog.All
-            .Where(h => voices.TryGetValue(h.Id, out var v) && v.HeroineId == h.Id)
-            .Select(h => $"{h.Id}:{voices[h.Id].Id}"));
+            .Where(h => For(h.Id).Count > 0)
+            .Select(h => (h.Id, Voice: voices.TryGetValue(h.Id, out var v) && v.HeroineId == h.Id ? v : null))
+            .Where(x => x.Voice?.Id != DefaultFor(x.Id)?.Id)
+            .Select(x => $"{x.Id}:{x.Voice?.Id ?? StandardId}"));
 }

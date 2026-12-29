@@ -8,7 +8,7 @@ public sealed record TableStyle(string Id, string Name, string Image);
 
 /// <summary>
 /// 雀卓の画像。管理者画面でモードごとに選び、遊ぶ URL の ?table=… に入れる。
-/// 指定が無い・知らない値なら緑の羅紗(今までと同じ見た目)。
+/// 指定が無い・知らない値なら夕暮れのデッキ。
 /// </summary>
 public static class TableSettings
 {
@@ -23,8 +23,11 @@ public static class TableSettings
         new("sunset", "夕暮れのデッキ", "images/tables/sunset.jpg"),
     ];
 
-    /// <summary>URL で指定がないときの卓。</summary>
-    public static TableStyle Default => All[0];
+    /// <summary>
+    /// URL で指定がないときの卓。オリジナルの絵から作った「夕暮れのデッキ」を既定にする
+    /// (緑の羅紗などにしたい URL には table=green などを付ける)。
+    /// </summary>
+    public static TableStyle Default => All.First(t => t.Id == "sunset");
 
     /// <summary>URL の table= の値から卓を決める。</summary>
     public static TableStyle Parse(string? value) =>

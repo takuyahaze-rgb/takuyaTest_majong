@@ -245,8 +245,8 @@
     // URL を開いた人の好感度を決める女の子と、そのハートの数(最初はどの子も決めない)
     private readonly Dictionary<string, int> hearts = new();
 
-    // 標準以外の声を使う女の子(最初はどの子も標準)
-    private readonly Dictionary<string, HeroineVoice> heroineVoices = new();
+    // 標準以外の声を使う女の子
+    private readonly Dictionary<string, HeroineVoice> heroineVoices = HeroineVoices.Parse(null).ToDictionary(kv => kv.Key, kv => kv.Value);   // 最初は既定の声(オリジナルの声がある子はその声)
 
     private void SetHeroineVoice((string Id, HeroineVoice? Voice) value)
     {
@@ -282,10 +282,10 @@ Mahjong.AI.AiLevel level)
         copied = false;
     }
 
-    private VoiceStyle voice = VoiceSettings.Default;   // 掛け声の声(最初は標準)
+    private VoiceStyle voice = VoiceSettings.Default;   // 掛け声の声(最初は既定のずんだもん)
     private int previewCount;   // 試聴するたびに増やして、同じ声でも最初から流す
 
-    private VoiceStyle yakuVoice = VoiceSettings.Default;   // 役の読み上げの声(最初は標準)
+    private VoiceStyle yakuVoice = VoiceSettings.Default;   // 役の読み上げの声(最初は既定のずんだもん)
     private int yakuPreviewCount;   // 試聴するたびに増やして、同じ声でも最初から流す
 
     /// <summary>役の声の試聴(タンヤオ)。</summary>

@@ -43,10 +43,16 @@ public static class VoiceSettings
         new("zundamon", "ずんだもん", "sounds/voices/zundamon", "VOICEVOX:ずんだもん", ZundamonYaku, YakuMs: 1450),
     ];
 
-    /// <summary>URL で指定がないときの声。</summary>
-    public static VoiceStyle Default => All[0];
+    /// <summary>標準の声(Windows の音声合成で作ったもの。URL では voice=standard と書く)。</summary>
+    public static VoiceStyle Standard => All[0];
 
-    /// <summary>URL の voice= の値から声を決める(知らない値なら標準)。</summary>
+    /// <summary>
+    /// URL で指定がないときの声。オリジナルの声(ずんだもん)を既定にする
+    /// (標準の声にしたい URL には voice=standard を付ける)。
+    /// </summary>
+    public static VoiceStyle Default => All.First(v => v.Id == "zundamon");
+
+    /// <summary>URL の voice= の値から声を決める(指定なし・知らない値なら既定の声)。</summary>
     public static VoiceStyle Parse(string? value) =>
         All.FirstOrDefault(v => string.Equals(v.Id, value, StringComparison.OrdinalIgnoreCase)) ?? Default;
 

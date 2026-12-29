@@ -524,7 +524,7 @@ else
     private TableStyle table = TableSettings.Default;   // 雀卓の画像(URL の ?table=… で決まる)
     private VoiceStyle voice = VoiceSettings.Default;   // 掛け声の声(URL の設定 voice=… で決まる)
     private VoiceStyle yakuVoice = VoiceSettings.Default;   // 役の読み上げの声(URL の設定 yvoice=…。無ければ掛け声と同じ)
-    private IReadOnlyDictionary<string, HeroineVoice> heroineVoices = new Dictionary<string, HeroineVoice>();   // 標準以外の声を使う女の子(URL の設定 hvoice=…)
+    private IReadOnlyDictionary<string, HeroineVoice> heroineVoices = HeroineVoices.Parse(null);   // 標準以外の声を使う女の子(URL の設定 hvoice=…)
 
     /// <summary>その女の子の声(標準なら null)。</summary>
     private HeroineVoice? VoiceOf(Heroine h) => heroineVoices.GetValueOrDefault(h.Id);

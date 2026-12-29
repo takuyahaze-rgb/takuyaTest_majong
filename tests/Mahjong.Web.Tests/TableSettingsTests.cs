@@ -11,8 +11,12 @@ public class TableSettingsTests
     [InlineData(null)]
     [InlineData("")]
     [InlineData("unknown")]
-    public void 指定が無いか知らない値なら緑の羅紗(string? value) =>
-        Assert.Equal("green", TableSettings.Parse(value).Id);
+    public void 指定が無いか知らない値ならオリジナルの夕暮れのデッキ(string? value) =>
+        Assert.Equal("sunset", TableSettings.Parse(value).Id);
+
+    [Fact]
+    public void 緑の羅紗にしたいときはURLに付ける() =>
+        Assert.Equal(BaseUri + "?table=green", GameModes.PlayUrl(BaseUri, GameMode.Normal, null, TableSettings.Parse("green")));
 
     [Fact]
     public void 発行したURLを読み戻すと同じ卓になる()
