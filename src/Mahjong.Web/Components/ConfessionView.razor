@@ -98,7 +98,13 @@
         voiceId = null;
     }
 
-    public void Dispose() => StopVoice();
+    private bool disposed;   // 画面を閉じたあとに、待っていたオートで次のセリフの音声を鳴らさないため
+
+    public void Dispose()
+    {
+        disposed = true;
+        StopVoice();
+    }
 
     private bool auto;   // セリフを自動で進めるか
 
@@ -136,7 +142,7 @@
     {
         await Task.Delay(delayMs);
         // その間にタップで進んだ・オートをやめたときは何もしない
-        if (!auto || step != forStep || step >= Heroine.ConfessionLines.Count) return;
+        if (disposed || !auto || step != forStep || step >= Heroine.ConfessionLines.Count) return;
         Next();
         await InvokeAsync(StateHasChanged);
     }
