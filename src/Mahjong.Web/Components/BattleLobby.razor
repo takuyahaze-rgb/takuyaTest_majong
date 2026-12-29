@@ -203,8 +203,9 @@
         if (string.IsNullOrEmpty(ServerUrl)) return;
         if (!await Client.ConnectAsync(ServerUrl) || Client.Room is not null) return;
 
-        // 読み込み直したときは、前に入っていた部屋に戻る(招待 URL で開いたときは、名前を決めてから入ってもらう)
-        if (InitialRoom is null && await Client.LastRoomAsync() is { Length: > 0 } last)
+        // 読み込み直したときは、前に入っていた部屋に戻る(招待 URL で初めて開いたときは、名前を決めてから入ってもらう。
+        // 招待 URL で入った人が読み込み直したときは URL に同じ部屋番号が残っているので、その部屋なら戻る)
+        if (await Client.LastRoomAsync() is { Length: > 0 } last && (InitialRoom is null || last == InitialRoom.Trim()))
         {
             if (!await Client.JoinAsync(last)) Client.BackToLobby();
         }
