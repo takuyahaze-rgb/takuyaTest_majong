@@ -15,6 +15,11 @@
 @if (Session.Engine is null || Session.View is not PlayerView view)
 {
     @* ───── 開始画面 ───── *@
+    @if (mode == GameMode.Heroine && startBackground is not null)
+    {
+        @* ヒロインモードの背景(開くたびにランダム)。文字が読めるよう暗い膜を重ねる *@
+        <div class="heroine-bg" style="background-image:url('@startBackground')"></div>
+    }
     <div class="start @(mode == GameMode.Heroine ? "heroine-mode" : "")">
         <h1>麻雀</h1>
         @if (mode == GameMode.Heroine)
@@ -52,9 +57,14 @@
                 <button class="toggle @(length == GameLength.Hanchan ? "on" : "")" @onclick="() => length = GameLength.Hanchan">東南戦</button>
             </div>
             <div class="setting">
+                @* CPU の強さは管理者が URL(?cpu=…)で決めるので、ここでは表示だけする *@
                 <span class="label">CPU</span>
-                <button class="toggle @(level == AiLevel.Random ? "on" : "")" @onclick="() => level = AiLevel.Random">Lv1 ランダム</button>
-                <button class="toggle @(level == AiLevel.Efficiency ? "on" : "")" @onclick="() => level = AiLevel.Efficiency">Lv2 牌効率</button>
+                <span class="cpu-levels">
+                    @for (int i = 0; i < CpuSettings.Count; i++)
+                    {
+                        <span>@GameSession.SeatNames[i + 1] @CpuSettings.ShortName(cpuLevels[i])</span>
+                    }
+                </span>
             </div>
             <div class="setting">
                 <span class="label">シード</span>
@@ -112,7 +122,7 @@ else
                 var p = view.Players[seat];
                 <div class="table-layer pos-@seat">
                     <div class="opp-hand">
-                        <span class="opp-name">@GameSession.SeatNames[seat]</span>
+                        <span class="opp-name">@GameSession.SeatNames[seat] Lv@((int)cpuLevels[seat - 1])</span>
                         @for (int i = 0; i < p.ClosedTileCount; i++)
                         {
                             <TileImage CssClass="back-tile" />
@@ -141,7 +151,7 @@ else
                 @for (int seat = 0; seat < 4; seat++)
                 {
                     var p = view.Players[seat];
-                    bool active = state.CurrentSeat == seat && Session.IsRunning;
+                    bool active = state.CurrentSeat == seat && Session.IsRunning && Session.RoundResult is null;
                     <div class="seat-info pos-@seat">
                         <div class="seat-line @(active ? "active" : "")">
                             @if (p.IsRiichi) { <span class="stick"></span> }
@@ -296,6 +306,11 @@ else
                             <div class="line">@heroine.Name「@heroine.Reaction(hearts)」</div>
                         </div>
                     </div>
+                    @if (heartGained && rewardPicture is not null)
+                    {
+                        @* ご褒美の絵(ランダム) *@
+                        <img class="reward-picture" src="@rewardPicture" alt="" draggable="false" />
+                    }
                 }
                 @if (r.Type == RoundEndType.ExhaustiveDraw && r.NagashiManganSeats.Count == 0)
                 {
@@ -344,7 +359,7 @@ else
 
 @code {
     private GameLength length = GameLength.Tonpuu;
-    private AiLevel level = AiLevel.Efficiency;
+    private IReadOnlyList<AiLevel> cpuLevels = CpuSettings.Default;   // URL の ?cpu=… で決まる(管理者画面で発行する)
     private string seedText = "";
 
     private int? selectedId;     // 1 回目のタップで選んだ牌
@@ -356,6 +371,8 @@ else
     private Heroine? heroine;      // ヒロインモードで攻略中の女の子
     private RoundResult? heartCheckedFor;   // 好感度の判定を済ませた局の結果
     private bool heartGained;      // 表示中の局でハートが増えたか
+    private string? rewardPicture;   // ハートが増えたときに出すご褒美の絵(ランダム)
+    private string? startBackground; // ヒロインモードの開始画面の背景(ランダム)
 
     protected override async Task OnInitializedAsync()
     {
@@ -364,6 +381,7 @@ else
         // URL で ?seed=N を指定すると、そのシードを入れておく。&start=1 で自動的に対局を始める
         var query = System.Web.HttpUtility.ParseQueryString(new Uri(Nav.Uri).Query);
         mode = GameModes.Parse(query["mode"]);
+        cpuLevels = CpuSettings.Parse(query["cpu"]);
         if (int.TryParse(query["seed"], out int seed)) seedText = seed.ToString();
         // 画面確認用: &auto=N で最初の N 回の打牌を自動でツモ切りし、鳴きはパスする
         if (int.TryParse(query["auto"], out int auto)) autoDiscards = auto;
@@ -373,6 +391,7 @@ else
             await Affection.LoadAsync();
             // 前回選んだ子を選んでおく(&heroine=ID でも指定できる)
             heroine = HeroineCatalog.Find(query["heroine"]) ?? HeroineCatalog.Find(Affection.SelectedId);
+            startBackground = HeroinePictures.Pick(HeroinePictures.Backgrounds);
             if (query["start"] == "1") heroine ??= HeroineCatalog.All[0];
         }
 
@@ -398,6 +417,7 @@ else
     private async Task GainHeartAsync(Heroine h)
     {
         heartGained = await Affection.AddHeartAsync(h.Id);
+        if (heartGained) rewardPicture = HeroinePictures.Pick(HeroinePictures.Rewards);
         await InvokeAsync(StateHasChanged);
     }
 
@@ -439,7 +459,7 @@ else
         int? seed = int.TryParse(seedText, out int s) ? s : null;
         // ボタンを押したときだけ全画面を試す(ブラウザは操作の直後にしか全画面を許さない)
         if (fromUser) _ = EnterFullscreenAsync(showNotice: false);
-        _ = Session.StartAsync(length, level, seed);
+        _ = Session.StartAsync(length, cpuLevels, seed);
     }
 
     [Inject] private IJSRuntime JS { get; set; } = default!;

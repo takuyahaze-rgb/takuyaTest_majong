@@ -25,8 +25,9 @@ public sealed class Gate
 /// <summary>
 /// ブラウザの人間プレイヤー。エンジンからの問い合わせを TaskCompletionSource で保留し、
 /// 牌やボタンのタップで完了させる。
+/// リーチ中は、ツモ和了も暗槓もできなければ自動でツモ切りする(<paramref name="autoDiscardDelayMs"/> だけ待ってから)。
 /// </summary>
-public sealed class WebHumanAgent(Gate gate) : IPlayerAgent
+public sealed class WebHumanAgent(Gate gate, Func<int>? autoDiscardDelayMs = null, CancellationToken token = default) : IPlayerAgent
 {
     private TaskCompletionSource<TurnAction>? _turn;
     private TaskCompletionSource<CallDecision>? _call;
@@ -43,6 +44,12 @@ public sealed class WebHumanAgent(Gate gate) : IPlayerAgent
     public async Task<TurnAction> ChooseTurnActionAsync(PlayerView view, TurnOptions options)
     {
         await gate.WaitAsync();
+        if (AutoTsumogiri(view, options) is { } auto)
+        {
+            // ツモ牌を少し見せてから捨てる。対局をやめたら TaskCanceledException で止まる
+            await Task.Delay(autoDiscardDelayMs?.Invoke() ?? 0, token);
+            return auto;
+        }
         _turn = new TaskCompletionSource<TurnAction>(TaskCreationOptions.RunContinuationsAsynchronously);
         Turn = options;
         Changed?.Invoke();
@@ -58,6 +65,17 @@ public sealed class WebHumanAgent(Gate gate) : IPlayerAgent
         Changed?.Invoke();
         try { return await _call.Task; }
         finally { Call = null; Changed?.Invoke(); }
+    }
+
+    /// <summary>
+    /// リーチ中に自動で行うツモ切り。ツモ和了・暗槓・加槓のどれかができるときは、
+    /// 人に選ばせるため null を返す(画面に「ツモ」「暗槓」「ツモ切り」のボタンが出る)。
+    /// </summary>
+    public static TurnAction? AutoTsumogiri(PlayerView view, TurnOptions options)
+    {
+        if (!view.IsRiichi || options.CanTsumo || options.AnkanKinds.Count > 0 || options.KakanKinds.Count > 0) return null;
+        if (options.DrawnTile is not Tile drawn || !options.Discards.Any(t => t.Id == drawn.Id)) return null;
+        return TurnAction.Discard(drawn);
     }
 
     public void Submit(TurnAction action)

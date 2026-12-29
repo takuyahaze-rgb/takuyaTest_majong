@@ -16,39 +16,71 @@ public sealed record Heroine(string Id, string Name, string Profile, string Imag
     public string Reaction(int hearts) => Reactions[Math.Clamp(hearts, 1, Reactions.Count) - 1];
 }
 
+
 /// <summary>
-/// 女の子の一覧。名前・紹介文・一言は仮のもの。ここを書き換えれば変えられる。
-/// 絵は wwwroot/images/heroine/girls/ に置く(今は仮の SVG)。
+/// 女の子の一覧。名前・性格は HerionImage のキャラクターシートから。一言は仮のもの。ここを書き換えれば変えられる。
+/// 絵は tools/ImagePrep で HerionImage から切り抜いて wwwroot/images/heroine/ に置く。
 /// </summary>
 public static class HeroineCatalog
 {
     public static readonly IReadOnlyList<Heroine> All =
     [
-        new("hiyori", "桜井 ひより", "明るくて世話焼きな幼なじみ。麻雀は覚えたて。", "images/heroine/girls/hiyori.svg", "#e8799f",
+        new("rena", "月城 玲奈", "小悪魔系。からかい上手で、独占欲強め。", "images/heroine/girls/rena.jpg", "#b0508f",
         [
-            "わっ、上がったの? すごいね!",
-            "また上がった! ちょっと見直しちゃった。",
-            "ねえ、今度コツ教えてよ。",
-            "あなたが打ってるの見てると、楽しいな。",
-            "……ずっと、隣で見ていてもいい?",
+            "先輩、上がったの? ふーん、やるじゃん。",
+            "もしかして……私にいいとこ見せたかった?",
+            "先輩さぁ……私のこと、好き?",
+            "ほかの子と打っちゃ、だめだからね?",
+            "先輩はずーっと、私のものだよ?",
         ]),
-        new("shizuku", "月城 しずく", "クールな生徒会長。牌効率には少しうるさい。", "images/heroine/girls/shizuku.svg", "#5a7bd8",
+        new("mitsuki", "白河 美月", "クール系。ツンデレ気味で、実は甘えたい。", "images/heroine/girls/mitsuki.jpg", "#5a7bd8",
         [
-            "……悪くない和了ね。",
-            "今の待ち、私も考えていたわ。",
-            "あなたの打ち筋、嫌いじゃないわ。",
-            "次の対局も、私と打ってくれる?",
-            "あなたとなら、どんな局でも楽しいわ。",
+            "……別に。たまたまでしょ。",
+            "ま、悪くない和了だったんじゃない?",
+            "……あんたのこと、ちょっとだけ見直した。",
+            "次も……私と打ってくれる?",
+            "……ずっと隣にいて。言わせないでよ、ばか。",
         ]),
-        new("karen", "天野 かれん", "元気いっぱいの後輩。役満を夢見ている。", "images/heroine/girls/karen.svg", "#f0a040",
+        new("hiyori", "天野 ひより", "元気系。甘え上手で、天真爛漫。", "images/heroine/girls/hiyori.jpg", "#e08040",
         [
-            "先輩、ナイス和了です!",
-            "さすが先輩! かっこいいです!",
-            "先輩みたいに強くなりたいなぁ。",
-            "先輩と打つ麻雀が、一番好きです!",
-            "先輩……大好きです!",
+            "わーい、上がった! 先輩すごーい!",
+            "ねぇねぇ、今のどうやったの?",
+            "先輩と打つの、たのしいっ!",
+            "ねぇ、一緒にいこ? どこまでも!",
+            "先輩、だーいすき!",
+        ]),
+        new("miu", "望月 美羽", "甘えた後輩。ちょっとヤンデレで、ずっと一緒がいい。", "images/heroine/girls/miu.jpg", "#8a5cc8",
+        [
+            "先輩……上がれて、よかったね。",
+            "先輩が勝つと、美羽もうれしい。",
+            "ねぇ……私だけ見ててくれる?",
+            "……もう、放さないからね?",
+            "ずっと一緒だよ……ずっと。",
         ]),
     ];
 
     public static Heroine? Find(string? id) => All.FirstOrDefault(h => h.Id == id);
+}
+
+/// <summary>ヒロインモードで使う絵(tools/ImagePrep で HerionImage から作る)。</summary>
+public static class HeroinePictures
+{
+    /// <summary>開始画面の背景。開くたびにランダムに 1 枚選ぶ。</summary>
+    public static readonly IReadOnlyList<string> Backgrounds =
+    [
+        "images/heroine/backgrounds/deck.jpg",
+        "images/heroine/backgrounds/deck_girls.jpg",
+    ];
+
+    /// <summary>好感度が上がったときのご褒美の絵。ランダムに 1 枚選ぶ。</summary>
+    public static readonly IReadOnlyList<string> Rewards =
+    [
+        "images/heroine/pictures/character_sheet.jpg",
+        "images/heroine/pictures/rena_expressions.jpg",
+        "images/heroine/pictures/after_school.jpg",
+        "images/heroine/pictures/sunset_memories.jpg",
+        "images/heroine/pictures/sunset_deck.jpg",
+    ];
+
+    public static string Pick(IReadOnlyList<string> pictures) => pictures[Random.Shared.Next(pictures.Count)];
 }

@@ -25,6 +25,7 @@ Directory.CreateDirectory(outDir);
     ("ron", "ロン", Sfx.Win),
     ("tsumo", "ツモ", Sfx.Win),
     ("ryukyoku", "りゅうきょく", Sfx.Draw),
+    ("battle_start", "バトルスタート", Sfx.Start),
 ];
 
 using var synth = new SpeechSynthesizer();
@@ -40,7 +41,7 @@ foreach (var (name, text, sfx) in voices)
     float[] voice = Speak(synth, text, sfx);
     float[] effect = MakeSfx(sfx);
     // 効果音の頭から少し遅らせて声を重ねる
-    int voiceStart = (int)(SampleRate * (sfx == Sfx.Win ? 0.08 : 0.04));
+    int voiceStart = (int)(SampleRate * (sfx switch { Sfx.Win => 0.08, Sfx.Start => 0.35, _ => 0.04 }));
     float[] mixed = Mix(effect, 0.55f, voice, 1.0f, voiceStart);
     Normalize(mixed, 0.9f);
 
@@ -57,6 +58,7 @@ static float[] Speak(SpeechSynthesizer synth, string text, Sfx sfx)
     string prosody = sfx switch
     {
         Sfx.Win => "rate=\"+10%\" pitch=\"+25%\" volume=\"100\"",
+        Sfx.Start => "rate=\"+5%\" pitch=\"+20%\" volume=\"100\"",
         Sfx.Draw => "rate=\"-5%\" pitch=\"-5%\" volume=\"100\"",
         _ => "rate=\"+15%\" pitch=\"+15%\" volume=\"100\"",
     };
@@ -127,6 +129,22 @@ static float[] MakeSfx(Sfx sfx)
             return boom + hit + bell;
         }),
 
+        // バトルスタート: 銅鑼のような「ジャーン」+ 駆け上がる音
+        Sfx.Start => Render(1.6, t =>
+        {
+            // 銅鑼: 整数倍でない倍音を重ねて、金属らしい響きにする
+            double[] partials = [110, 163, 227, 298, 371];
+            double gong = 0;
+            for (int i = 0; i < partials.Length; i++)
+                gong += Math.Sin(2 * Math.PI * partials[i] * t * (1 + 0.004 * Math.Sin(2 * Math.PI * 3 * t))) * Math.Exp(-t * (1.6 + i * 0.5)) / (i + 1);
+            double hit = (rng.NextDouble() * 2 - 1) * Math.Exp(-t * 18) * 0.5;
+            // 0.1 秒から 0.5 秒にかけて、音程が上がっていく音
+            double rise = t is > 0.1 and < 0.6
+                ? Math.Sin(2 * Math.PI * (400 + 1400 * (t - 0.1) / 0.5) * t) * Math.Sin(Math.PI * (t - 0.1) / 0.5) * 0.25
+                : 0;
+            return 0.8 * gong + hit + rise;
+        }),
+
         // 流局: ゆっくり下がる音
         _ => Render(0.9, t =>
         {
@@ -195,4 +213,4 @@ static string FindRepoRoot()
     return dir?.FullName ?? throw new InvalidOperationException("Mahjong.sln が見つかりません。出力先フォルダを引数で指定してください。");
 }
 
-enum Sfx { Call, Riichi, Win, Draw }
+enum Sfx { Call, Riichi, Win, Draw, Start }

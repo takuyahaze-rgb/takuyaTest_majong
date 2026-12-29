@@ -12,7 +12,7 @@ namespace Mahjong.Web.Tests;
 public class GameSessionTests
 {
     private static GameSession CreateSession() =>
-        new(new AgentFactory(), ScoreCalculator.CreateDefault()) { CpuDelayMs = 0 };
+        new(new AgentFactory(), ScoreCalculator.CreateDefault()) { CpuDelayMs = 0, AutoDiscardDelayMs = 0, StartEffectMs = 0 };
 
     /// <summary>画面の代わりに、入力待ちになったら自動で操作する。</summary>
     private static void AutoPlay(GameSession session, Func<TurnOptions, TurnAction> turn, List<string> trace)

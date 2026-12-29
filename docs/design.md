@@ -242,6 +242,15 @@ public interface IPlayerAgent
 
 **Lv3の危険度**: 現物(相手の河にある牌)を最も安全とし、次に筋、スジ・壁、字牌の枚数で段階づけする。初期版はこのルールベースで十分で、強化する場合は牌譜データからの学習へ置き換える。
 
+**Lv3の実装(`DefensiveAgent`)**: Lv2 を継承し、他家のリーチがあるときだけ次のように打つ。
+
+- 打牌後も聴牌なら押す(Lv2 と同じ)
+- 一向聴なら、向聴数を落とさない牌のうち最も安全な牌を切る。ただしその危険度が `DefaultPushLimit`(9。字牌・端の牌まで)を超えるならオリる
+- 二向聴以上ならオリる(最も安全な牌を切る)。聴牌していなければ鳴かない
+- 危険度(`Danger`、0 が安全): 現物 0 / 字牌は見えていない枚数で 1〜8 / 筋 3〜4 / 端の牌 9 / 片筋 10 / 無筋 11〜14。リーチ者が複数なら合計する
+- 現物には、リーチの後に誰かが捨てて見逃された牌も含める(リーチ後の見逃しはフリテンになるため)。河には全員共通の時刻が無いので、親から順に打つものとして河の位置から見積もる(`SafeKinds`)
+- Lv2 3 人と 800 半荘打たせた結果: 放銃率 17.2% → 11.0%、和了率 24.9% → 22.6%、平均順位 2.475 → 2.386、平均点 25,341 → 26,734
+
 > 実装メモ: 8章の方針(人間の入力待ちを `async Task` で表す)に合わせ、実装時は `IPlayerAgent` の各メソッドを `Task<T>` / `ValueTask<T>` を返す形にする。
 
 ## 8. UI・入出力設計
@@ -273,28 +282,36 @@ public interface IGameObserver
 
 - ブラウザはシングルスレッドで動く。AIの思考中に画面が固まらないよう、打牌ごとに `await Task.Yield()` を挟み、重い計算は小分けにする
 - 人間の入力待ちは `TaskCompletionSource` で表し、牌のクリックで完了させる
+- リーチ中は、ツモ和了・暗槓・加槓のどれもできなければ自動でツモ切りする(`WebHumanAgent.AutoTsumogiri`。ツモ牌を `AutoDiscardDelayMs` = 0.6秒見せてから捨てる)。どれかができるときは入力待ちにして、「ツモ」「暗槓」「ツモ切り」のボタンから選ばせる
+- 自分の手牌は他の牌より大きく表示する(幅 8.6cqh。14枚+ツモ牌でも卓の幅に収まる)
+- 局が終わるとエンジンは次の局の配牌まで先に進む(止まるのは次の問い合わせの時点)。そのため `GameSession` は局が終わった時点の `PlayerView` を保存し、結果を表示している間(和了・流局の演出中を含む)はそれを見せる
 - 初回は.NETランタイムごと読み込むため数MBかかる。読み込み中の表示を用意する
 - 公開は `dotnet publish` の出力(静的ファイル)をGitHub Pagesなどに置くだけで、費用は0円
 - 牌は画像(`wwwroot/images/tiles/*.svg`、300×420)で表示する。ファイル名は「数字+種類」(m=萬子、p=筒子、s=索子、z=字牌 1東 2南 3西 4北 5白 6發 7中)、赤5は `0m`/`0p`/`0s`、裏は `back`。`TileImage` コンポーネントが `Tile` からファイル名を決める。パスは GitHub Pages のサブパスでも動くよう `/` で始めない
 
 **ブラウザ版の演出と音声**
 
-- リーチ・チー・ポン・カン(暗槓・加槓を含む)・ロン・ツモ・流局(途中流局・流し満貫を含む)で、画像の演出と掛け声を出す
-- 画像は `wwwroot/images/effects/{riichi,chi,pon,kan,ron,tsumo,ryukyoku}.png`(1024×576・透過)、音声は `wwwroot/sounds/` の同名の `.wav`
+- 対局開始(バトルスタート)・リーチ・チー・ポン・カン(暗槓・加槓を含む)・ロン・ツモ・流局(途中流局・流し満貫を含む)で、画像の演出と掛け声を出す
+- バトルスタートは対局開始時に卓の中央に大きく出し、`StartEffectMs`(1.8秒)待ってから配牌する
+- 画像は `wwwroot/images/effects/{battle_start,riichi,chi,pon,kan,ron,tsumo,ryukyoku}.png`(1024×576・透過。`battle_start` 以外は支給素材)、音声は `wwwroot/sounds/` の同名の `.wav`
 - 流れ: `GameSession.OnEvent` が出来事を受けて `Effect`(`EffectInfo`: 連番Id・名前・席・大きい演出か)を設定する → `EffectView` コンポーネントが Id ごとに要素を作り直し、CSS アニメーションと `<audio autoplay>` で再生する。JavaScript は使わない
 - 鳴き・リーチは宣言した席の側(自分=下、下家=右、対面=上、上家=左)に約1.2秒。和了・流局は卓の中央に大きく出し、`ResultDelayMs`(1.5秒)待ってから結果ダイアログを出す(`IsResultReady`)
 - 卓の右上の「音 ON/OFF」ボタンで掛け声を止められる。ブラウザはページを一度操作した後でないと自動再生を許さないが、対局開始ボタンを押しているので鳴る(iPhone の Safari では鳴らないことがある)
 - 掛け声は開発用ツール `tools/VoiceGen`(C#、Windows 専用)で作る。Windows の日本語音声合成で読み上げ、短い効果音と重ねて WAV に書き出す。作り直すときは `dotnet run --project tools/VoiceGen`。ツールはソリューションに含めない(GitHub Actions の Linux ビルドに影響させないため)
+- バトルスタートの画像は開発用ツール `tools/EffectGen`(C#、Windows 専用)で描く。ほかの演出と同じ「黒い筆の帯+縁取りした太い文字」の調子で、Windows のフォント(HG創英角ゴシックUB)を PNG に焼き込むため、スマホのフォントに左右されない。作り直すときは `dotnet run --project tools/EffectGen`(これもソリューション外)
 
 **ブラウザ版のモードと管理者画面**
 
 - モードは URL の `?mode=` で決める(`GameMode`・`GameModes`)。指定なし・`normal` は通常モード、`heroine` はヒロインモード。開始画面ではモードを切り替えられず、管理者が発行した URL でモードが決まる
 - 管理者画面は `/admin`(画面上のどこにもリンクを置かない隠し URL。パスワードなし)。モードごとの URL を表示し、コピー・別タブで開くことができる。GitHub Pages では `404.html` を `index.html` と同じにしているため、`/admin` を直接開いても動く
+- CPU の強さ: 管理者画面でモードごとに CPU1〜CPU3 の強さを Lv1〜Lv3 から選ぶと、URL の `cpu=` に 3 桁で入る(例: `cpu=321` は CPU1 が Lv3、CPU2 が Lv2、CPU3 が Lv1。`CpuSettings`)。指定なし・不正な値は全員 Lv2 で、全員 Lv2 のときは URL に付けない。遊ぶ人は開始画面で強さを変えられず、表示だけされる(対局中も他家の名前の横に「Lv3」のように出す)
 - 通常モード: これまでと同じ
 - ヒロインモード:
-  - 牌は `wwwroot/images/heroine/tiles/`(ファイル名は通常の牌と同じ)。`Home` が `CascadingValue`(名前 `TileFolder`)で牌のフォルダを渡し、`TileImage` が受け取る。今の画像は通常の牌をピンク系に色替えした仮のもの
-  - 開始画面で攻略する女の子を選ぶ(選ぶまで対局開始できない)。女の子の名前・紹介文・絵・好感度ごとの一言は `HeroineCatalog`(`Game/Heroine.cs`)にまとめる。今は仮の3人で、絵は `wwwroot/images/heroine/girls/` の仮の SVG
+  - 牌は `wwwroot/images/heroine/tiles/`(ファイル名は通常の牌と同じ)。`Home` が `CascadingValue`(名前 `TileFolder`)で牌のフォルダを渡し、`TileImage` が受け取る。表の画像は通常の牌をピンク系に色替えした仮のもの。裏面(`back.svg`)はピンク地の真ん中にハートを置いた専用の絵で、`tools/EffectGen` が通常の裏面と同じ形・模様で描く(素材として `mahjong_tiles/svg/back_heroine.svg`・`mahjong_tiles/png/back_heroine.png` にも書き出す。通常の `back.*` は上書きしない)
+  - 開始画面で攻略する女の子を選ぶ(選ぶまで対局開始できない)。女の子の名前・紹介文・絵・好感度ごとの一言は `HeroineCatalog`(`Game/Heroine.cs`)にまとめる。女の子は4人(月城 玲奈・白河 美月・天野 ひより・望月 美羽。名前と性格は `HerionImage` のキャラクターシートから、一言は仮)。顔は丸いアイコンで表示する
   - 自分が和了した局(ダブロンで他家と同時の場合も含む)ごとに、好感度(ハート)が1つ増える。最大5個。結果ダイアログに「好感度アップ!」とハート、女の子の一言を出す。対局中は卓の左に女の子とハートを表示する
+  - 絵は `HerionImage/`(元画像。リポジトリには入れない)から開発用ツール `tools/ImagePrep`(C#、Windows 専用、ソリューション外)で切り抜き・縮小し、`wwwroot/images/heroine/` に JPEG で置く(元は 1 枚 2〜4MB、加工後は全部で約 1.6MB)。`girls/` は顔(アイコン画像を4分割したもので、分割した原寸の PNG は `HerionImage/icon/icon_{ID}.png` にも保存する)、`backgrounds/` は開始画面の背景、`pictures/` はご褒美の絵
+  - 開始画面の背景は開くたびに `HeroinePictures.Backgrounds` からランダムに選ぶ。好感度が上がったときは、結果ダイアログに `HeroinePictures.Rewards` からランダムに選んだご褒美の絵を出す
   - 好感度と最後に選んだ子は、ブラウザの `localStorage` に保存する(`AffectionStore`。キーは `mahjong.affection.{ID}`・`mahjong.heroine.selected`)。サーバーが無いため端末(ブラウザ)ごとの保存で、別の端末には引き継がれない。管理者画面から、その端末の好感度をリセットできる
 
 ## 9. テスト・ディレクトリ構成・マイルストーン
@@ -316,7 +333,9 @@ Mahjong.sln
 │   ├─ Mahjong.Console/     # コンソールUI
 │   └─ Mahjong.Web/         # Blazor WebAssembly(ブラウザ版)
 ├─ tools/
-│   └─ VoiceGen/            # 掛け声 WAV を作る開発用ツール(ソリューション外)
+│   ├─ VoiceGen/            # 掛け声 WAV を作る開発用ツール(ソリューション外)
+│   ├─ EffectGen/           # 演出画像(バトルスタート)を作る開発用ツール(ソリューション外)
+│   └─ ImagePrep/           # ヒロインの絵を HerionImage から切り抜き・縮小する開発用ツール(ソリューション外)
 └─ tests/
     ├─ Mahjong.Core.Tests/
     └─ Mahjong.Engine.Tests/

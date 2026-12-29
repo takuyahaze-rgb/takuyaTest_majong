@@ -12,14 +12,29 @@
 
 <div class="admin">
     <h1>管理者画面</h1>
-    <p class="sub">遊んでもらうモードの URL をコピーして送ってください。</p>
+    <p class="sub">モードごとに CPU の強さを選び、URL をコピーして送ってください。遊ぶ人は CPU の強さを変えられません。</p>
 
     @foreach (var mode in GameModes.All)
     {
-        string url = GameModes.PlayUrl(Nav.BaseUri, mode);
+        var levels = cpuLevels[mode];
+        string url = GameModes.PlayUrl(Nav.BaseUri, mode, levels);
         <section class="mode-card">
             <h2>@GameModes.DisplayName(mode)</h2>
             <p>@GameModes.Description(mode)</p>
+            <div class="cpu-settings">
+                @for (int i = 0; i < CpuSettings.Count; i++)
+                {
+                    int cpu = i;   // ラムダ式で使うため、ループ変数を写しておく
+                    <div class="cpu-row">
+                        <span class="cpu-name">@GameSession.SeatNames[cpu + 1]</span>
+                        @foreach (var level in CpuSettings.Levels)
+                        {
+                            <button class="toggle @(levels[cpu] == level ? "on" : "")" title="@CpuSettings.Description(level)"
+                                    @onclick="() => SetLevel(mode, cpu, level)">@CpuSettings.ShortName(level)</button>
+                        }
+                    </div>
+                }
+            </div>
             <div class="url-row">
                 <input readonly value="@url" />
                 <button class="primary" @onclick="() => CopyAsync(mode, url)">@(copied == mode ? "コピーしました" : "コピー")</button>
@@ -39,11 +54,31 @@
         </ul>
         <button @onclick="ResetAsync">@(resetDone ? "リセットしました" : "この端末の好感度をリセット")</button>
     </section>
+
+    <section class="mode-card">
+        <h2>CPU の強さ</h2>
+        <ul class="level-list">
+            @foreach (var level in CpuSettings.Levels)
+            {
+                <li><strong>@CpuSettings.ShortName(level)</strong>: @CpuSettings.Description(level)</li>
+            }
+        </ul>
+    </section>
 </div>
 
 @code {
     private GameMode? copied;
     private bool resetDone;
+
+    // モードごとの CPU1〜CPU3 の強さ(最初は既定値)
+    private readonly Dictionary<GameMode, Mahjong.AI.AiLevel[]> cpuLevels =
+        GameModes.All.ToDictionary(m => m, _ => CpuSettings.Default.ToArray());
+
+    private void SetLevel(GameMode mode, int cpu, Mahjong.AI.AiLevel level)
+    {
+        cpuLevels[mode][cpu] = level;
+        copied = null;   // URL が変わったので「コピーしました」を消す
+    }
 
     protected override async Task OnInitializedAsync() => await Affection.LoadAsync();
 

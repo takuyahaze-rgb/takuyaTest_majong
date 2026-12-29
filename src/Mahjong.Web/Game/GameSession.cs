@@ -31,6 +31,12 @@ public sealed class GameSession(AgentFactory factory, ScoreCalculator calculator
     /// <summary>CPU が打牌する前の待ち時間(ミリ秒)。</summary>
     public int CpuDelayMs { get; set; } = 400;
 
+    /// <summary>リーチ中の自動ツモ切りで、ツモ牌を見せておく時間(ミリ秒)。</summary>
+    public int AutoDiscardDelayMs { get; set; } = 600;
+
+    /// <summary>対局開始の演出(バトルスタート)を見せてから配牌するまでの時間(ミリ秒)。</summary>
+    public int StartEffectMs { get; set; } = 1800;
+
     /// <summary>表示中の局の結果(「次へ」を押すまで残る)。</summary>
     public RoundResult? RoundResult { get; private set; }
     public IReadOnlyList<int> ScoresBeforeRound { get; private set; } = [];
@@ -54,13 +60,27 @@ public sealed class GameSession(AgentFactory factory, ScoreCalculator calculator
     public bool IsResultReady { get; private set; }
 
     /// <summary>人間(席 0)から見た現在の場の状況。</summary>
-    public PlayerView? View => Engine is null ? null : PlayerView.Create(Engine.State, 0);
+    /// <remarks>
+    /// 局が終わるとエンジンは次の局の配牌まで先に進む(止まるのは次の問い合わせの時点)。
+    /// 結果を表示している間は、局が終わった時点の場を見せ続ける。
+    /// </remarks>
+    public PlayerView? View => Engine is null ? null
+        : RoundResult is not null && _endOfRoundView is not null ? _endOfRoundView
+        : PlayerView.Create(Engine.State, 0);
 
-    public async Task StartAsync(GameLength length, AiLevel cpuLevel, int? seed)
+    private PlayerView? _endOfRoundView;
+
+    /// <summary>全員同じ強さの CPU で対局を始める。</summary>
+    public Task StartAsync(GameLength length, AiLevel cpuLevel, int? seed) =>
+        StartAsync(length, [cpuLevel, cpuLevel, cpuLevel], seed);
+
+    /// <summary>対局を始める。<paramref name="cpuLevels"/> は CPU1〜CPU3(席 1〜3)の強さ。</summary>
+    public async Task StartAsync(GameLength length, IReadOnlyList<AiLevel> cpuLevels, int? seed)
     {
         Seed = seed ?? Random.Shared.Next(1, 1_000_000);
         Error = null;
         RoundResult = null;
+        _endOfRoundView = null;
         FinalResult = null;
         Effect = null;
         Log.Clear();
@@ -69,22 +89,26 @@ public sealed class GameSession(AgentFactory factory, ScoreCalculator calculator
         _cts = new CancellationTokenSource();
         int runId = ++_runId;
 
-        Human = new WebHumanAgent(_gate);
+        Human = new WebHumanAgent(_gate, () => AutoDiscardDelayMs, _cts.Token);
         Human.Changed += Notify;
         IPlayerAgent[] agents =
         [
             Human,
             .. Enumerable.Range(1, 3).Select(i => (IPlayerAgent)new CpuAgent(
-                factory.Create(cpuLevel, Seed + i), _gate, () => CpuDelayMs, _cts.Token)),
+                factory.Create(cpuLevels[i - 1], Seed + i), _gate, () => CpuDelayMs, _cts.Token)),
         ];
 
         Engine = new GameEngine(agents, Seed, new RuleSet { Length = length }, calculator);
         Engine.AddObserver(new DelegateObserver(ev => { if (runId == _runId) OnEvent(ev); }), seat: 0);
         IsRunning = true;
+        var token = _cts.Token;
+        ShowEffect("battle_start", EffectInfo.Center, big: true);
         Notify();
 
         try
         {
+            // 「バトルスタート」を見せてから配牌する
+            if (StartEffectMs > 0) await Task.Delay(StartEffectMs, token);
             await Engine.PlayAsync();
         }
         catch (TaskCanceledException)
@@ -103,6 +127,7 @@ public sealed class GameSession(AgentFactory factory, ScoreCalculator calculator
     public void NextRound()
     {
         RoundResult = null;
+        _endOfRoundView = null;
         _gate.Open();
         Notify();
     }
@@ -117,6 +142,7 @@ public sealed class GameSession(AgentFactory factory, ScoreCalculator calculator
         Engine = null;
         Human = null;
         RoundResult = null;
+        _endOfRoundView = null;
         FinalResult = null;
         Effect = null;
         _gate.Open();
@@ -150,6 +176,7 @@ public sealed class GameSession(AgentFactory factory, ScoreCalculator calculator
                 AddLog("新しいドラ");
                 break;
             case RoundEnded end:
+                _endOfRoundView = PlayerView.Create(Engine!.State, 0);
                 ScoresBeforeRound = _scores.ToArray();
                 for (int i = 0; i < 4; i++) _scores[i] += end.Result.ScoreDeltas[i];
                 RoundResult = end.Result;

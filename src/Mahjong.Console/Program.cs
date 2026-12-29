@@ -9,7 +9,7 @@ using Microsoft.Extensions.DependencyInjection;
 // 使い方:
 //   dotnet run --project src/Mahjong.Console                       … 人間 1 人 + CPU 3 人で対局
 //   dotnet run --project src/Mahjong.Console -- sim 100            … AI 4 人で 100 半荘の自動対戦
-// オプション: --seed N / --tonpuu(東風戦) / --cpu 1|2(対局の CPU の強さ) / --levels 2,1,1,1(sim の参加 AI)
+// オプション: --seed N / --tonpuu(東風戦) / --cpu 1|2|3(対局の CPU の強さ) / --levels 2,1,1,1(sim の参加 AI)
 
 Console.OutputEncoding = Encoding.UTF8;
 try { Console.InputEncoding = Encoding.UTF8; } catch (IOException) { }
@@ -106,7 +106,7 @@ namespace Mahjong.ConsoleApp
                 麻雀(リーチ麻雀・四人打ち)
 
                 使い方:
-                  Mahjong.Console [play] [--seed N] [--tonpuu] [--cpu 1|2]
+                  Mahjong.Console [play] [--seed N] [--tonpuu] [--cpu 1|2|3]
                       人間 1 人 + CPU 3 人で対局します。
                   Mahjong.Console sim [回数] [--seed N] [--tonpuu] [--levels 2,1,1,1]
                       AI 4 人の自動対戦を繰り返し、成績を表示します。

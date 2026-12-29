@@ -48,7 +48,13 @@ public static class GameModes
     /// <summary>
     /// そのモードで遊ぶ URL。<paramref name="baseUri"/> はアプリの基準 URL(NavigationManager.BaseUri、末尾は /)。
     /// 通常モードは mode を付けない(今までの URL のままで遊べるようにする)。
+    /// CPU の強さは既定値(全員 Lv2)のときは付けない。
     /// </summary>
-    public static string PlayUrl(string baseUri, GameMode mode) =>
-        mode == GameMode.Normal ? baseUri : $"{baseUri}?mode={ToQuery(mode)}";
+    public static string PlayUrl(string baseUri, GameMode mode, IReadOnlyList<Mahjong.AI.AiLevel>? cpuLevels = null)
+    {
+        var query = new List<string>();
+        if (mode != GameMode.Normal) query.Add($"mode={ToQuery(mode)}");
+        if (cpuLevels is not null && !CpuSettings.IsDefault(cpuLevels)) query.Add($"cpu={CpuSettings.ToQuery(cpuLevels)}");
+        return query.Count == 0 ? baseUri : $"{baseUri}?{string.Join("&", query)}";
+    }
 }

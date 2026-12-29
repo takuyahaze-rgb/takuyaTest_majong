@@ -283,7 +283,7 @@ img.tile.dora-tile { width: 3.6cqh; }
     padding-top: 2cqh;
 }
 img.tile.hand-tile {
-    width: 7cqh;
+    width: 8.6cqh;   /* 14 枚 + ツモ牌でも卓の幅(177cqh)に収まる大きさ */
     cursor: pointer;
     transition: transform 0.08s;
     filter: drop-shadow(0 0.5cqh 0.4cqh rgba(0, 0, 0, 0.45));
@@ -306,7 +306,7 @@ img.tile.my-meld-tile { width: 4.6cqh; }
 .actions {
     position: absolute;
     right: 3cqh;
-    bottom: 14cqh;
+    bottom: 16cqh;   /* 大きくした手牌(高さ約 12cqh)と持ち上げた牌に重ならない位置 */
     display: flex;
     flex-direction: column;
     align-items: flex-end;
@@ -495,7 +495,7 @@ img.tile.btn-tile { width: 2.6cqh; }
 .loading-note { text-align: center; opacity: 0.7; font-size: 0.9rem; }
 
 /* ───── ヒロインモード ───── */
-.start.heroine-mode { max-width: 640px; }
+.start.heroine-mode { max-width: 820px; position: relative; }   /* 背景(.heroine-bg)より手前に出す */
 .mode-badge {
     display: inline-block;
     margin: 0 0 8px;
@@ -506,10 +506,11 @@ img.tile.btn-tile { width: 2.6cqh; }
     font-weight: bold;
 }
 .pick-title { margin: 0 0 10px; font-weight: bold; }
-.heroine-pick { display: flex; gap: 10px; justify-content: center; margin-bottom: 20px; }
+.heroine-pick { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-bottom: 20px; }
 button.heroine-card {
     flex: 1 1 0;
-    max-width: 190px;
+    max-width: 180px;
+    min-width: 140px;
     flex-direction: column;
     gap: 4px;
     padding: 8px;
@@ -519,7 +520,7 @@ button.heroine-card {
     color: #333;
 }
 button.heroine-card.on { border-color: var(--heroine-color); background: #fff; box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.4); }
-button.heroine-card img { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; border-radius: 10px; }
+button.heroine-card img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 50%; }   /* 顔は丸いアイコン */
 button.heroine-card .name { font-weight: bold; color: var(--heroine-color); }
 button.heroine-card .profile { font-size: 0.8rem; line-height: 1.35; min-height: 3.2em; }
 button:disabled { opacity: 0.5; cursor: default; }
@@ -550,7 +551,7 @@ button:disabled { opacity: 0.5; cursor: default; }
     font-size: 2.2cqh;
     box-shadow: 0 0 0 0.4cqh var(--heroine-color);
 }
-.heroine-panel img { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; border-radius: 1cqh; display: block; }
+.heroine-panel img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 50%; display: block; }
 .heroine-panel .name { font-weight: bold; color: var(--heroine-color); margin-top: 0.5cqh; }
 .heroine-panel .hearts { font-size: 2.6cqh; }
 
@@ -566,7 +567,7 @@ button:disabled { opacity: 0.5; cursor: default; }
     background: #fff0f5;
     border: 2px solid var(--heroine-color);
 }
-.heroine-reaction img { width: 64px; aspect-ratio: 3 / 4; object-fit: cover; border-radius: 8px; flex: none; }
+.heroine-reaction img { width: 64px; aspect-ratio: 1; object-fit: cover; border-radius: 50%; flex: none; }
 .heroine-reaction .up { font-weight: bold; color: var(--heroine-color); min-height: 1.2em; }
 .heroine-reaction .hearts { font-size: 1.5rem; }
 .heroine-reaction .line { font-size: 0.95rem; }
@@ -585,3 +586,42 @@ button:disabled { opacity: 0.5; cursor: default; }
 .affection-list { list-style: none; padding: 0; margin: 0 0 10px; }
 .affection-list li { display: flex; gap: 10px; align-items: center; padding: 2px 0; }
 .affection-list li .name { width: 8em; font-weight: bold; }
+
+/* ───── CPU の強さ ───── */
+/* 開始画面: 管理者が決めた強さを表示する */
+.cpu-levels { display: flex; flex-wrap: wrap; gap: 4px 12px; justify-content: center; }
+.cpu-levels span { background: var(--panel); border-radius: 8px; padding: 6px 10px; }
+/* 管理者画面: CPU ごとの強さを選ぶ */
+.cpu-settings { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; }
+.cpu-row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.cpu-row .cpu-name { width: 3.5em; font-weight: bold; }
+.cpu-row button { padding: 6px 10px; }
+.level-list { margin: 0; padding-left: 1.2em; }
+.level-list li { margin: 2px 0; }
+
+/* ヒロインモードの開始画面の背景(画面いっぱい。文字が読めるよう暗い膜を重ねる) */
+.heroine-bg {
+    position: fixed;
+    inset: 0;
+    background-size: cover;
+    background-position: center;
+}
+.heroine-bg::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(rgba(20, 10, 40, 0.55), rgba(20, 10, 40, 0.75));
+}
+/* 好感度が上がったときのご褒美の絵 */
+.reward-picture {
+    display: block;
+    width: 100%;
+    border-radius: 10px;
+    margin: 0 0 10px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+    animation: reward-in 0.6s ease-out both;
+}
+@keyframes reward-in {
+    from { opacity: 0; scale: 0.92; }
+    to   { opacity: 1; scale: 1; }
+}
