@@ -1403,12 +1403,13 @@ details.admin-help li { margin: 3px 0; }
 :root:-webkit-full-screen .confession-corner button.bgm-corner { top: 12px; right: 12px; }
 :root:-webkit-full-screen button.credits-button { right: calc(8px + env(safe-area-inset-right, 0px)); bottom: calc(6px + env(safe-area-inset-bottom, 0px)); }
 
-/* 3 人打ちで北を抜いたときだけ(.kita-row)、抜いた北(1 枚は手牌の 55% の幅 + 0.4cqh の間)も同じ列に収まるよう、手牌を少し小さくする。
+/* 3 人打ちで北を抜いたときだけ(.kita-row)、抜いた北も同じ列に収まるよう、手牌を少し小さくする。
+   抜いた北はポンなどと違い 1 枚ずつ並べて間をあける(1 枚あたり、手牌の 55% の幅 + 間 1cqh + 0.4cqh)ので、その分も引く。左右には少し(合わせて 3cqh)ゆとりを残す。
    北を抜いても手牌の枚数は減らない(嶺上牌を取る)ので、そのままだと一番左の牌が画面の外に出て押せなくなる。
    4 人打ち・北を抜いていないときは上の大きさのまま。全画面表示のときは左右の余白(10cqw)も引く */
-.my-area.kita-row { --hand-w: min(15cqh, calc((100cqw - 13cqh - 0.4cqh * var(--kita)) / (14 + 0.55 * var(--kita)))); }
+.my-area.kita-row { --hand-w: min(15cqh, calc((100cqw - 16cqh - 1.4cqh * var(--kita)) / (14 + 0.55 * var(--kita)))); }
 @media (display-mode: fullscreen), (display-mode: standalone) {
-    .my-area.kita-row { --hand-w: min(15cqh, calc((100cqw - 13cqh - 0.4cqh * var(--kita) - 10cqw) / (14 + 0.55 * var(--kita)))); }
+    .my-area.kita-row { --hand-w: min(15cqh, calc((100cqw - 16cqh - 1.4cqh * var(--kita) - 10cqw) / (14 + 0.55 * var(--kita)))); }
 }
-:root:fullscreen .my-area.kita-row { --hand-w: min(15cqh, calc((100cqw - 13cqh - 0.4cqh * var(--kita) - 10cqw) / (14 + 0.55 * var(--kita)))); }
-:root:-webkit-full-screen .my-area.kita-row { --hand-w: min(15cqh, calc((100cqw - 13cqh - 0.4cqh * var(--kita) - 10cqw) / (14 + 0.55 * var(--kita)))); }
+:root:fullscreen .my-area.kita-row { --hand-w: min(15cqh, calc((100cqw - 16cqh - 1.4cqh * var(--kita) - 10cqw) / (14 + 0.55 * var(--kita)))); }
+:root:-webkit-full-screen .my-area.kita-row { --hand-w: min(15cqh, calc((100cqw - 16cqh - 1.4cqh * var(--kita) - 10cqw) / (14 + 0.55 * var(--kita)))); }
