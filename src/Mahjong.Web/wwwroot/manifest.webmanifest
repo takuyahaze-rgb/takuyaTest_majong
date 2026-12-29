@@ -1,7 +1,6 @@
 {
   "name": "麻雀",
   "short_name": "麻雀",
-  "start_url": "./",
   "scope": "./",
   "display": "fullscreen",
   "orientation": "landscape",

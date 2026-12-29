@@ -55,7 +55,7 @@
         @BgmButton("bgm-corner", icon: true, BgmScene.BattleHome)
         <BattleLobby Client="Battle" ServerUrl="@battleServerUrl" InitialRoom="@roomParam" Seed="seed"
                      OnChangeMode="ChangeModeCallback"
-                     OnStarting="() => EnterFullscreenAsync(showNotice: false)" />
+                     OnStarting="() => fullscreenOn ? EnterFullscreenAsync(showNotice: false) : Task.CompletedTask" />
     }
     else
     {
@@ -155,7 +155,7 @@
         }
         <button class="primary big" @onclick="Start" disabled="@(mode == GameMode.Heroine && heroine is null)">対局開始</button>
         <p class="help">捨てたい牌をタップすると持ち上がり、もう一度タップすると捨てます。</p>
-        <p class="help fullscreen-guide">対局開始で全画面・横向きになります。iPhone の Safari は上のバー(タブ・URL)を消せないため、共有ボタン →「ホーム画面に追加」から開くと、バーなしの横画面いっぱいで遊べます。</p>
+        <p class="help fullscreen-guide">対局開始で全画面・横向きになります(対局画面の「詳細設定」の「全画面表示」で切り替えられます)。iPhone の Safari は上のバー(タブ・URL)を消せないため、共有ボタン →「ホーム画面に追加」から開くと、バーなしの横画面いっぱいで遊べます。</p>
     </div>
 
     @if (profileHeroine is not null)
@@ -218,10 +218,34 @@ else
                 </div>
             }
             <button class="quit" @onclick="Play.Quit">@(mode == GameMode.Battle ? "退出" : "やめる")</button>
-            <button class="quit fullscreen" @onclick="() => EnterFullscreenAsync(showNotice: true)">全画面</button>
-            <button class="quit sound" @onclick="() => Play.SoundOn = !Play.SoundOn">@(Play.SoundOn ? "音 ON" : "音 OFF")</button>
+            @* 音楽: 効果音(掛け声・牌の音)と BGM をまとめて ON/OFF。くわしくは「詳細設定」で 1 つずつ切り替える *@
+            <button class="quit music @(MusicOn ? "" : "off")" title="効果音と BGM をまとめて流す・止める" @onclick="ToggleMusicAsync">@(MusicOn ? "音楽 ON" : "音楽 OFF")</button>
+            <button class="quit detail @(detailOpen ? "on" : "")" @onclick="() => detailOpen = !detailOpen">詳細設定</button>
             <button class="quit autoplay @(autoPlay ? "on" : "")" title="AI(@CpuSettings.ShortName(autoLevel))が代わりに打つ" @onclick="ToggleAutoPlay">@(autoPlay ? "オート中" : "オート")</button>
-            @BgmButton("quit", icon: false, BgmScene.Game, BgmScene.Result)
+            @if (detailOpen)
+            {
+                <div class="detail-panel">
+                    <div class="detail-row">
+                        <span class="detail-label">効果音<small>掛け声・牌の音</small></span>
+                        <button class="toggle @(Play.SoundOn ? "on" : "")" @onclick="() => Play.SoundOn = true">ON</button>
+                        <button class="toggle @(!Play.SoundOn ? "on" : "")" @onclick="() => Play.SoundOn = false">OFF</button>
+                    </div>
+                    @if (HasGameBgm)
+                    {
+                        <div class="detail-row">
+                            <span class="detail-label">BGM</span>
+                            <button class="toggle @(bgmOn ? "on" : "")" @onclick="() => SetBgmOnAsync(true)">ON</button>
+                            <button class="toggle @(!bgmOn ? "on" : "")" @onclick="() => SetBgmOnAsync(false)">OFF</button>
+                        </div>
+                    }
+                    <div class="detail-row">
+                        <span class="detail-label">全画面表示</span>
+                        <button class="toggle @(fullscreenOn ? "on" : "")" @onclick="() => SetFullscreenAsync(true)">ON</button>
+                        <button class="toggle @(!fullscreenOn ? "on" : "")" @onclick="() => SetFullscreenAsync(false)">OFF</button>
+                    </div>
+                    <button class="detail-close" @onclick="() => detailOpen = false">閉じる</button>
+                </div>
+            }
             @if (autoPlay)
             {
                 <div class="autoplay-banner">オート中(@CpuSettings.ShortName(autoLevel))</div>
@@ -569,6 +593,12 @@ else
         // 管理者画面で発行した URL(?t=ID)を、公開している一覧(links.json)で確かめる。設定は一覧の値を使う。
         // 手元の開発サーバーでは、確かめやすいよう前の形の URL(?mode=… など)のままでも遊べる
         var opened = System.Web.HttpUtility.ParseQueryString(new Uri(Nav.Uri).Query);
+        // ホーム画面に追加したアプリは、URL の ?t=ID が付かずに開くことがある。そのときは、この端末で前に開いた URL の ID で開く
+        if (opened.Count == 0 && ShareLinks.RequiresLink(Nav.BaseUri) && await LoadLastLinkAsync() is { } lastLink)
+        {
+            Nav.NavigateTo($"{Nav.BaseUri}?t={Uri.EscapeDataString(lastLink)}", replace: true);
+            opened = System.Web.HttpUtility.ParseQueryString($"?t={Uri.EscapeDataString(lastLink)}");
+        }
         if (ShareLinks.RequiresLink(Nav.BaseUri) || opened["t"] is not null)
         {
             var list = opened["t"] is null ? null : await ShareLinks.LoadPublishedAsync(Http);
@@ -580,6 +610,7 @@ else
                 return;
             }
             query = ShareLinks.Merge(opened, link);
+            await SaveLastLinkAsync(opened["t"]!);   // ホーム画面から ?t= なしで開いたときに使う
         }
         else
         {
@@ -603,6 +634,7 @@ else
         bgms = BgmSettings.ParseAll(query);   // 場面ごとの BGM(管理者画面で選ぶ)
         loveBgms = LoveBgm.Parse(query[LoveBgm.Key]);   // 女の子ごとの告白の場面の BGM(管理者画面で選ぶ)
         await LoadBgmOnAsync();   // BGM を止めていたら、止めたまま
+        await LoadFullscreenOnAsync();   // 全画面表示を切っていたら、対局開始でも全画面にしない
         // オート(AI が代わりに打つ)の強さ。管理者画面で決めて URL の ?autolv=1〜5 に入れる(既定は Lv5)
         autoLevel = GameModes.ParseAutoLevel(query["autolv"]);
         seed = int.TryParse(query["seed"], out int s) ? s : null;
@@ -886,6 +918,92 @@ else
 
     [Inject] private IKeyValueStorage Storage { get; set; } = default!;
 
+
+    // ───── 対局画面の音楽・詳細設定 ─────
+
+    private bool detailOpen;   // 「詳細設定」を開いているか
+
+    /// <summary>対局画面に BGM があるか(対局・計算画面のどちらかに曲を選んであれば)。</summary>
+    private bool HasGameBgm => TrackOf(BgmScene.Game) is not null || TrackOf(BgmScene.Result) is not null;
+
+    /// <summary>「音楽」ボタンが ON か(効果音か BGM のどちらかが鳴っていれば ON)。</summary>
+    private bool MusicOn => Play.SoundOn || (bgmOn && HasGameBgm);
+
+    /// <summary>効果音と BGM をまとめて切り替える(どちらかが鳴っていれば両方止め、両方止まっていれば両方流す)。</summary>
+    private async Task ToggleMusicAsync()
+    {
+        bool on = !MusicOn;
+        Play.SoundOn = on;
+        await SetBgmOnAsync(on);
+    }
+
+    private async Task SetBgmOnAsync(bool on)
+    {
+        if (bgmOn != on) await ToggleBgmAsync();
+    }
+
+    // ───── 全画面表示(詳細設定で切り替える。この端末に覚えておく) ─────
+
+    /// <summary>全画面表示を切ったことを覚えておく localStorage の名前("1" なら切っている)。</summary>
+    private const string FullscreenOffKey = "mahjong.fullscreen.off";
+
+    private bool fullscreenOn = true;   // ON なら対局開始で全画面にする
+
+    private async Task LoadFullscreenOnAsync()
+    {
+        try { fullscreenOn = await Storage.GetAsync(FullscreenOffKey) != "1"; }
+        catch (Exception ex) when (ex is JSException or InvalidOperationException) { }
+    }
+
+    /// <summary>全画面表示を切り替える(ON なら今すぐ全画面にし、OFF なら全画面をやめる)。</summary>
+    private async Task SetFullscreenAsync(bool on)
+    {
+        fullscreenOn = on;
+        try
+        {
+            if (on) await Storage.RemoveAsync(FullscreenOffKey);
+            else await Storage.SetAsync(FullscreenOffKey, "1");
+        }
+        catch (Exception ex) when (ex is JSException or InvalidOperationException) { }
+
+        if (on)
+        {
+            await EnterFullscreenAsync(showNotice: true);
+            return;
+        }
+        try { await JS.InvokeVoidAsync("document.exitFullscreen"); }
+        catch (JSException) { }   // 全画面になっていない・対応していない端末では何もしない
+    }
+
+    // ───── 牌を捨てる音(パチッ) ─────
+
+    /// <summary>牌を捨てたときの効果音(素材は SoundEffect/discard.wav。tools/VoiceGen の --se で作る)。</summary>
+    public const string DiscardSound = "sounds/se/discard.wav";
+
+    private int riverCount = -1;   // 前に見た全員の河の枚数(増えたら誰かが捨てた)
+
+    /// <summary>誰かが牌を捨てたら(全員の河の枚数が増えたら)「パチッ」と鳴らす。局が変わって減ったときは鳴らさない。</summary>
+    private void PlayDiscardSoundIfNeeded()
+    {
+        int count = Play.HasGame && Play.View is { } v ? v.Players.Sum(p => p.River.Count) : -1;
+        if (riverCount >= 0 && count > riverCount && Play.SoundOn && Play.RoundResult is null) Sounds.Play(DiscardSound);
+        riverCount = count;
+    }
+
+    /// <summary>この端末で最後に開けた URL の ID を覚えておく localStorage の名前(ホーム画面に追加したアプリを開くときに使う)。</summary>
+    private const string LastLinkKey = "mahjong.lastLink";
+
+    private async Task<string?> LoadLastLinkAsync()
+    {
+        try { return await Storage.GetAsync(LastLinkKey) is { Length: > 0 } id ? id : null; }
+        catch (Exception ex) when (ex is JSException or InvalidOperationException) { return null; }
+    }
+
+    private async Task SaveLastLinkAsync(string id)
+    {
+        try { await Storage.SetAsync(LastLinkKey, id); }
+        catch (Exception ex) when (ex is JSException or InvalidOperationException) { }
+    }
     private async Task LoadBgmOnAsync()
     {
         try { bgmOn = await Storage.GetAsync(BgmOffKey) != "1"; }
@@ -968,6 +1086,7 @@ else
             riichiMode = false;
         }
         CheckHeart();
+        PlayDiscardSoundIfNeeded();
         AutoPlayIfRequested();
         _ = AutoStepAsync();
         InvokeAsync(StateHasChanged);
@@ -982,8 +1101,8 @@ else
         justSelected = false;
         selectedId = null;
         riichiMode = false;
-        // ボタンを押したときだけ全画面を試す(ブラウザは操作の直後にしか全画面を許さない)
-        if (fromUser) _ = EnterFullscreenAsync(showNotice: false);
+        // ボタンを押したときだけ全画面を試す(ブラウザは操作の直後にしか全画面を許さない。詳細設定で全画面表示を切っていれば試さない)
+        if (fromUser && fullscreenOn) _ = EnterFullscreenAsync(showNotice: false);
         gameNumber++;   // 局の切り替わりの演出を作り直す(「もう一度」で前の対局の局を覚えたままにしない)
         _ = Session.StartAsync(length, cpuLevels, seed, players);
     }

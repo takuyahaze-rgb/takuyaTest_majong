@@ -291,8 +291,10 @@ img.tile.dora-tile { width: 5.4cqh; }
     top: 2cqh;
 }
 .stage button.quit { background: rgba(0, 0, 0, 0.35); color: var(--text); box-shadow: none; font-size: 2cqh; }
-.stage button.fullscreen { right: 14cqh; }
-.stage button.sound { right: 26cqh; }
+.stage button.music { right: 14cqh; }
+.stage button.music.off { opacity: 0.75; }
+.stage button.detail { right: 27cqh; }
+.stage button.detail.on { background: rgba(255, 210, 90, 0.85); color: #222; }
 
 /* 全画面にできなかったときの案内 */
 .notice {
@@ -1125,9 +1127,8 @@ img.tile.same {
 img.tile.hand-tile.advice { outline: 0.6cqh solid #00e5ff; outline-offset: 0.2cqh; animation: advice-pulse 0.9s ease-in-out infinite alternate; }
 .stage button.advice, .call-popup button.advice { outline: 0.6cqh solid #00e5ff; outline-offset: 0.4cqh; animation: advice-pulse 0.9s ease-in-out infinite alternate; }
 @keyframes advice-pulse { from { outline-color: #00e5ff; } to { outline-color: #b4fbff; } }
-.stage button.autoplay { right: 38cqh; }
+.stage button.autoplay { right: 40cqh; }
 .stage button.autoplay.on { background: #00a8c6; color: #fff; }
-.stage button.bgm { right: 52cqh; }
 .autoplay-banner {
     position: absolute; top: 7cqh; right: 2cqh; padding: 0.6cqh 1.6cqh; border-radius: 1cqh;
     background: rgba(0, 168, 198, 0.85); color: #fff; font-weight: bold; font-size: 2.2cqh; pointer-events: none;
@@ -1342,3 +1343,28 @@ details.admin-help li { margin: 3px 0; }
     border: 2px solid var(--win);
 }
 .battle-lobby button.leave-room:hover, .battle-lobby button.leave-room:focus-visible { background: rgba(232, 93, 74, 0.3); color: #fff; }
+
+/* 対局画面の「詳細設定」(効果音・BGM・全画面表示を 1 つずつ切り替える)。右上のボタンの下に出す */
+.detail-panel {
+    position: absolute;
+    right: 2cqh;
+    top: 8cqh;
+    z-index: 6;
+    padding: 1.6cqh 2cqh;
+    background: rgba(0, 0, 0, 0.85);
+    border: 0.2cqh solid rgba(255, 210, 90, 0.6);
+    border-radius: 1.4cqh;
+    display: flex;
+    flex-direction: column;
+    gap: 1.2cqh;
+    font-size: 2.2cqh;
+}
+.detail-row { display: flex; align-items: center; gap: 1cqh; }
+.detail-label { min-width: 16cqh; display: flex; flex-direction: column; }
+.detail-label small { font-size: 1.5cqh; opacity: 0.7; }
+.detail-panel button.toggle { font-size: 2cqh; padding: 0.6cqh 1.8cqh; }
+.detail-panel button.detail-close { align-self: flex-end; font-size: 1.9cqh; padding: 0.5cqh 1.8cqh; background: rgba(255, 255, 255, 0.15); color: var(--text); box-shadow: none; }
+
+/* 管理者画面の BGM の見出しの右の ON/OFF */
+.admin-bgm-toggle { margin-left: auto; font-size: 0.85rem; }
+.admin-bgm-toggle.off { opacity: 0.75; }

@@ -4,7 +4,7 @@
 // すべての役の掛け声も sounds/yaku/ に書き出す。
 // ヒロインの告白セリフ・自己紹介・選んだときのセリフも書き出す(Confession.cs)。
 //
-// 使い方(麻雀フォルダで): dotnet run --project tools/VoiceGen(VOICEVOX の声を写すだけなら -- --voicevox)
+// 使い方(麻雀フォルダで): dotnet run --project tools/VoiceGen(VOICEVOX の声を写すだけなら -- --voicevox、効果音だけなら -- --se)
 // 出力先を変えるときは引数にフォルダを渡す。
 
 using System.Speech.AudioFormat;
@@ -18,6 +18,20 @@ bool alertsOnly = args.Contains("--alerts");
 string outDir = args.FirstOrDefault(a => !a.StartsWith("--"))
     ?? Path.Combine(FindRepoRoot(), "src", "Mahjong.Web", "wwwroot", "sounds");
 Directory.CreateDirectory(outDir);
+
+// --se を付けると、効果音(牌を捨てる「パチッ」)だけを作る。素材フォルダ SoundEffect/ と、アプリの sounds/se/ に同じものを置く
+if (args.Contains("--se"))
+{
+    string root = FindRepoRoot();
+    var discard = Discard();
+    foreach (var dir in new[] { Path.Combine(root, "SoundEffect"), Path.Combine(root, "src", "Mahjong.Web", "wwwroot", "sounds", "se") })
+    {
+        Directory.CreateDirectory(dir);
+        WriteWav(Path.Combine(dir, "discard.wav"), discard);
+    }
+    Console.WriteLine("効果音: SoundEffect/discard.wav, wwwroot/sounds/se/discard.wav");
+    return;
+}
 
 // --voicevox-make を付けると、起動している VOICEVOX で足りない役の声(ドラ・満貫など)を作って素材フォルダに置く(VoicevoxMake.cs)
 if (args.Contains("--voicevox-make"))
@@ -233,6 +247,41 @@ static float[] Tick()
     return s;
 }
 
+
+// ───── 効果音 ─────
+
+/// <summary>
+/// 牌を卓に置く「パチッ」。高い音の短いノイズ(牌の角が当たる音)に、すぐ消える 1.75kHz と 620Hz の響き(牌と卓の木の音)を重ねる。
+/// 何度も鳴るので 0.12 秒と短くし、乱数は固定して毎回同じ音にする。
+/// </summary>
+static float[] Discard()
+{
+    var random = new Random(7);
+    var s = new float[(int)(SampleRate * 0.12)];
+    // ノイズを 3.2kHz あたりで響かせる(2 次の共振フィルター)
+    double r = 0.94, c = 2 * r * Math.Cos(2 * Math.PI * 3200 / SampleRate), y1 = 0, y2 = 0;
+    var click = new double[s.Length];
+    for (int i = 0; i < s.Length; i++)
+    {
+        double t = i / (double)SampleRate;
+        double noise = (random.NextDouble() * 2 - 1) * Math.Exp(-t * 300);
+        double y = noise + c * y1 - r * r * y2;
+        y2 = y1;
+        y1 = y;
+        click[i] = y;
+    }
+    double clickMax = click.Max(Math.Abs);
+    for (int i = 0; i < s.Length; i++)
+    {
+        double t = i / (double)SampleRate;
+        double knock = Math.Min(1, t * 4000) * (Math.Exp(-t * 80) * Math.Sin(2 * Math.PI * 1750 * t) + 0.6 * Math.Exp(-t * 55) * Math.Sin(2 * Math.PI * 620 * t));
+        s[i] = (float)(0.75 * click[i] / clickMax + 0.55 * knock);
+    }
+    int fade = SampleRate / 100;   // 最後の 10ms で消す
+    for (int i = 0; i < fade; i++) s[s.Length - 1 - i] *= i / (float)fade;
+    Normalize(s, 0.8f);
+    return s;
+}
 // ───── 合成・書き出し ─────
 
 static float[] Mix(float[] a, float gainA, float[] b, float gainB, int offsetB)

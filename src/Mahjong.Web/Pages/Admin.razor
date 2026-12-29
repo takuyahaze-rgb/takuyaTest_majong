@@ -6,6 +6,7 @@
 @inject AffectionStore Affection
 @inject GitHubLinkRepository Repo
 @inject LinkMemoStore Memos
+@inject IKeyValueStorage Storage
 
 @* 管理者画面。遊べるモードと対局の設定を決めて、遊ぶ人に送る URL を発行する。
    リンクはどこにも置かない隠し URL(/admin)で、パスワードは無い(URL の発行には GitHub の鍵が要る)。 *@
@@ -149,8 +150,11 @@
 
     @* ───── 5. BGM(場面ごと) ───── *@
     <section class="mode-card admin-step">
-        <h2><span class="step-no">@(++step)</span>BGM</h2>
-        <p class="lead">場面ごとに曲を選びます。押すと試聴できます(「なし」で止まります)。曲は最後まで流れたら最初から繰り返します。</p>
+        <h2><span class="step-no">@(++step)</span>BGM
+            @* 試聴の BGM を流す・止める(遊ぶ画面の「BGM」ボタンと同じく、この端末に覚えておく) *@
+            <button class="toggle small admin-bgm-toggle @(bgmOn ? "on" : "off")" title="試聴の曲を流す・止める" @onclick="ToggleBgmAsync">@(bgmOn ? "🎵 BGM ON" : "🔇 BGM OFF")</button>
+        </h2>
+        <p class="lead">場面ごとに曲を選びます。押すと試聴できます(「なし」か右上の「BGM ON」で止まります)。曲は最後まで流れたら最初から繰り返します。</p>
         <div class="setting-list">
             @foreach (var s in BgmSceneUi.ScenesFor(modes))
             {
@@ -175,7 +179,7 @@
             }
         </div>
         <p class="note">各場面には、素材フォルダ BGM/ のその場面のフォルダの曲が並びます(「＋ 全曲から選ぶ」で、ほかの場面の曲も選べます)。遊ぶ人は、各画面の「BGM」ボタンで止められます(その端末で覚えておきます)。</p>
-        @if (bgmPreviewCount > 0 && bgmPreview is { } bgmFile)
+        @if (bgmOn && bgmPreviewCount > 0 && bgmPreview is { } bgmFile)
         {
             <audio @key="bgmPreviewCount" src="@bgmFile" autoplay></audio>
         }
@@ -394,6 +398,30 @@ Mahjong.AI.AiLevel level)
         copied = false;
     }
 
+
+    // ───── 試聴の BGM の ON/OFF(遊ぶ画面の「BGM」ボタンと同じ localStorage に覚えておく) ─────
+
+    private const string BgmOffKey = "mahjong.bgm.off";
+    private bool bgmOn = true;
+
+    private async Task LoadBgmOnAsync()
+    {
+        try { bgmOn = await Storage.GetAsync(BgmOffKey) != "1"; }
+        catch (Exception ex) when (ex is JSException or InvalidOperationException) { }
+    }
+
+    /// <summary>試聴の BGM を止める・流す。流すときは、最後に選んだ曲を最初から流す。</summary>
+    private async Task ToggleBgmAsync()
+    {
+        bgmOn = !bgmOn;
+        if (bgmOn) bgmPreviewCount++;
+        try
+        {
+            if (bgmOn) await Storage.RemoveAsync(BgmOffKey);
+            else await Storage.SetAsync(BgmOffKey, "1");
+        }
+        catch (Exception ex) when (ex is JSException or InvalidOperationException) { }
+    }
     private void SetBgm(BgmScene scene, BgmTrack t)
     {
         bgms[scene] = t;
@@ -440,6 +468,7 @@ TableStyle t)
         await Affection.LoadAsync();
         await Repo.LoadAsync();
         await Memos.LoadAsync();
+        await LoadBgmOnAsync();
     }
 
     private string memo = "";          // 発行する URL のメモ(誰に送るか)
