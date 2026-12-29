@@ -71,6 +71,28 @@ public class GameSessionTests
         Assert.Equal(session.FinalResult.RoundsPlayed, trace.Count(t => t == "result"));
     }
 
+
+    [Fact]
+    public async Task 対局の途中でやめて始め直しをくり返しても最後まで打てる()
+    {
+        var session = CreateSession();
+        var trace = new List<string>();
+        AutoPlay(session, o => o.CanTsumo ? TurnAction.Tsumo()
+            : o.CanKita ? TurnAction.Kita()
+            : TurnAction.Discard(o.DrawnTile is Tile d && o.Discards.Any(t => t.Id == d.Id) ? d : o.Discards[0]), trace);
+        var rnd = new Random(1);
+        for (int i = 0; i < 10; i++)
+        {
+            _ = session.StartAsync(GameLength.Tonpuu, AiLevel.Efficiency, seed: i, playerCount: i % 2 == 0 ? 3 : 4);
+            await Task.Delay(rnd.Next(0, 30));
+            if (i % 3 == 0) session.Quit();
+        }
+        var run = session.StartAsync(GameLength.Tonpuu, AiLevel.Efficiency, seed: 99, playerCount: 3);
+        var finished = await Task.WhenAny(run, Task.Delay(TimeSpan.FromSeconds(60)));
+        Assert.Same(run, finished);
+        Assert.Null(session.Error);
+        Assert.Equal(105000, session.FinalResult!.FinalScores.Sum());
+    }
     [Fact]
     public async Task 局の結果を表示している間は次の局に進まない()
     {

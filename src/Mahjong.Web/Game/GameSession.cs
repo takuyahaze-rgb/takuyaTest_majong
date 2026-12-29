@@ -102,6 +102,7 @@ public sealed class GameSession(AgentFactory factory, ScoreCalculator calculator
         Log.Clear();
         _gate.Open();
         _cts?.Cancel();
+        Human?.Cancel();   // 前の対局が人の入力待ちのままなら打ち切る(残しておくと、前の対局がずっと待ち続ける)
         _cts = new CancellationTokenSource();
         int runId = ++_runId;
 
