@@ -93,6 +93,7 @@
 
         <button class="primary big" @onclick="Start" disabled="@(mode == GameMode.Heroine && heroine is null)">対局開始</button>
         <p class="help">捨てたい牌をタップすると持ち上がり、もう一度タップすると捨てます。</p>
+        <p class="help fullscreen-guide">対局開始で全画面・横向きになります。iPhone の Safari は上のバー(タブ・URL)を消せないため、共有ボタン →「ホーム画面に追加」から開くと、バーなしの横画面いっぱいで遊べます。</p>
     </div>
 
     @if (profileHeroine is not null)
@@ -123,6 +124,8 @@ else
     var turn = human.Turn;
     var call = human.Call;
 
+    @* ゲーム画面全体(卓・結果・告白)。縦向きのときは CSS で 90° 回して、端末の向きに関係なく横画面で表示する *@
+    <div class="game-root">
     @* 16:9 の卓。中の大きさはすべて卓の高さ(cqh)を基準にして、端末の大きさに合わせて拡大・縮小する *@
     <div class="viewport">
         <div class="stage" style="background-image:url('@table.Image')">
@@ -314,7 +317,6 @@ else
                 </div>
             }
         </div>
-        <div class="rotate-hint">端末を横向きにすると遊びやすくなります</div>
     </div>
 
     @* ───── 局の結果(和了・流局の演出が終わってから出す) ───── *@
@@ -398,6 +400,7 @@ else
             </div>
         </div>
     }
+    </div>
 }
 </CascadingValue>
 
@@ -552,34 +555,39 @@ else
     private string? notice;   // 全画面にできなかったときの案内
 
     /// <summary>
-    /// ブラウザの全画面表示(アドレスバーを消す)を試し、できれば横向きに固定する。
+    /// ブラウザの全画面表示(アドレスバー・タブを消す)を試し、横向きに固定する。対局開始ボタンで呼ぶ。
     /// JavaScript は書かず、ブラウザ標準の関数を C# から直接呼び出す。
-    /// iPhone の Safari はウェブページの全画面表示に対応していないため失敗する。
+    /// iPhone の Safari はウェブページの全画面表示・向きの固定に対応していないため失敗する
+    /// (縦向きのときは CSS で画面ごと回して横画面にする。バーを消すにはホーム画面に追加して開く)。
     /// </summary>
     private async Task EnterFullscreenAsync(bool showNotice)
     {
+        bool fullscreen = true;
         try
         {
-            await JS.InvokeVoidAsync("document.documentElement.requestFullscreen");
+            // navigationUI: "hide" で、Android の画面下のボタンも隠す
+            await JS.InvokeVoidAsync("document.documentElement.requestFullscreen", new { navigationUI = "hide" });
         }
         catch (JSException)
         {
-            if (showNotice)
-            {
-                notice = "この端末のブラウザは全画面表示に対応していません。" +
-                         "ホーム画面に追加して、そこから開くとアドレスバーなしで遊べます(タップで閉じる)";
-                StateHasChanged();
-            }
-            return;
+            fullscreen = false;
         }
 
+        // 全画面にできなくても、ホーム画面から開いた場合などは向きを固定できることがあるので必ず試す
         try
         {
             await JS.InvokeVoidAsync("screen.orientation.lock", "landscape");
         }
         catch (JSException)
         {
-            // 向きの固定に対応していない端末では何もしない
+            // 向きの固定に対応していない端末では何もしない(縦向きなら CSS で回して表示する)
+        }
+
+        if (!fullscreen && showNotice)
+        {
+            notice = "この端末のブラウザは全画面表示に対応していません。" +
+                     "ホーム画面に追加して、そこから開くとアドレスバーなしで遊べます(タップで閉じる)";
+            StateHasChanged();
         }
     }
 
