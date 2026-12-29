@@ -47,6 +47,31 @@ public class GameSessionTests
     }
 
     [Fact]
+    public async Task 三人打ちで北を抜きながら東風戦が最後まで進む()
+    {
+        var session = CreateSession();
+        var trace = new List<string>();
+        int kitas = 0;
+        AutoPlay(session, o =>
+        {
+            if (o.CanTsumo) return TurnAction.Tsumo();
+            if (o.CanKita) { kitas++; return TurnAction.Kita(); }
+            return TurnAction.Discard(o.DrawnTile is Tile d && o.Discards.Any(t => t.Id == d.Id) ? d : o.Discards[0]);
+        }, trace);
+
+        var run = session.StartAsync(GameLength.Tonpuu, AiLevel.Efficiency, seed: 42, playerCount: 3);
+        var finished = await Task.WhenAny(run, Task.Delay(TimeSpan.FromSeconds(60)));
+
+        Assert.Same(run, finished);
+        Assert.Null(session.Error);
+        Assert.NotNull(session.FinalResult);
+        Assert.Equal(3, session.FinalResult!.FinalScores.Count);
+        Assert.Equal(105000, session.FinalResult.FinalScores.Sum());
+        Assert.True(kitas > 0, "北を一度も抜けませんでした");
+        Assert.Equal(session.FinalResult.RoundsPlayed, trace.Count(t => t == "result"));
+    }
+
+    [Fact]
     public async Task 局の結果を表示している間は次の局に進まない()
     {
         var session = CreateSession();
