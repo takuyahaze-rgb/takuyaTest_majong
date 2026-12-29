@@ -75,17 +75,21 @@ public sealed record Heroine
     public required IReadOnlyList<string> ConfessionLines { get; init; }
 
     /// <summary>
-    /// 告白されると手に入る特別な画像の枚数(images/heroine/specials/{Id}_1.jpg 〜)。
-    /// 1 枚目は告白の場面で使う。画像は tools/ImagePrep で HerionImage/Nichijou から切り出す。
+    /// 告白されると手に入る特別な画像の番号(images/heroine/specials/{Id}_{番号}.jpg)。並びの 1 枚目を告白の場面で使う。
+    /// 画像は tools/ImagePrep で HerionImage/Nichijou から切り出す。切り出した絵に別の子が写っているものは、ここに入れない
+    /// (美月の 1 番は「氷見 美桜」、ひよりの 1 番は「宮下 ひより」と書かれた別の子なので使わない)。
     /// </summary>
-    public required int SpecialCount { get; init; }
+    public required IReadOnlyList<int> SpecialNumbers { get; init; }
+
+    /// <summary>特別な画像の枚数。</summary>
+    public int SpecialCount => SpecialNumbers.Count;
 
     /// <summary>ハートが <paramref name="hearts"/> 個になったときの一言。</summary>
     public string Reaction(int hearts) => Reactions[Math.Clamp(hearts, 1, Reactions.Count) - 1];
 
     /// <summary>特別な画像のパス(1 枚目が告白の場面の絵)。</summary>
     public IReadOnlyList<string> Specials =>
-        Enumerable.Range(1, SpecialCount).Select(n => $"images/heroine/specials/{Id}_{n}.jpg").ToArray();
+        SpecialNumbers.Select(n => $"images/heroine/specials/{Id}_{n}.jpg").ToArray();
 
     /// <summary>告白の場面の絵。</summary>
     public string ConfessionImage => Specials[0];
@@ -145,7 +149,7 @@ public static class HeroineCatalog
                 "……もう、こっち見ないでください。余裕ないの、バレちゃうじゃないですか。",
                 "先輩のことが、好きです。……これからは、ほかの子によそ見しちゃ、だめですよ?",
             ],
-            SpecialCount = 7,
+            SpecialNumbers = [1, 2, 3, 4, 5, 6, 7],
         },
         new()
         {
@@ -190,7 +194,7 @@ public static class HeroineCatalog
                 "……こういうの、慣れてないんです。だから、一回しか言いません。",
                 "好きです、先輩。……手、つないでくれたら……もう、離しませんから。",
             ],
-            SpecialCount = 2,
+            SpecialNumbers = [2],
         },
         new()
         {
@@ -235,7 +239,7 @@ public static class HeroineCatalog
                 "ひより、先輩と毎日会いたいし……先輩の予定も、ぜーんぶ知りたいんです!",
                 "先輩のことが、だーいすきです! ……ひよりのこと、一番にしてくれますか?",
             ],
-            SpecialCount = 2,
+            SpecialNumbers = [2],
         },
         new()
         {
@@ -280,7 +284,7 @@ public static class HeroineCatalog
                 "美羽、ずっと先輩の隣にいたいです。……ほかの人には、譲りたくないです。",
                 "先輩のことが、好きです。……ぎゅって、してもいいですか?",
             ],
-            SpecialCount = 2,
+            SpecialNumbers = [1, 2],
         },
     ];
 
