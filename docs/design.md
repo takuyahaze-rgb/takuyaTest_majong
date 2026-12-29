@@ -92,7 +92,7 @@ UIはEngineのイベントを購読し、EngineはAIを `IPlayerAgent` 経由で
 - 対局はサーバーのエンジンで進める(ブラウザは画面を見せて操作を送るだけ。手牌はその人の分しか送らないので、他家の手牌は見えない)
 - `Mahjong.Online` は ASP.NET に依存しない(送信は `IBattleSender` で抽象化)。部屋の動きは SignalR なしでテストできる
 - サーバーは人ごとに、その人が席 0(手前)になるよう席の番号を回した画面(`BattleSnapshot`)を送る(`SeatRotation`)。これでブラウザはひとり用と同じ対局画面を使える
-- 公開: `render.yaml`(Blueprint)と `src/Mahjong.Server/Dockerfile` で Render に置く。待ち受ける番号は環境変数 `PORT`。手元では `dotnet run --project src/Mahjong.Server` で http://localhost:5080。接続を許すブラウザの URL(CORS)は `appsettings.json` の `AllowedOrigins`(GitHub Pages と手元の開発サーバー)
+- 公開: `render.yaml`(Blueprint)と `src/Mahjong.Server/Dockerfile` で Render に置く。待ち受ける番号は環境変数 `PORT`。手元では `dotnet run --project src/Mahjong.Server` で http://localhost:5080。接続を許すブラウザの URL(CORS)は `appsettings.json` の `AllowedOrigins`(GitHub Pages と手元の開発サーバー)。`render.yaml` の `buildFilter` で、サーバーに関係するフォルダ(Core・Engine・AI・Online・Server)と `render.yaml` が変わったときだけ作り直す
 - 無料プランは 15 分ほど使われないと眠り、起きるまで 1 分ほどかかる。ブラウザは 15 秒おきに何度かつなぎ直し、その間「サーバーにつないでいます…」と出す
 
 ## 4. ドメインモデル
@@ -340,9 +340,15 @@ public interface IGameObserver
 **ブラウザ版のモードと管理者画面**
 
 - モードは URL の `?mode=` で決める(`GameMode`・`GameModes`)。指定なし・`normal` は通常モード、`heroine` はヒロインモード、`battle` は対戦モード
-- 遊べるモード: 管理者画面で、URL を送る人が遊べるモードを通常・ヒロイン・対戦から選ぶ(1 つ以上)。1 つだけなら今までと同じ `?mode=…`(通常モードだけなら何も付けない)で、開くとそのモードの開始画面が出る。2 つ以上なら `?modes=normal,heroine,battle` のように並べ(`GameModes.ShareUrl`)、開くとモード選択画面が出る。モード選択画面には遊べるモードだけをカードで並べ、「遊ぶ」で選ぶ。選ぶと、読み込み直しても同じモードで開くよう URL に `&mode=…` を足す(`GameModes.WithMode`。履歴は増やさない)。開始画面・対戦の最初の画面(部屋に入る前)の「モードを選び直す」でモード選択画面に戻る(遊べるモードが 1 つなら出さない)。`?modes=` の中に無いモードを `?mode=` で指定しても開かず、モード選択画面を出す(`GameModes.ParseAllowed`・`InitialMode`)。対戦の招待 URL は `?mode=battle&room=…` なので、招待された人は対戦モードだけを遊ぶ。URL を書き換えれば別のモードも開けてしまう(管理者画面と同じく、隠し URL で済ませる)
-- 管理者画面は `/admin`(画面上のどこにもリンクを置かない隠し URL。パスワードなし)。遊べるモードと対局の設定(CPU の強さ・雀卓・オートの強さ・シード)を選ぶと、遊ぶ人に送る URL を 1 つ表示し、コピー・別タブで開くことができる。設定は遊べるモードすべてに共通。GitHub Pages では `404.html` を `index.html` と同じにしているため、`/admin` を直接開いても動く
-- シード: 開始画面のシード欄は無くし、遊ぶ人は選べない(いつもランダム)。管理者画面でシードを入れると URL の `seed=` に入り、その URL の対局はいつも同じ牌山になる(初期値は空欄=ランダムで、そのときは URL に付けない)。対戦モードは部屋主が開いた URL の `seed=` を「対局開始」でサーバーに送る(`BattleHub.StartGame(seed)`)
+- 遊べるモード: 管理者画面で、URL を送る人が遊べるモードを通常・ヒロイン・対戦から選ぶ(1 つ以上)。設定の形は、1 つだけなら `mode=…`(通常モードだけなら何も付けない)、2 つ以上なら `modes=normal,heroine,battle` のように並べる(`GameModes.ShareUrl`)。この設定は発行した URL の一覧(下の「URL 管理」)に入り、遊ぶ人に送る URL は `?t=ID` だけになる。遊べるモードが 1 つなら、開くとそのモードの開始画面が出る。2 つ以上なら、開くとモード選択画面が出る。モード選択画面には遊べるモードだけをカードで並べ、「遊ぶ」で選ぶ。選ぶと、読み込み直しても同じモードで開くよう URL に `&mode=…` を足す(`GameModes.WithMode`。履歴は増やさない)。開始画面・対戦の最初の画面(部屋に入る前)の左上の「‹ モード選択へ」でモード選択画面に戻る(遊べるモードが 1 つなら出さない)。遊べるモードに無いモードを `&mode=` で指定しても開かず、モード選択画面を出す(`GameModes.ParseAllowed`・`InitialMode`)。対戦の招待 URL は部屋主の URL の ID を付けた `?t=ID&mode=battle&room=…` で、招待された人は対戦モードだけを遊ぶ(部屋主の URL を無効にすると、招待 URL も使えなくなる)
+- URL 管理: 発行した URL の一覧は `wwwroot/links.json`(`ShareLinkList`。ID・発行日時・有効か・設定)。遊ぶ人が `?t=ID` を開くと、ゲームと同じ GitHub Pages からこのファイルを読み(GitHub Pages は 10 分ほど覚えておくので、毎回読み直させる)、有効な ID なら一覧の設定で遊べる。一覧に無い・無効にした・ID の付いていない URL(前の形の `?mode=…` など)は「この URL は使えません」などと出して遊べない(`ShareLinks.Check`)。設定(モード・CPU の強さ・雀卓・オート・シード)は一覧の値を使い、開いた URL に書き足しても変えられない(部屋番号などは開いた URL の値を使う。`ShareLinks.Merge`)。サーバーを使わないので、通常・ヒロインモードは今までどおりサーバーなしで開ける。手元の開発サーバー(localhost)では、確かめやすいよう前の形の URL でも遊べる(`ShareLinks.RequiresLink`)
+  - 管理者画面の「URL を発行する」で、メモ(誰に送るか)を書いて発行すると、ID(英小文字と数字 10 文字。暗号用の乱数)を作って一覧に足す。管理者画面の上の「URL 管理」から URL 管理画面(`/admin/links`)を開くと、発行した URL を新しい順に並べ、有効・無効・発行日時・メモ・遊べるモード・シード・URL のコピーを出す。「無効にする」「有効にする」で切り替える
+  - 一覧の書き換え: ブラウザから GitHub の API(contents)で `links.json` を直接書き換えてコミットする(`GitHubLinkRepository`。ほかの端末の変更を消さないよう、毎回読み直してから書く)。コミットで GitHub Actions が GitHub Pages に公開し直すので、発行・無効化が遊ぶ人に効くまで数分かかる。リポジトリは `wwwroot/appsettings.json` の `GitHubRepo`・`GitHubBranch`。書き換えには GitHub の鍵(fine-grained personal access token。このリポジトリだけ・Contents の Read and write)が要り、URL 管理画面で一度入れると、その端末の `localStorage`(`mahjong.links.githubToken`)に保存する。鍵が無い端末では公開中の一覧を見るだけ。Render は `render.yaml` の `buildFilter` でサーバーに関係するファイルが変わったときだけ作り直すので、一覧を書き換えても対局中の部屋は止まらない
+  - メモ: リポジトリは公開なので `links.json` には書かず、管理者の端末の `localStorage`(`mahjong.links.memo`。ID → メモ)にだけ保存する(`LinkMemoStore`)。ブラウザのデータを消すと消えるので、書き出し(コピー)・読み込み(貼り付け)で残したり別の端末に移したりできる
+  - 開いた日時・開いた人の IP アドレスは記録しない(サーバーとデータベースが要るため)
+  - 鍵の仕組みは画面の中で確かめるだけなので、作りを知っている人ならすり抜けられる(普通に使う人を止める程度のもの)
+- 管理者画面は `/admin`(画面上のどこにもリンクを置かない隠し URL。パスワードなし。URL の発行・無効化には GitHub の鍵が要る)。遊べるモードと対局の設定(CPU の強さ・雀卓・オートの強さ・シード)を選び、URL を発行する。設定は遊べるモードすべてに共通。GitHub Pages では `404.html` を `index.html` と同じにしているため、`/admin`・`/admin/links` を直接開いても動く
+- シード: 開始画面のシード欄は無くし、遊ぶ人は選べない(いつもランダム)。管理者画面でシードを入れると URL の設定の `seed=` に入り、その URL の対局はいつも同じ牌山になる(初期値は空欄=ランダムで、そのときは付けない)。対戦モードは部屋主が開いた URL の設定のシードを「対局開始」でサーバーに送る(`BattleHub.StartGame(seed)`)
 - CPU の強さ: 管理者画面で CPU1〜CPU3 の強さを Lv1〜Lv5 から選ぶと、URL の `cpu=` に 3 桁で入る(例: `cpu=521` は CPU1 が Lv5、CPU2 が Lv2、CPU3 が Lv1。`CpuSettings`)。通常・ヒロインモードの分で、遊べるモードが対戦モードだけのときは付けない。指定なし・不正な値は全員 Lv2 で、全員 Lv2 のときは URL に付けない。遊ぶ人は開始画面で強さを変えられず、表示だけされる(対局中も他家の名前の横に「Lv3」のように出す)
 - 雀卓: 管理者画面で卓の画像を選ぶと、URL の `table=` に入る(`TableSettings`。緑の羅紗 `green`・紺の羅紗 `blue`・ワインレッド `wine`・さくら色 `pink`・漆黒 `black`・夕暮れのデッキ `sunset`)。指定なし・知らない値は緑の羅紗で、そのときは URL に付けない。画像は `wwwroot/images/tables/`(1280×720 の JPEG)で、羅紗は `tools/EffectGen` がグラデーションと細かいノイズで描き、夕暮れのデッキはヒロインモードの背景(`deck.jpg`)をぼかして暗くしたもの。`Home` が卓(`.stage`)の `background-image` に指定する
 - 好感度の調整: 管理者画面で、その端末の各ヒロインのハートを −/+ で 0〜5 に変えられる。告白済みかどうかも表示し、「告白を戻す」で未告白に戻せ、「告白済みにする」で告白の場面を見なくても告白済み(特別な画像をアルバムで見られる)にできる(告白の場面を確かめるときは、ハートを5個・未告白にして和了する)

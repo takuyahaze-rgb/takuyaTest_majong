@@ -17,7 +17,19 @@
 @if (!Play.HasGame || Play.View is not PlayerView view)
 {
     @* ───── 開始画面 ───── *@
-    @if (choosingMode)
+    @if (!linkChecked)
+    {
+        <div class="start"><p class="lobby-wait">読み込み中…</p></div>
+    }
+    else if (linkError is not null)
+    {
+        @* 管理者が発行していない・無効にした URL *@
+        <div class="start">
+            <h1>麻雀</h1>
+            <p class="lobby-error">@linkError</p>
+        </div>
+    }
+    else if (choosingMode)
     {
         @* モード選択画面: 管理者が URL(?modes=…)で決めた遊べるモードの中から選ぶ *@
         <div class="start mode-select">
@@ -50,6 +62,11 @@
         <div class="heroine-bg" style="background-image:url('@startBackground')"></div>
     }
     <div class="start @(mode == GameMode.Heroine ? "heroine-mode" : "")">
+        @if (allowedModes.Count > 1)
+        {
+            @* 送られた URL で遊べるモードが 2 つ以上なら、モード選択画面に戻れる *@
+            <button class="back-to-modes" @onclick="BackToModeSelect">‹ モード選択へ</button>
+        }
         <h1>麻雀</h1>
         @if (mode == GameMode.Heroine)
         {
@@ -118,10 +135,6 @@
         </div>
 
         <button class="primary big" @onclick="Start" disabled="@(mode == GameMode.Heroine && heroine is null)">対局開始</button>
-        @if (allowedModes.Count > 1)
-        {
-            <div><button class="link" @onclick="BackToModeSelect">モードを選び直す</button></div>
-        }
         <p class="help">捨てたい牌をタップすると持ち上がり、もう一度タップすると捨てます。</p>
         <p class="help fullscreen-guide">対局開始で全画面・横向きになります。iPhone の Safari は上のバー(タブ・URL)を消せないため、共有ボタン →「ホーム画面に追加」から開くと、バーなしの横画面いっぱいで遊べます。</p>
     </div>
@@ -501,10 +514,33 @@ else
         Session.Changed += OnSessionChanged;
         Battle.Changed += OnSessionChanged;
 
-        // 管理者画面で発行した URL の値を読む。?seed=N で牌山を決める(無ければ毎回ランダム)。&start=1 で自動的に対局を始める
-        query = System.Web.HttpUtility.ParseQueryString(new Uri(Nav.Uri).Query);
+        // 管理者画面で発行した URL(?t=ID)を、公開している一覧(links.json)で確かめる。設定は一覧の値を使う。
+        // 手元の開発サーバーでは、確かめやすいよう前の形の URL(?mode=… など)のままでも遊べる
+        var opened = System.Web.HttpUtility.ParseQueryString(new Uri(Nav.Uri).Query);
+        if (ShareLinks.RequiresLink(Nav.BaseUri) || opened["t"] is not null)
+        {
+            var list = opened["t"] is null ? null : await ShareLinks.LoadPublishedAsync(Http);
+            var status = ShareLinks.Check(list, opened["t"], out var link);
+            if (status != LinkStatus.Valid || link is null)
+            {
+                linkError = ShareLinks.Message(status);
+                linkChecked = true;
+                return;
+            }
+            query = ShareLinks.Merge(opened, link);
+        }
+        else
+        {
+            query = opened;
+        }
+        linkChecked = true;
+
+        // ?seed=N で牌山を決める(無ければ毎回ランダム)。&start=1 で自動的に対局を始める
         // 遊べるモード(?modes=… か ?mode=…)。2 つ以上あって ?mode=… で決まっていなければ、モード選択画面を出す
         allowedModes = GameModes.ParseAllowed(query["modes"], query["mode"]);
+        string? chosen = opened["mode"];   // モード選択画面で選んだモード(読み込み直したとき)
+        // 対戦の招待 URL(&room=…)で開いた人は、対戦モードだけ遊ぶ
+        if (query["room"] is not null && allowedModes.Contains(GameMode.Battle)) allowedModes = [GameMode.Battle];
         cpuLevels = CpuSettings.Parse(query["cpu"]);
         table = TableSettings.Parse(query["table"]);
         // オート(AI が代わりに打つ)の強さ。管理者画面で決めて URL の ?autolv=1〜5 に入れる(既定は Lv5)
@@ -513,11 +549,14 @@ else
         // 画面確認用: &auto=N で最初の N 回の打牌を自動でツモ切りし、鳴きはパスする
         if (int.TryParse(query["auto"], out int auto)) autoDiscards = auto;
 
-        if (GameModes.InitialMode(allowedModes, query["mode"]) is { } initial) await EnterModeAsync(initial);
+        if (GameModes.InitialMode(allowedModes, chosen) is { } initial) await EnterModeAsync(initial);
         else choosingMode = true;
     }
 
     private System.Collections.Specialized.NameValueCollection query = new();
+    private bool linkChecked;      // 開いた URL を確かめ終わったか(終わるまで何も出さない)
+    private string? linkError;     // 遊べない URL のときに出す言葉
+    [Inject] private HttpClient Http { get; set; } = default!;
     private IReadOnlyList<GameMode> allowedModes = [GameMode.Normal];   // URL を送られた人が遊べるモード
     private bool choosingMode;     // モード選択画面を出しているか
 

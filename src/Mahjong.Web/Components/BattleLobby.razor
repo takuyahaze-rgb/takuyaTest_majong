@@ -10,6 +10,11 @@
 @inject IJSRuntime JS
 
 <div class="start battle-lobby">
+    @if (OnChangeMode is { } back && Client.Room is null)
+    {
+        @* 部屋に入る前なら、モード選択画面に戻れる(部屋の中では「部屋を出る」から) *@
+        <button class="back-to-modes" @onclick="() => back.InvokeAsync()">‹ モード選択へ</button>
+    }
     <h1>麻雀</h1>
     <p class="mode-badge battle">対戦モード</p>
 
@@ -26,10 +31,6 @@
     {
         <p class="lobby-error">@(Client.Message ?? "サーバーにつながりませんでした。")</p>
         <button class="primary big" @onclick="ConnectAsync">もう一度つなぐ</button>
-        @if (OnChangeMode is { } back)
-        {
-            <div><button class="link" @onclick="() => back.InvokeAsync()">モードを選び直す</button></div>
-        }
     }
     else if (Client.Room is not RoomState room)
     {
@@ -57,10 +58,6 @@
         @if (Client.Message is not null)
         {
             <p class="lobby-error">@Client.Message</p>
-        }
-        @if (OnChangeMode is { } back)
-        {
-            <div><button class="link" @onclick="() => back.InvokeAsync()">モードを選び直す</button></div>
         }
     }
     else
@@ -238,11 +235,12 @@
         return Task.CompletedTask;
     }
 
-    /// <summary>この部屋に入る URL(?mode=battle&amp;room=…)。</summary>
+    /// <summary>この部屋に入る URL(?t=…&amp;mode=battle&amp;room=…)。招待された人は対戦モードだけ遊べる。</summary>
     private string InviteUrl(string roomCode)
     {
         var query = System.Web.HttpUtility.ParseQueryString(new Uri(Nav.Uri).Query);
-        string url = $"{Nav.BaseUri}?mode=battle&room={roomCode}";
+        // 部屋主が開いた URL の ID(t=)も付ける(付いていないと、管理者が発行した URL として確かめられない)
+        string url = query["t"] is { Length: > 0 } t ? $"{Nav.BaseUri}?t={Uri.EscapeDataString(t)}&mode=battle&room={roomCode}" : $"{Nav.BaseUri}?mode=battle&room={roomCode}";
         if (query["server"] is { Length: > 0 } server) url += $"&server={Uri.EscapeDataString(server)}";
         return url;
     }

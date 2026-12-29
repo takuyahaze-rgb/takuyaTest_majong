@@ -23,4 +23,9 @@ builder.Services.AddSingleton<BattleClient>();
 builder.Services.AddSingleton<IKeyValueStorage, BrowserStorage>();
 builder.Services.AddSingleton<AffectionStore>();
 
+// 管理者が発行した URL の一覧(公開している links.json を読む)と、管理者画面からの書き換え(GitHub の API)
+builder.Services.AddSingleton(new HttpClient { BaseAddress = new Uri(builder.HostEnvironment.BaseAddress) });
+builder.Services.AddSingleton<LinkMemoStore>();
+builder.Services.AddSingleton<GitHubLinkRepository>();
+
 await builder.Build().RunAsync();

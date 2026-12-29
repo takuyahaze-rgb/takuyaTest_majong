@@ -10,3 +10,13 @@ services:
     dockerContext: .
     healthCheckPath: /healthz
     autoDeploy: true
+    # サーバーに関係するファイルが変わったときだけ作り直す(管理者画面で URL を発行・無効にすると
+    # links.json が書き換わるが、そのたびにサーバーを作り直して対局中の部屋を止めないようにする)
+    buildFilter:
+      paths:
+        - src/Mahjong.Core/**
+        - src/Mahjong.Engine/**
+        - src/Mahjong.AI/**
+        - src/Mahjong.Online/**
+        - src/Mahjong.Server/**
+        - render.yaml

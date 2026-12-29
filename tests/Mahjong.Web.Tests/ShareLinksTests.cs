@@ -1,0 +1,140 @@
+using System.Web;
+using Mahjong.Web.Game;
+
+namespace Mahjong.Web.Tests;
+
+/// <summary>管理者が発行した URL(?t=ID)の一覧と、開いたときの確かめ方。</summary>
+public class ShareLinksTests
+{
+    private const string BaseUri = "https://example.com/app/";
+
+    private sealed class MemoryStorage : IKeyValueStorage
+    {
+        public Dictionary<string, string> Data { get; } = new();
+        public Task<string?> GetAsync(string key) => Task.FromResult(Data.GetValueOrDefault(key));
+        public Task SetAsync(string key, string value) { Data[key] = value; return Task.CompletedTask; }
+        public Task RemoveAsync(string key) { Data.Remove(key); return Task.CompletedTask; }
+    }
+
+    private static readonly ShareLink Link = new("abc234defg", new DateTimeOffset(2026, 12, 29, 10, 0, 0, TimeSpan.FromHours(9)), true,
+        "modes=normal,heroine&cpu=153&seed=42");
+
+    [Fact]
+    public void IDは英小文字と数字10文字で毎回ちがう()
+    {
+        var ids = Enumerable.Range(0, 200).Select(_ => ShareLinks.NewId()).ToList();
+        Assert.All(ids, id => Assert.Matches("^[a-z2-9]{10}$", id));
+        Assert.Equal(ids.Count, ids.Distinct().Count());
+        Assert.Equal(BaseUri + "?t=abc234defg", ShareLinks.Url(BaseUri, "abc234defg"));
+    }
+
+    [Fact]
+    public void 有効な一覧のIDだけ遊べる()
+    {
+        var list = ShareLinkList.Empty.Add(Link).Add(Link with { Id = "zzzzzzzzzz", Enabled = false });
+        Assert.Equal(LinkStatus.Valid, ShareLinks.Check(list, "abc234defg", out var found));
+        Assert.Equal(Link, found);
+        Assert.Equal(LinkStatus.Disabled, ShareLinks.Check(list, "zzzzzzzzzz", out _));
+        Assert.Equal(LinkStatus.NotFound, ShareLinks.Check(list, "xxxxxxxxxx", out _));
+        Assert.Equal(LinkStatus.Missing, ShareLinks.Check(list, null, out _));   // 前の形の URL(t= なし)
+        Assert.Equal(LinkStatus.LoadFailed, ShareLinks.Check(null, "abc234defg", out _));
+        Assert.All(Enum.GetValues<LinkStatus>().Where(s => s != LinkStatus.Valid), s => Assert.NotEmpty(ShareLinks.Message(s)));
+    }
+
+    [Fact]
+    public void 無効にしてから有効に戻せる()
+    {
+        var list = ShareLinkList.Empty.Add(Link).SetEnabled(Link.Id, false);
+        Assert.False(list.Find(Link.Id)!.Enabled);
+        Assert.True(list.SetEnabled(Link.Id, true).Find(Link.Id)!.Enabled);
+    }
+
+    [Fact]
+    public void 設定は一覧の値を使い開いたURLで変えられない()
+    {
+        var opened = HttpUtility.ParseQueryString("?t=abc234defg&cpu=555&seed=1&modes=battle&mode=heroine&room=1234&start=1");
+        var merged = ShareLinks.Merge(opened, Link);
+        Assert.Equal("153", merged["cpu"]);
+        Assert.Equal("42", merged["seed"]);
+        Assert.Equal("normal,heroine", merged["modes"]);
+        Assert.Null(merged["mode"]);   // 選んだモードは遊べるモードに混ぜない
+        Assert.Equal("1234", merged["room"]);
+        Assert.Equal("1", merged["start"]);
+        Assert.Equal("abc234defg", merged["t"]);
+
+        // 1 つのモードだけの URL に別のモードを付けて開いても、遊べるモードは変わらない
+        var single = Link with { Query = "mode=heroine" };
+        var m = ShareLinks.Merge(HttpUtility.ParseQueryString("?t=x&mode=battle"), single);
+        Assert.Equal([GameMode.Heroine], GameModes.ParseAllowed(m["modes"], m["mode"]));
+    }
+
+    [Fact]
+    public void 管理者画面の設定のURLから設定の部分を取り出す()
+    {
+        string url = GameModes.ShareUrl(BaseUri, [GameMode.Normal, GameMode.Battle], seed: 9);
+        Assert.Equal("modes=normal,battle&seed=9", ShareLinks.QueryOf(url));
+        Assert.Equal("", ShareLinks.QueryOf(BaseUri));
+        var link = Link with { Query = ShareLinks.QueryOf(url) };
+        Assert.Equal([GameMode.Normal, GameMode.Battle], ShareLinks.ModesOf(link));
+        Assert.Equal(9, ShareLinks.SeedOf(link));
+        Assert.Null(ShareLinks.SeedOf(Link with { Query = "" }));
+        Assert.Equal([GameMode.Normal], ShareLinks.ModesOf(Link with { Query = "" }));
+    }
+
+    [Fact]
+    public void 一覧のファイルを書いて読める_メモは入れない()
+    {
+        var list = ShareLinkList.Empty.Add(Link);
+        string json = ShareLinks.ToJson(list);
+        Assert.Contains("\"links\"", json);
+        Assert.Contains("\"id\": \"abc234defg\"", json);
+        Assert.Contains("modes=normal,heroine&cpu=153&seed=42", json);   // & をエスケープしない(読みやすくする)
+        Assert.DoesNotContain("memo", json, StringComparison.OrdinalIgnoreCase);
+        var read = ShareLinks.FromJson(json)!;
+        Assert.Equal(Link, read.Links.Single());
+        Assert.Empty(ShareLinks.FromJson("{\n  \"links\": []\n}\n")!.Links);
+        Assert.Null(ShareLinks.FromJson("壊れた文字"));
+        Assert.Null(ShareLinks.FromJson(""));
+    }
+
+    [Fact]
+    public void 公開しているlinks_jsonは空の一覧として読める()
+    {
+        string path = Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "src", "Mahjong.Web", "wwwroot", "links.json");
+        Assert.NotNull(ShareLinks.FromJson(File.ReadAllText(path)));
+    }
+
+    [Theory]
+    [InlineData("https://takuyahaze-rgb.github.io/takuyaTest_majong/", true)]
+    [InlineData("http://localhost:5000/", false)]
+    [InlineData("http://127.0.0.1:5000/", false)]
+    public void 手元の開発サーバーでは前の形のURLでも遊べる(string baseUri, bool requires)
+    {
+        Assert.Equal(requires, ShareLinks.RequiresLink(baseUri));
+    }
+
+    [Fact]
+    public async Task メモはこの端末に保存して書き出し読み込みできる()
+    {
+        var storage = new MemoryStorage();
+        var memos = new LinkMemoStore(storage);
+        await memos.LoadAsync();
+        await memos.SetAsync("abc234defg", "  田中さん(LINE)  ");
+        Assert.Equal("田中さん(LINE)", memos.Get("abc234defg"));
+        Assert.Equal("", memos.Get("other"));
+
+        // 別の端末(別の保存場所)に移す
+        var other = new LinkMemoStore(new MemoryStorage());
+        await other.LoadAsync();
+        Assert.True(await other.ImportAsync(memos.Export()));
+        Assert.Equal("田中さん(LINE)", other.Get("abc234defg"));
+        Assert.False(await other.ImportAsync("壊れた文字"));
+
+        // 読み込み直しても残っていて、空にすると消える
+        var again = new LinkMemoStore(storage);
+        await again.LoadAsync();
+        Assert.Equal("田中さん(LINE)", again.Get("abc234defg"));
+        await again.SetAsync("abc234defg", "");
+        Assert.DoesNotContain("abc234defg", storage.Data.Values.Single());
+    }
+}

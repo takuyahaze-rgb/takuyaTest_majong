@@ -4,18 +4,21 @@
 @inject NavigationManager Nav
 @inject IJSRuntime JS
 @inject AffectionStore Affection
+@inject GitHubLinkRepository Repo
+@inject LinkMemoStore Memos
 
 @* 管理者画面。遊べるモードと対局の設定を決めて、遊ぶ人に送る URL を発行する。
-   リンクはどこにも置かない隠し URL(/admin)で、パスワードは無い。 *@
+   リンクはどこにも置かない隠し URL(/admin)で、パスワードは無い(URL の発行には GitHub の鍵が要る)。 *@
 
 <PageTitle>麻雀 管理者画面</PageTitle>
 
 <div class="admin">
     <h1>管理者画面</h1>
-    <p class="sub">遊べるモード・CPU の強さ・雀卓・オート(AI が代わりに打つ)の強さ・シードを選び、URL をコピーして送ってください。遊ぶ人はこれらを変えられません。</p>
+    <p><a class="admin-nav" href="admin/links">🔗 URL 管理(発行した URL の一覧・無効にする・メモ)</a></p>
+    <p class="sub">遊べるモード・CPU の強さ・雀卓・オート(AI が代わりに打つ)の強さ・シードを選び、URL を発行して送ってください。遊ぶ人はこれらを変えられません。</p>
 
     @{
-        string url = GameModes.ShareUrl(Nav.BaseUri, modes, cpuLevels, table, autoLevel, Seed);
+        string settingsUrl = GameModes.ShareUrl(Nav.BaseUri, modes, cpuLevels, table, autoLevel, Seed);
         bool hasCpu = modes.Any(m => m != GameMode.Battle);
     }
     <section class="mode-card">
@@ -79,11 +82,29 @@
             <input class="seed-input" type="number" placeholder="空欄ならランダム" @bind="seedText" @bind:event="oninput" @bind:after="() => copied = false" />
             <span class="hint">空欄なら対局ごとにランダム。数を入れると、その URL の対局はいつも同じ牌山になります(対戦モードでは部屋主の URL のシードを使います)。</span>
         </div>
+        <h2>URL を発行する</h2>
+        <p>誰に送るかのメモを書いて「発行する」を押すと、上の設定で URL を作り、URL の一覧(GitHub のリポジトリ)に記録します。遊べるようになるまで数分かかります。メモはこの端末にだけ保存されます。</p>
+        @if (!Repo.HasToken)
+        {
+            <p class="lobby-error">発行するには、先に「URL 管理」で GitHub の鍵を設定してください。</p>
+        }
         <div class="url-row">
-            <input readonly value="@url" />
-            <button class="primary" @onclick="() => CopyAsync(url)">@(copied ? "コピーしました" : "コピー")</button>
-            <a class="open" href="@url" target="_blank" rel="noopener">開く</a>
+            <input placeholder="メモ(例: 田中さんに LINE で)" maxlength="100" @bind="memo" @bind:event="oninput" />
+            <button class="primary" disabled="@(busy || !Repo.HasToken)" @onclick="() => IssueAsync(settingsUrl)">@(busy ? "発行中…" : "発行する")</button>
         </div>
+        @if (issueError is not null)
+        {
+            <p class="lobby-error">@issueError</p>
+        }
+        @if (issuedUrl is not null)
+        {
+            <p class="issued">発行しました。数分で使えるようになります。</p>
+            <div class="url-row">
+                <input readonly value="@issuedUrl" />
+                <button class="primary" @onclick="() => CopyAsync(issuedUrl)">@(copied ? "コピーしました" : "コピー")</button>
+                <a class="open" href="@issuedUrl" target="_blank" rel="noopener">開く</a>
+            </div>
+        }
     </section>
 
     <section class="mode-card">
@@ -193,7 +214,41 @@
         resetDone = false;
     }
 
-    protected override async Task OnInitializedAsync() => await Affection.LoadAsync();
+    protected override async Task OnInitializedAsync()
+    {
+        await Affection.LoadAsync();
+        await Repo.LoadAsync();
+        await Memos.LoadAsync();
+    }
+
+    private string memo = "";          // 発行する URL のメモ(誰に送るか)
+    private bool busy;                 // 発行中
+    private string? issueError;        // 発行できなかった理由
+    private string? issuedUrl;         // 発行した URL
+
+    /// <summary>今の設定で URL を作り、一覧(GitHub の links.json)に記録する。メモはこの端末にだけ保存する。</summary>
+    private async Task IssueAsync(string settingsUrl)
+    {
+        busy = true;
+        issueError = null;
+        try
+        {
+            var link = new ShareLink(ShareLinks.NewId(), DateTimeOffset.Now, Enabled: true, ShareLinks.QueryOf(settingsUrl));
+            await Repo.UpdateAsync(list => list.Add(link), $"URL を発行する({link.Id})");
+            await Memos.SetAsync(link.Id, memo);
+            issuedUrl = ShareLinks.Url(Nav.BaseUri, link.Id);
+            memo = "";
+            copied = false;
+        }
+        catch (Exception ex) when (ex is GitHubException or HttpRequestException)
+        {
+            issueError = ex is GitHubException ? ex.Message : "GitHub につながりませんでした。通信を確かめてください。";
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
 
     /// <summary>クリップボードにコピーする(ブラウザ標準の関数を C# から直接呼ぶ)。</summary>
     private async Task CopyAsync(string url)

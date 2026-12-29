@@ -1,0 +1,226 @@
+@page "/admin/links"
+@using Mahjong.Web.Game
+@inject NavigationManager Nav
+@inject IJSRuntime JS
+@inject HttpClient Http
+@inject GitHubLinkRepository Repo
+@inject LinkMemoStore Memos
+
+@* URL 管理画面。管理者画面で発行した URL の一覧を出し、無効・有効にする。誰に送ったかのメモはこの端末にだけ保存する。
+   一覧は GitHub のリポジトリの links.json で、書き換えると GitHub Actions が公開し直す(数分で反映)。 *@
+
+<PageTitle>麻雀 URL 管理</PageTitle>
+
+<div class="admin">
+    <p><a class="admin-nav" href="admin">‹ 管理者画面へ</a></p>
+    <h1>URL 管理</h1>
+    <p class="sub">発行した URL の一覧です。無効にすると、その URL では遊べなくなります(数分で反映されます)。メモはこの端末にだけ保存され、ほかの人からは見えません。</p>
+
+    <section class="mode-card">
+        <h2>発行した URL</h2>
+        @if (message is not null)
+        {
+            <p class="@(messageIsError ? "lobby-error" : "issued")">@message</p>
+        }
+        @if (links is null)
+        {
+            <p class="lobby-wait">読み込み中…</p>
+        }
+        else if (links.Links.Count == 0)
+        {
+            <p>まだ発行した URL はありません。管理者画面の「URL を発行する」から作れます。</p>
+        }
+        else
+        {
+            <ul class="link-list">
+                @foreach (var link in links.Links.OrderByDescending(l => l.CreatedAt))
+                {
+                    var l = link;   // ラムダ式で使うため写しておく
+                    string url = ShareLinks.Url(Nav.BaseUri, l.Id);
+                    <li class="@(l.Enabled ? "" : "off")">
+                        <div class="link-head">
+                            <span class="status @(l.Enabled ? "on" : "off")">@(l.Enabled ? "有効" : "無効")</span>
+                            <span class="created">@l.CreatedAt.ToLocalTime().ToString("yyyy/MM/dd HH:mm") 作成</span>
+                            <button class="@(l.Enabled ? "" : "primary")" disabled="@(busy || !Repo.HasToken)" @onclick="() => SetEnabledAsync(l, !l.Enabled)">
+                                @(l.Enabled ? "無効にする" : "有効にする")
+                            </button>
+                        </div>
+                        <input class="memo" placeholder="メモ(誰に送ったか)" maxlength="100" value="@Memos.Get(l.Id)"
+                               @onchange="e => SaveMemoAsync(l, e.Value?.ToString() ?? string.Empty)" />
+                        <div class="link-settings">@Summary(l)</div>
+                        <div class="url-row">
+                            <input readonly value="@url" />
+                            <button @onclick="() => CopyAsync(l.Id, url)">@(copiedId == l.Id ? "コピーしました" : "コピー")</button>
+                        </div>
+                    </li>
+                }
+            </ul>
+        }
+        <button class="link" disabled="@busy" @onclick="ReloadAsync">読み込み直す</button>
+    </section>
+
+    <section class="mode-card">
+        <h2>GitHub の鍵</h2>
+        @if (Repo.HasToken)
+        {
+            <p>この端末には鍵が設定されています。URL の発行・無効化ができます。</p>
+            <button disabled="@busy" @onclick="() => SetTokenAsync(null)">この端末の鍵を消す</button>
+        }
+        else
+        {
+            <p>URL を発行したり無効にしたりするには、GitHub の鍵(アクセス用のトークン)をこの端末に一度だけ設定します。鍵はこの端末にだけ保存されます。</p>
+            <ol class="token-steps">
+                <li>GitHub にログインし、右上のアイコン → Settings → Developer settings → Personal access tokens → <strong>Fine-grained tokens</strong> → Generate new token を開く</li>
+                <li>Token name は「麻雀の URL 管理」など。Expiration(期限)は好きな長さ</li>
+                <li>Repository access で <strong>Only select repositories</strong> を選び、<strong>@Repo.Repository</strong> だけを選ぶ</li>
+                <li>Permissions の Repository permissions で <strong>Contents</strong> を <strong>Read and write</strong> にする</li>
+                <li>Generate token を押し、表示された鍵(github_pat_… で始まる文字)をコピーして下に貼る</li>
+            </ol>
+            <div class="url-row">
+                <input type="password" placeholder="github_pat_…" @bind="tokenInput" @bind:event="oninput" />
+                <button class="primary" disabled="@(busy || string.IsNullOrWhiteSpace(tokenInput))" @onclick="() => SetTokenAsync(tokenInput)">設定する</button>
+            </div>
+            <p class="help">鍵を知っている人は一覧を書き換えられます。人に見せないでください。期限が切れたら作り直して設定し直します。</p>
+        }
+    </section>
+
+    <section class="mode-card">
+        <h2>メモの書き出し・読み込み</h2>
+        <p>メモはこの端末にだけあります。ブラウザのデータを消すとメモも消えるので、残したいときは書き出して保存してください。別の端末で読み込むと、そこでもメモが見られます。</p>
+        <button @onclick="ExportAsync">@(exported ? "コピーしました" : "メモを書き出す(コピー)")</button>
+        <textarea class="memo-import" rows="3" placeholder="書き出したメモを貼り付け" @bind="importText"></textarea>
+        <button disabled="@string.IsNullOrWhiteSpace(importText)" @onclick="ImportAsync">メモを読み込む</button>
+    </section>
+</div>
+
+@code {
+    private ShareLinkList? links;
+    private bool busy;
+    private string? message;
+    private bool messageIsError;
+    private string? copiedId;
+    private string tokenInput = "";
+    private string importText = "";
+    private bool exported;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Repo.LoadAsync();
+        await Memos.LoadAsync();
+        await ReloadAsync();
+    }
+
+    /// <summary>
+    /// 一覧を読む。鍵があれば GitHub のリポジトリの最新の一覧(反映前の変更も入る)、
+    /// 無ければ公開している一覧を読む(見るだけ)。
+    /// </summary>
+    private async Task ReloadAsync()
+    {
+        busy = true;
+        message = null;
+        try
+        {
+            if (Repo.HasToken)
+            {
+                (links, _) = await Repo.GetAsync();
+            }
+            else
+            {
+                links = await ShareLinks.LoadPublishedAsync(Http) ?? ShareLinkList.Empty;
+                message = "鍵が設定されていないため、公開中の一覧を表示しています(変更はできません)。";
+                messageIsError = false;
+            }
+        }
+        catch (Exception ex) when (ex is GitHubException or HttpRequestException)
+        {
+            links ??= ShareLinkList.Empty;
+            ShowError(ex);
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private async Task SetEnabledAsync(ShareLink link, bool enabled)
+    {
+        busy = true;
+        message = null;
+        try
+        {
+            links = await Repo.UpdateAsync(list => list.SetEnabled(link.Id, enabled),
+                $"URL を{(enabled ? "有効" : "無効")}にする({link.Id})");
+            message = $"{(enabled ? "有効" : "無効")}にしました。数分で反映されます。";
+            messageIsError = false;
+        }
+        catch (Exception ex) when (ex is GitHubException or HttpRequestException)
+        {
+            ShowError(ex);
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private async Task SaveMemoAsync(ShareLink link, string memo)
+    {
+        await Memos.SetAsync(link.Id, memo);
+        message = "メモを保存しました(この端末だけ)。";
+        messageIsError = false;
+    }
+
+    private async Task SetTokenAsync(string? token)
+    {
+        await Repo.SetTokenAsync(token);
+        tokenInput = "";
+        await ReloadAsync();
+    }
+
+    private void ShowError(Exception ex)
+    {
+        message = ex is GitHubException ? ex.Message : "GitHub につながりませんでした。通信を確かめてください。";
+        messageIsError = true;
+    }
+
+    /// <summary>その URL の設定(遊べるモード・シード)を短く。</summary>
+    private static string Summary(ShareLink link)
+    {
+        string modes = string.Join("・", ShareLinks.ModesOf(link).Select(GameModes.DisplayName));
+        return ShareLinks.SeedOf(link) is { } seed ? $"{modes} / シード {seed}" : modes;
+    }
+
+    private async Task CopyAsync(string id, string url)
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("navigator.clipboard.writeText", url);
+            copiedId = id;
+        }
+        catch (JSException)
+        {
+            copiedId = null;   // コピーできないときは、URL 欄から手で選んでもらう
+        }
+    }
+
+    private async Task ExportAsync()
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("navigator.clipboard.writeText", Memos.Export());
+            exported = true;
+        }
+        catch (JSException)
+        {
+            importText = Memos.Export();   // コピーできないときは欄に出して、手で選んでもらう
+        }
+    }
+
+    private async Task ImportAsync()
+    {
+        bool ok = await Memos.ImportAsync(importText);
+        message = ok ? "メモを読み込みました。" : "読み込めませんでした。書き出した文字をそのまま貼り付けてください。";
+        messageIsError = !ok;
+        if (ok) importText = "";
+    }
+}
