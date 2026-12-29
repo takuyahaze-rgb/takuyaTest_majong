@@ -41,3 +41,14 @@ public class TableSettingsTests
     public void 卓のIDは重ならない() =>
         Assert.Equal(TableSettings.All.Count, TableSettings.All.Select(t => t.Id).Distinct().Count());
 }
+
+/// <summary>URL 管理画面で、発行済みの URL の雀卓を読む。</summary>
+public class ShareLinkTableTests
+{
+    [Fact]
+    public void 発行済みのURLの雀卓を読む()
+    {
+        Assert.Equal("sunset", ShareLinks.TableOf(new ShareLink("abc234defg", DateTimeOffset.Now, true, "modes=normal")).Id);
+        Assert.Equal("green", ShareLinks.TableOf(new ShareLink("abc234defg", DateTimeOffset.Now, true, "modes=normal&table=green")).Id);
+    }
+}

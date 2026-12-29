@@ -298,7 +298,17 @@ ShareLink link, string memo)
         if (hearts.Count > 0) parts.Add("ハート " + string.Join("・", hearts.Select(kv => $"{HeroineCatalog.Find(kv.Key)?.Name} {kv.Value}")));
         var confessed = ShareLinks.ConfessedOf(link);
         if (confessed.Count > 0) parts.Add("告白済み " + string.Join("・", confessed.Select(id => HeroineCatalog.Find(id)?.Name)));
-        foreach (var (id, v) in ShareLinks.HeroineVoicesOf(link)) parts.Add($"{HeroineCatalog.Find(id)?.Name}の声 {v.Name}");
+        if (ShareLinks.TableOf(link) is var table && !TableSettings.IsDefault(table)) parts.Add($"雀卓 {table.Name}");
+        // 女の子の声は、ヒロインモードがあって、既定の声(オリジナルの声がある子はその声)と違う子だけ
+        if (ShareLinks.ModesOf(link).Contains(GameMode.Heroine))
+        {
+            var voices = ShareLinks.HeroineVoicesOf(link);
+            foreach (var h in HeroineCatalog.All.Where(h => HeroineVoices.For(h.Id).Count > 0))
+            {
+                var v = voices.GetValueOrDefault(h.Id);
+                if (v?.Id != HeroineVoices.DefaultFor(h.Id)?.Id) parts.Add($"{h.Name}の声 {v?.Name ?? "標準"}");
+            }
+        }
         return string.Join(" / ", parts);
     }
 

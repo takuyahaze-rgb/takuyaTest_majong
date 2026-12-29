@@ -154,7 +154,7 @@
         effect = new ShownEffect(name, YakuEffects.Find(name), han);
         effectKey++;
         // 役の読み上げ(画面にずっと置いてある SoundPlayer で鳴らす。iPhone でも鳴るように)
-        if (SoundOn && effect.Effect is { } fx) Sounds.Play(VoiceSettings.YakuSoundOf(Voice, fx));
+        if (SoundOn && effect.Effect is { } fx) voiceId = Sounds.Play(VoiceSettings.YakuSoundOf(Voice, fx));
         await InvokeAsync(StateHasChanged);
         if (ms > 0) await Task.Delay(ms, ct);
     }
@@ -172,9 +172,13 @@
         }
     }
 
+    private long? voiceId;   // 最後に鳴らした役の読み上げ(スキップしたら止める)
+
     private async Task Skip()
     {
         cts.Cancel();
+        // 読み上げの途中なら止める(このあとのヒロインの一言と重ならないように)
+        if (voiceId is { } id) Sounds.Stop(id);
         await FinishAsync();
     }
 

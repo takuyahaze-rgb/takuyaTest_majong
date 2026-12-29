@@ -209,6 +209,9 @@ public static class ShareLinks
     public static ShareLink WithYakuVoice(ShareLink link, VoiceStyle yakuVoice) =>
         WithSetting(link, "yvoice", yakuVoice.Id == VoiceOf(link).Id ? "" : yakuVoice.Id);
 
+    /// <summary>設定の中の雀卓(table= が無ければ既定の卓)。</summary>
+    public static TableStyle TableOf(ShareLink link) => TableSettings.Parse(HttpUtility.ParseQueryString(link.Query)["table"]);
+
     /// <summary>設定の中の BGM(bgm= が無ければなし)。</summary>
     public static BgmTrack BgmOf(ShareLink link) => BgmSettings.Parse(HttpUtility.ParseQueryString(link.Query)["bgm"]);
 
