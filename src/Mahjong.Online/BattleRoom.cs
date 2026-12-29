@@ -399,6 +399,7 @@ public sealed class BattleRoom
                     break;
                 case KitaDeclared k:
                     AddLog($"{_seatNames[k.Seat]} が北抜き");
+                    ShowEffect("kita", k.Seat);
                     break;
                 case DoraRevealed:
                     AddLog("新しいドラ");

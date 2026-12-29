@@ -201,6 +201,7 @@ public sealed class GameSession(AgentFactory factory, ScoreCalculator calculator
                 break;
             case KitaDeclared k:
                 AddLog($"{SeatNames[k.Seat]} が北抜き");
+                ShowEffect("kita", k.Seat);
                 break;
             case DoraRevealed:
                 AddLog("新しいドラ");

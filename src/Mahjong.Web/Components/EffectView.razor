@@ -1,4 +1,4 @@
-@* リーチ・鳴き・和了・流局の演出(画像のアニメーション + 掛け声)。
+@* リーチ・鳴き・北抜き・和了・流局の演出(画像のアニメーション + 掛け声)。
    Effect.Id ごとに要素を作り直すので、同じ演出が続いてもアニメーションと音声が最初から再生される。
    掛け声は SoundBus(画面にずっと置いてある SoundPlayer)で鳴らす。
    (ブラウザは「ページを一度操作した後」でないと自動再生を許さないが、対局開始ボタンを押しているので鳴る) *@
@@ -8,7 +8,7 @@
 @if (Effect is { } e && fresh)
 {
     <div class="effect-layer" @key="e.Id">
-        <img class="effect @(e.IsBig ? "big" : "") at-@(e.IsBig ? "center" : Position(e.Seat < 0 ? e.Seat : SeatLayout.Position(e.Seat, PlayerCount)))" src="images/effects/@(e.Name).png" alt="" draggable="false" />
+        <img class="effect @(e.IsBig ? "big" : "") at-@(e.IsBig ? "center" : Position(e.Seat < 0 ? e.Seat : SeatLayout.Position(e.Seat, PlayerCount)))" src="@ImageOf(e.Name)" alt="" draggable="false" />
     </div>
 }
 
@@ -23,6 +23,18 @@
     /// <summary>掛け声の声の種類(管理者が URL の設定 voice= で決める)。</summary>
     [Parameter] public VoiceStyle Voice { get; set; } = VoiceSettings.Default;
 
+
+    /// <summary>北抜き(3 人打ち)の演出の名前。画像と声は役の「抜きドラ」のもの(ずんだもんなら用意してもらった「ヌキドラ」の声)を使う。</summary>
+    public const string Kita = "kita";
+
+    private static YakuEffect KitaYaku => YakuEffects.Find("抜きドラ")!;
+
+    /// <summary>演出の画像。</summary>
+    public static string ImageOf(string name) => name == Kita ? KitaYaku.Image : $"images/effects/{name}.png";
+
+    /// <summary>演出の掛け声。</summary>
+    public static string SoundOf(VoiceStyle voice, string name) =>
+        name == Kita ? VoiceSettings.YakuSoundOf(voice, KitaYaku) : VoiceSettings.SoundOf(voice, name);
     private int? playedId;   // 掛け声を鳴らした演出
     private bool fresh;      // その演出を出すか(画面を作り直したとき、少し前に出した演出は出さない)
 
@@ -33,7 +45,7 @@
         playedId = e.Id;
         // 対局画面を作り直したとき(管理者画面から戻った・読み込み直した など)に、前の「ロン」などをもう一度出さない
         fresh = e.IsFresh(DateTime.UtcNow);
-        if (fresh && SoundOn) Sounds.Play(VoiceSettings.SoundOf(Voice, e.Name));
+        if (fresh && SoundOn) Sounds.Play(SoundOf(Voice, e.Name));
     }
 
     /// <summary>鳴き・リーチを出す位置(SeatLayout の位置番号。自分=下、下家=右、対面=上、上家=左)。和了・流局は常に中央。</summary>

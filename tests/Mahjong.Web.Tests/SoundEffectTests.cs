@@ -22,4 +22,16 @@ public class SoundEffectTests
         // 何度も鳴るので短く(0.2 秒未満。22050Hz・16bit モノラル)
         Assert.InRange(new FileInfo(app).Length - 44, 1, 22050 * 2 / 5);
     }
+
+    [Fact]
+    public void 北抜きでは抜きドラの画像と声を出し_ずんだもんなら用意してもらった声で鳴らす()
+    {
+        var zundamon = Mahjong.Web.Game.VoiceSettings.Parse("zundamon");
+        Assert.Equal("sounds/voices/zundamon/yaku/nukidora.wav", Mahjong.Web.Components.EffectView.SoundOf(zundamon, "kita"));
+        Assert.Equal("sounds/yaku/nukidora.wav", Mahjong.Web.Components.EffectView.SoundOf(Mahjong.Web.Game.VoiceSettings.Standard, "kita"));
+        Assert.Equal("sounds/voices/zundamon/pon.wav", Mahjong.Web.Components.EffectView.SoundOf(zundamon, "pon"));
+        string wwwroot = Path.Combine(Root(), "src", "Mahjong.Web", "wwwroot");
+        Assert.True(File.Exists(Path.Combine(wwwroot, Mahjong.Web.Components.EffectView.ImageOf("kita"))));
+        Assert.True(File.Exists(Path.Combine(wwwroot, Mahjong.Web.Components.EffectView.SoundOf(zundamon, "kita"))));
+    }
 }
