@@ -1,0 +1,86 @@
+@* 局が変わったときの演出。卓の中央で牌を積み直し、「東2局 1本場」と親を大きく出す。
+   局(場風・局の数・本場)が変わったときだけ出し、対局の最初の局は「バトルスタート」があるので出さない。
+   画面の操作は邪魔しない(クリックは下に通す)。 *@
+@using Mahjong.Core
+@implements IDisposable
+
+@if (showId > 0 && showing)
+{
+    <div class="round-intro" @key="showId">
+        <div class="intro-wall">
+            @for (int i = 0; i < WallTiles; i++)
+            {
+                <img class="intro-tile" src="@BackImage" alt="" draggable="false" style="@TileStyle(i)" />
+            }
+        </div>
+        <div class="intro-title">
+            <div class="intro-round">@WindName(RoundWind)@(RoundNumber)局</div>
+            <div class="intro-sub">@(Honba > 0 ? $"{Honba}本場 ・ " : "")親: @DealerName</div>
+        </div>
+    </div>
+}
+
+@code {
+    /// <summary>演出を出す時間(ミリ秒)。ブラウザの中の対局は、この間だけ止める(<c>GameSession.RoundIntroMs</c>)。</summary>
+    public const int DurationMs = 1800;
+
+    /// <summary>今の局を見せてよいか(局の結果を表示している間は false。結果の場の局で判定しないため)。</summary>
+    [Parameter] public bool Active { get; set; }
+
+    [Parameter] public TileKind RoundWind { get; set; }
+    [Parameter] public int RoundNumber { get; set; }
+    [Parameter] public int Honba { get; set; }
+    [Parameter] public string DealerName { get; set; } = "";
+
+    /// <summary>牌の画像のフォルダ(雀卓ごとの牌の絵柄)。</summary>
+    [Parameter] public string? TileFolder { get; set; }
+
+    private const int WallTiles = 16;   // 積み直す牌(2 段 × 8 枚)
+
+    private (TileKind, int, int)? lastRound;   // 最後に見た局
+    private int showId;                        // 演出を出すたびに増やす(アニメーションを最初から再生するため)
+    private bool showing;
+    private CancellationTokenSource? hideTimer;
+
+    private string BackImage => $"images/{TileFolder ?? "tiles"}/back.svg";
+
+    protected override void OnParametersSet()
+    {
+        if (!Active) return;
+        var round = (RoundWind, RoundNumber, Honba);
+        if (lastRound == round) return;
+        bool first = lastRound is null;
+        lastRound = round;
+        if (first) return;   // 対局の最初の局(バトルスタートの演出がある)
+        showId++;
+        showing = true;
+        _ = HideLaterAsync();
+    }
+
+    private async Task HideLaterAsync()
+    {
+        hideTimer?.Cancel();
+        var cts = hideTimer = new CancellationTokenSource();
+        try { await Task.Delay(DurationMs, cts.Token); }
+        catch (TaskCanceledException) { return; }
+        showing = false;
+        await InvokeAsync(StateHasChanged);
+    }
+
+    /// <summary>
+    /// 牌ごとの動き。最初は卓の中央にばらばらに散らばっていて、少しずつずれて 2 段 × 8 枚の山にそろう。
+    /// 散らばり方は番号から決める(毎回同じ形)。
+    /// </summary>
+    private static string TileStyle(int i)
+    {
+        int col = i % 8, row = i / 8;
+        int dx = ((i * 37) % 29) - 14;     // 散らばる向き(-14〜14)
+        int dy = ((i * 53) % 23) - 11;
+        int rot = ((i * 71) % 90) - 45;
+        return $"--col:{col};--row:{row};--dx:{dx};--dy:{dy};--rot:{rot}deg;--delay:{(col * 30 + row * 60)}ms";
+    }
+
+    private static string WindName(TileKind wind) => TileKinds.ToDisplay((int)wind);
+
+    public void Dispose() => hideTimer?.Cancel();
+}

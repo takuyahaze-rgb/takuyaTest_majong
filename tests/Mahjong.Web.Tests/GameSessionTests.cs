@@ -12,7 +12,7 @@ namespace Mahjong.Web.Tests;
 public class GameSessionTests
 {
     private static GameSession CreateSession() =>
-        new(new AgentFactory(), ScoreCalculator.CreateDefault()) { CpuDelayMs = 0, AutoDiscardDelayMs = 0, StartEffectMs = 0 };
+        new(new AgentFactory(), ScoreCalculator.CreateDefault()) { CpuDelayMs = 0, AutoDiscardDelayMs = 0, StartEffectMs = 0, RoundIntroMs = 0 };
 
     /// <summary>画面の代わりに、入力待ちになったら自動で操作する。</summary>
     private static void AutoPlay(GameSession session, Func<TurnOptions, TurnAction> turn, List<string> trace)
@@ -72,5 +72,40 @@ public class GameSessionTests
 
         session.Quit();
         Assert.Null(session.Engine);
+    }
+
+    [Fact]
+    public async Task 次へを押すと次の局の演出の間だけ待ってから進む()
+    {
+        var session = new GameSession(new AgentFactory(), ScoreCalculator.CreateDefault())
+            { CpuDelayMs = 0, AutoDiscardDelayMs = 0, StartEffectMs = 0, RoundIntroMs = 400 };
+        var nextPressed = new System.Diagnostics.Stopwatch();
+        long? firstEventAfterNext = null;
+        int roundsSeen = 0;
+        (TileKind, int, int)? firstRound = null;
+        session.Changed += () =>
+        {
+            var human = session.Human;
+            if (nextPressed.IsRunning && session.RoundResult is null && session.View is { } v && (v.RoundWind, v.RoundNumber, v.Honba) != firstRound && v.Players.Sum(p => p.River.Count) > 0)
+                firstEventAfterNext ??= nextPressed.ElapsedMilliseconds;
+            if (human?.Turn is { } o) human.Submit(o.CanTsumo ? TurnAction.Tsumo() : TurnAction.Discard(o.Discards[^1]));
+            else if (human?.Call is { } c) human.Submit(CallDecision.Pass);
+            else if (session.RoundResult is not null && roundsSeen++ == 0)
+            {
+                var end = session.View!;
+                firstRound = (end.RoundWind, end.RoundNumber, end.Honba);   // 最初の局(次の局で最初に打牌されたら、進んだとみなす)
+                session.NextRound();
+                nextPressed.Start();
+            }
+        };
+
+        var run = session.StartAsync(GameLength.Tonpuu, AiLevel.Efficiency, seed: 42);
+        for (int i = 0; i < 200 && firstEventAfterNext is null; i++) await Task.Delay(50);
+
+        Assert.Null(session.Error);
+        Assert.NotNull(firstEventAfterNext);
+        Assert.True(firstEventAfterNext >= 350, $"{firstEventAfterNext}ms で次の局が動いた");
+        session.Quit();
+        await run;
     }
 }

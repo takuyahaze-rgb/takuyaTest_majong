@@ -328,6 +328,7 @@ public interface IGameObserver
 
 - 対局開始(バトルスタート)・リーチ・チー・ポン・カン(暗槓・加槓を含む)・ロン・ツモ・流局(途中流局・流し満貫を含む)で、画像の演出と掛け声を出す
 - バトルスタートは対局開始時に卓の中央に大きく出し、`StartEffectMs`(1.8秒)待ってから配牌する
+- 局が変わったとき(2 局目から。本場が増えたときも)は、卓の中央で散らばった牌の裏が 2 段 × 8 枚の山にそろい(積み直し)、続けて「東2局」と「1本場 ・ 親: CPU1」を大きく出す(`Components/RoundIntro.razor`、1.8 秒)。最初の局はバトルスタートがあるので出さない。通常・ヒロインモードは、局の結果の「次へ」を押してからこの演出の間(`GameSession.RoundIntroMs`)だけ対局を止めておき、終わってから次の局が動き出す。対戦モードは演出を出すだけで、サーバーの対局は止めない(全員の「次へ」がそろった時点で次の局が動き出す)
 - 画像は `wwwroot/images/effects/{battle_start,riichi,chi,pon,kan,ron,tsumo,ryukyoku}.png`(1024×576・透過。`battle_start` 以外は支給素材)、音声は `wwwroot/sounds/` の同名の `.wav`
 - 流れ: `GameSession.OnEvent` が出来事を受けて `Effect`(`EffectInfo`: 連番Id・名前・席・大きい演出か)を設定する → `EffectView` コンポーネントが Id ごとに要素を作り直し、CSS アニメーションと `<audio autoplay>` で再生する。JavaScript は使わない
 - 鳴き・リーチは宣言した席の側(自分=下、下家=右、対面=上、上家=左)に約1.2秒。和了・流局は卓の中央に大きく出し、`ResultDelayMs`(1.5秒)待ってから結果ダイアログを出す(`IsResultReady`)

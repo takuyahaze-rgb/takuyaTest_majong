@@ -348,6 +348,10 @@ else
             @* ───── 演出(リーチ・鳴き・和了・流局) ───── *@
             <EffectView Effect="Play.Effect" SoundOn="Play.SoundOn" Voice="voice" />
 
+            @* ───── 局が変わったときの演出(牌を積み直して「東2局」) ───── *@
+            <RoundIntro Active="@(Play.RoundResult is null && Play.FinalResult is null)" RoundWind="view.RoundWind" RoundNumber="view.RoundNumber"
+                        Honba="view.Honba" DealerName="@DealerName(view)" TileFolder="@GameModes.TileFolder(mode)" />
+
             @if (Play.Error is not null)
             {
                 <pre class="error">エラーが発生しました:
@@ -924,6 +928,14 @@ else
     }
 
     private static string Wind(TileKind w) => TileKinds.ToDisplay((int)w);
+
+    /// <summary>親(東家)の名前。</summary>
+    private string DealerName(PlayerView view)
+    {
+        for (int seat = 0; seat < view.Players.Count; seat++)
+            if (view.Players[seat].SeatWind == TileKind.East) return Play.SeatNames[seat];
+        return "";
+    }
 
     private static string SeatPosition(int seat) => seat switch { 1 => "下家", 2 => "対面", 3 => "上家", _ => "" };
 

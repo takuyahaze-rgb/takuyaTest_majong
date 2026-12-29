@@ -139,13 +139,23 @@ public sealed class GameSession(AgentFactory factory, ScoreCalculator calculator
         Notify();
     }
 
-    /// <summary>局の結果を閉じて、次の局へ進める。</summary>
+    /// <summary>次の局の演出(牌を積み直して「東2局」。<c>RoundIntro</c>)を見せる間、対局を止めておく時間(ミリ秒)。</summary>
+    public int RoundIntroMs { get; set; } = Components.RoundIntro.DurationMs;
+
+    /// <summary>局の結果を閉じて、次の局へ進める。次の局の演出を見せてから続ける。</summary>
     public void NextRound()
     {
         RoundResult = null;
         _endOfRoundView = null;
-        _gate.Open();
         Notify();
+        if (RoundIntroMs <= 0 || FinalResult is not null) _gate.Open();
+        else _ = OpenAfterIntroAsync(_runId);
+    }
+
+    private async Task OpenAfterIntroAsync(int runId)
+    {
+        await Task.Delay(RoundIntroMs);
+        if (runId == _runId) _gate.Open();   // 「やめる」で終わっていたら何もしない(Quit が開けている)
     }
 
     /// <summary>対局をやめてタイトルに戻る。</summary>
