@@ -44,6 +44,10 @@ public sealed record ShareLinkList(IReadOnlyList<ShareLink> Links)
     public ShareLinkList SetVoice(string id, VoiceStyle voice) =>
         new(Links.Select(l => l.Id == id ? ShareLinks.WithVoice(l, voice) : l).ToArray());
 
+    /// <summary>その URL の BGM を変える(ほかの設定はそのまま)。</summary>
+    public ShareLinkList SetBgm(string id, BgmTrack bgm) =>
+        new(Links.Select(l => l.Id == id ? ShareLinks.WithBgm(l, bgm) : l).ToArray());
+
     /// <summary>その URL の役の読み上げの声を変える(ほかの設定はそのまま)。</summary>
     public ShareLinkList SetYakuVoice(string id, VoiceStyle voice) =>
         new(Links.Select(l => l.Id == id ? ShareLinks.WithYakuVoice(l, voice) : l).ToArray());
@@ -204,6 +208,13 @@ public static class ShareLinks
     /// <summary>役の読み上げの声だけを変えた URL(掛け声と同じ声なら yvoice= を外す)。</summary>
     public static ShareLink WithYakuVoice(ShareLink link, VoiceStyle yakuVoice) =>
         WithSetting(link, "yvoice", yakuVoice.Id == VoiceOf(link).Id ? "" : yakuVoice.Id);
+
+    /// <summary>設定の中の BGM(bgm= が無ければなし)。</summary>
+    public static BgmTrack BgmOf(ShareLink link) => BgmSettings.Parse(HttpUtility.ParseQueryString(link.Query)["bgm"]);
+
+    /// <summary>BGM だけを変えた URL(なしなら設定から外す)。</summary>
+    public static ShareLink WithBgm(ShareLink link, BgmTrack bgm) =>
+        WithSetting(link, "bgm", BgmSettings.IsNone(bgm) ? "" : bgm.Id);
 
     /// <summary>設定の中の、女の子ごとの声(標準の子は入らない)。</summary>
     public static IReadOnlyDictionary<string, HeroineVoice> HeroineVoicesOf(ShareLink link) =>

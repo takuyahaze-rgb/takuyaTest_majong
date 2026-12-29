@@ -12,6 +12,8 @@
         int k = i;   // ラムダ式で使うため写しておく
         <audio @ref="elements[k]" src="@sources[k]" preload="auto" playsinline></audio>
     }
+    @* BGM 用(曲の最後まで流れたら最初に戻る。無音のあいだは繰り返さない) *@
+    <audio @ref="bgmElement" src="@bgmSource" loop="@(bgmSource != Silence)" preload="auto" playsinline></audio>
 </div>
 
 @code {
@@ -29,6 +31,7 @@
     {
         Bus.PlayRequested += OnPlayRequested;
         Bus.UnlockRequested += OnUnlockRequested;
+        Bus.BgmChanged += OnBgmChanged;
     }
 
     private void OnPlayRequested(string src) => _ = InvokeAsync(() =>
@@ -42,16 +45,62 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        if (bgmPending)
+        {
+            bgmPending = false;
+            await SetVolumeAsync(bgmElement, BgmVolume);
+            await PlayAsync(bgmElement, reload: true);
+        }
         if (pending.Count == 0) return;
         var toPlay = pending.ToArray();
         pending.Clear();
         foreach (int i in toPlay) await PlayAsync(elements[i], reload: true);
     }
 
+    /// <summary>BGM の音量(掛け声・役の読み上げが聞こえるように小さめ。iPhone・iPad は音量を変えられないので、そのままの大きさ)。</summary>
+    private const double BgmVolume = 0.35;
+
+    private ElementReference bgmElement;
+    private string bgmSource = Silence;
+    private bool bgmPending;   // 描き直したあとに BGM を流し始める
+
+    private void OnBgmChanged(string? src) => _ = InvokeAsync(async () =>
+    {
+        if (src is null)
+        {
+            bgmPending = false;
+            await CallAsync("HTMLMediaElement.prototype.pause.call", bgmElement);
+            return;
+        }
+        bgmSource = src;
+        bgmPending = true;
+        StateHasChanged();   // src を書き換えてから(OnAfterRenderAsync で)流す
+    });
+
+    /// <summary>音量を変える(Reflect.set(要素, "volume", 音量) と同じ)。</summary>
+    private Task SetVolumeAsync(ElementReference element, double volume) => CallAsync("Reflect.set", element, "volume", volume);
+
+    /// <summary>ブラウザに元からある関数を呼ぶ。呼べなかったとき(要素がまだ無い など)は何もしない。</summary>
+    private async Task CallAsync(string identifier, params object[] args)
+    {
+        try
+        {
+            await JS.InvokeVoidAsync(identifier, args);
+        }
+        catch (JSException)
+        {
+        }
+        catch (InvalidOperationException)
+        {
+        }
+    }
+
     /// <summary>画面が押された処理の中で呼ばれる。待たずに全部の部品を一度鳴らす(無音)。</summary>
     private void OnUnlockRequested()
     {
         foreach (var e in elements) _ = PlayAsync(e, reload: false);
+        // BGM の部品も鳴らしてよい状態にする(押す前に BGM が決まっていて鳴らせなかったときは、ここで流れ始める)
+        if (Bus.Bgm is not null || bgmSource == Silence) _ = PlayAsync(bgmElement, reload: false);
     }
 
     /// <summary>その部品を最初から鳴らす。鳴らせなかったとき(音が止められている など)は何もしない。</summary>
@@ -76,5 +125,6 @@
     {
         Bus.PlayRequested -= OnPlayRequested;
         Bus.UnlockRequested -= OnUnlockRequested;
+        Bus.BgmChanged -= OnBgmChanged;
     }
 }

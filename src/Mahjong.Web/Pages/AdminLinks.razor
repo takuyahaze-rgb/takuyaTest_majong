@@ -67,6 +67,15 @@
                                         @onclick="() => SetYakuVoiceAsync(l, vv)">@vv.Name</button>
                             }
                         </div>
+                        <div class="link-voice">
+                            <span>BGM</span>
+                            @foreach (var t in BgmSettings.All)
+                            {
+                                var tt = t;   // ラムダ式で使うため写しておく
+                                <button class="toggle small @(ShareLinks.BgmOf(l).Id == tt.Id ? "on" : "")" disabled="@(busy || !Repo.HasToken)"
+                                        @onclick="() => SetBgmAsync(l, tt)">@tt.Name</button>
+                            }
+                        </div>
                         @if (ShareLinks.ModesOf(l).Contains(GameMode.Heroine))
                         {
                             <details class="link-heroines">
@@ -223,6 +232,10 @@
     /// <summary>その URL の掛け声の声を変える。</summary>
     private Task SetVoiceAsync(ShareLink link, VoiceStyle voice) =>
         ChangeAsync(list => list.SetVoice(link.Id, voice), $"URL の掛け声を変える({link.Id})");
+
+    /// <summary>その URL の BGM を変える。</summary>
+    private Task SetBgmAsync(ShareLink link, BgmTrack bgm) =>
+        ChangeAsync(list => list.SetBgm(link.Id, bgm), $"URL の BGM を変える({link.Id})");
 
     /// <summary>その URL の役の読み上げの声を変える。</summary>
     private Task SetYakuVoiceAsync(ShareLink link, VoiceStyle voice) =>

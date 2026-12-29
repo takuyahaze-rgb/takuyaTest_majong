@@ -202,6 +202,10 @@ else
             <button class="quit fullscreen" @onclick="() => EnterFullscreenAsync(showNotice: true)">全画面</button>
             <button class="quit sound" @onclick="() => Play.SoundOn = !Play.SoundOn">@(Play.SoundOn ? "音 ON" : "音 OFF")</button>
             <button class="quit autoplay @(autoPlay ? "on" : "")" title="AI(@CpuSettings.ShortName(autoLevel))が代わりに打つ" @onclick="ToggleAutoPlay">@(autoPlay ? "オート中" : "オート")</button>
+            @if (bgm.File is not null)
+            {
+                <button class="quit bgm" title="対局中の BGM(@bgm.Name)を流す・止める" @onclick="() => bgmOn = !bgmOn">@(bgmOn ? "BGM ON" : "BGM OFF")</button>
+            }
             @if (autoPlay)
             {
                 <div class="autoplay-banner">オート中(@CpuSettings.ShortName(autoLevel))</div>
@@ -564,6 +568,7 @@ else
         voice = VoiceSettings.Parse(query["voice"]);   // 掛け声の声(管理者画面で選ぶ)
         yakuVoice = VoiceSettings.ParseYaku(query["yvoice"], voice);   // 役の読み上げの声(無ければ掛け声と同じ声)
         heroineVoices = HeroineVoices.Parse(query["hvoice"]);   // 女の子の声(管理者画面で選ぶ)
+        bgm = BgmSettings.Parse(query["bgm"]);   // 対局中の BGM(管理者画面で選ぶ)
         // オート(AI が代わりに打つ)の強さ。管理者画面で決めて URL の ?autolv=1〜5 に入れる(既定は Lv5)
         autoLevel = GameModes.ParseAutoLevel(query["autolv"]);
         seed = int.TryParse(query["seed"], out int s) ? s : null;
@@ -832,10 +837,20 @@ else
         }
     }
 
+    private BgmTrack bgm = BgmSettings.None;   // 対局中の BGM(URL の設定 bgm=… で決まる。無ければなし)
+    private bool bgmOn = true;   // 対局画面の「BGM」ボタンで止められる(このページを開いているあいだ覚えておく)
+
+    /// <summary>いま流す BGM。対局画面を出しているあいだだけ流す(告白の場面では声が聞こえるよう止める)。</summary>
+    private string? WantedBgm => bgmOn && confessing is null && Play.HasGame && Play.View is not null ? bgm.File : null;
+
+    /// <summary>描き直すたびに、流す BGM を合わせる(同じ曲なら何もしない)。</summary>
+    protected override void OnAfterRender(bool firstRender) => Sounds.SetBgm(WantedBgm);
+
     public void Dispose()
     {
         Session.Changed -= OnSessionChanged;
         Battle.Changed -= OnSessionChanged;
+        Sounds.SetBgm(null);   // ほかの画面(管理者画面など)に移ったら止める
     }
 
     private void OnSessionChanged()

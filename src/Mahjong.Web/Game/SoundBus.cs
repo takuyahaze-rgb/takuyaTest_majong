@@ -1,7 +1,7 @@
 namespace Mahjong.Web.Game;
 
 /// <summary>
-/// 対局中の音(掛け声・役の読み上げ・持ち時間の警告音・ヒロインの一言)を鳴らす窓口。
+/// 対局中の音(掛け声・役の読み上げ・持ち時間の警告音・ヒロインの一言)と BGM を鳴らす窓口。
 /// 実際に鳴らすのは画面にずっと置いてある <c>SoundPlayer</c>(<c>&lt;audio&gt;</c> を決まった数だけ使い回す)。
 /// </summary>
 /// <remarks>
@@ -19,11 +19,28 @@ public sealed class SoundBus
     /// <summary>画面が押されたとき(音を鳴らしてよい状態にする)。</summary>
     public event Action? UnlockRequested;
 
+    /// <summary>流す BGM が変わったとき(null なら止める)。</summary>
+    public event Action<string?>? BgmChanged;
+
+    /// <summary>いま流している BGM(wwwroot からの相対パス。流していなければ null)。</summary>
+    public string? Bgm { get; private set; }
+
     /// <summary>鳴らしてよい状態にしたか。</summary>
     public bool IsUnlocked { get; private set; }
 
     /// <summary>音を鳴らす。</summary>
     public void Play(string src) => PlayRequested?.Invoke(src);
+
+    /// <summary>
+    /// 流す BGM を決める(null なら止める)。同じ曲なら何もしない(最初からにはしない)。
+    /// 曲は最後まで流れたら最初に戻って繰り返す。
+    /// </summary>
+    public void SetBgm(string? src)
+    {
+        if (Bgm == src) return;
+        Bgm = src;
+        BgmChanged?.Invoke(src);
+    }
 
     /// <summary>
     /// 画面が押されたときに呼ぶ(押した処理の中で呼ぶこと。iPhone は、押した直後でないと鳴らしてよい状態にできない)。

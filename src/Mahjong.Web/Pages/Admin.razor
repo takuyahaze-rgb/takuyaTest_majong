@@ -18,7 +18,7 @@
     <p class="sub">遊べるモード・CPU の強さ・雀卓・掛け声・オート(AI が代わりに打つ)の強さ・シードを選び、URL を発行して送ってください。遊ぶ人はこれらを変えられません。</p>
 
     @{
-        string settingsUrl = GameModes.ShareUrl(Nav.BaseUri, modes, cpuLevels, table, autoLevel, Seed, confessed, hearts, voice, heroineVoices, yakuVoice);
+        string settingsUrl = GameModes.ShareUrl(Nav.BaseUri, modes, cpuLevels, table, autoLevel, Seed, confessed, hearts, voice, heroineVoices, yakuVoice, bgm);
         bool hasCpu = modes.Any(m => m != GameMode.Battle);
     }
     <section class="mode-card">
@@ -93,6 +93,19 @@
             @if (yakuPreviewCount > 0)
             {
                 <audio @key="yakuPreviewCount" src="@YakuPreview" autoplay></audio>
+            }
+        </div>
+        <div class="cpu-row">
+            <span class="cpu-name" title="対局中に流す曲(最後まで流れたら最初から繰り返す)">BGM</span>
+            @foreach (var t in BgmSettings.All)
+            {
+                var tt = t;   // ラムダ式で使うため写しておく
+                <button class="toggle @(bgm.Id == tt.Id ? "on" : "")" @onclick="() => SetBgm(tt)">@tt.Name</button>
+            }
+            <span class="hint">対局中に流す曲です。押すと試聴できます(「なし」で止まります)。対局画面の「BGM」ボタンで、遊ぶ人が止めることもできます。</span>
+            @if (bgmPreviewCount > 0 && bgm.File is { } bgmFile)
+            {
+                <audio @key="bgmPreviewCount" src="@bgmFile" autoplay></audio>
             }
         </div>
         <div class="cpu-row">
@@ -282,6 +295,16 @@ Mahjong.AI.AiLevel level)
     {
         yakuVoice = v;
         yakuPreviewCount++;
+        copied = false;
+    }
+
+    private BgmTrack bgm = BgmSettings.None;   // 対局中の BGM(最初はなし)
+    private int bgmPreviewCount;   // 試聴するたびに増やして、同じ曲でも最初から流す
+
+    private void SetBgm(BgmTrack t)
+    {
+        bgm = t;
+        bgmPreviewCount++;
         copied = false;
     }
 

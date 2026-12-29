@@ -1094,6 +1094,7 @@ img.tile.hand-tile.advice { outline: 0.6cqh solid #00e5ff; outline-offset: 0.2cq
 @keyframes advice-pulse { from { outline-color: #00e5ff; } to { outline-color: #b4fbff; } }
 .stage button.autoplay { right: 38cqh; }
 .stage button.autoplay.on { background: #00a8c6; color: #fff; }
+.stage button.bgm { right: 52cqh; }
 .autoplay-banner {
     position: absolute; top: 7cqh; right: 2cqh; padding: 0.6cqh 1.6cqh; border-radius: 1cqh;
     background: rgba(0, 168, 198, 0.85); color: #fff; font-weight: bold; font-size: 2.2cqh; pointer-events: none;
