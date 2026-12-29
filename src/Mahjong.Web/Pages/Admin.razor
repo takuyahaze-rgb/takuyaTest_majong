@@ -98,17 +98,23 @@
         @foreach (var s in BgmSceneUi.ScenesFor(modes))
         {
             var ss = s;   // ラムダ式で使うため写しておく
+            // 最初はその場面のフォルダの曲だけ。「全曲から選ぶ」を押したか、フォルダの外の曲を選んでいたらすべての曲
+            bool showAll = bgmShowAll.Contains(ss.Scene) || !BgmSettings.IsInFolder(ss.Scene, bgms[ss.Scene]);
             <div class="cpu-row">
                 <span class="cpu-name" title="@ss.Description">BGM<br /><small>@ss.Name</small></span>
-                @foreach (var t in BgmSettings.All)
+                @foreach (var t in BgmSettings.TracksFor(ss.Scene, showAll))
                 {
                     var tt = t;   // ラムダ式で使うため写しておく
                     <button class="toggle @(bgms[ss.Scene].Id == tt.Id ? "on" : "")" @onclick="() => SetBgm(ss.Scene, tt)">@tt.Name@(tt.Id == ss.DefaultId ? "(既定)" : "")</button>
                 }
+                @if (BgmSettings.HasMoreTracks(ss.Scene) && BgmSettings.IsInFolder(ss.Scene, bgms[ss.Scene]))
+                {
+                    <button class="toggle small more-tracks" @onclick="() => ToggleBgmShowAll(ss.Scene)">@(showAll ? "‹ この場面の曲だけ" : "＋ 全曲から選ぶ")</button>
+                }
                 <span class="hint">@(ss.Description)です。押すと試聴できます(「なし」で止まります)。</span>
             </div>
         }
-        <p class="hint">BGM は最後まで流れたら最初から繰り返します。遊ぶ人は、対局画面・モード選択画面・ヒロインのメイン画面の「BGM」ボタンで止められます(その端末で覚えておきます)。</p>
+        <p class="hint">BGM は最後まで流れたら最初から繰り返します。各場面には、素材フォルダ BGM/ のその場面のフォルダの曲が並びます(「＋ 全曲から選ぶ」で、ほかの場面の曲も選べます)。遊ぶ人は、各画面の「BGM」ボタンで止められます(その端末で覚えておきます)。</p>
         @if (bgmPreviewCount > 0 && bgmPreview is { } bgmFile)
         {
             <audio @key="bgmPreviewCount" src="@bgmFile" autoplay></audio>
@@ -307,6 +313,12 @@ Mahjong.AI.AiLevel level)
     private readonly Dictionary<BgmScene, BgmTrack> bgms = BgmSettings.Defaults.ToDictionary(kv => kv.Key, kv => kv.Value);
     private string? bgmPreview;    // 試聴している曲
     private int bgmPreviewCount;   // 試聴するたびに増やして、同じ曲でも最初から流す
+    private readonly HashSet<BgmScene> bgmShowAll = [];   // 「全曲から選ぶ」を押した場面
+
+    private void ToggleBgmShowAll(BgmScene scene)
+    {
+        if (!bgmShowAll.Remove(scene)) bgmShowAll.Add(scene);
+    }
 
     // 女の子ごとの告白の場面の BGM(最初はどの子もオリジナルの曲。曲が無い子はなし)
     private readonly Dictionary<string, BgmTrack> loveBgms = LoveBgm.Parse(null).ToDictionary(kv => kv.Key, kv => kv.Value);

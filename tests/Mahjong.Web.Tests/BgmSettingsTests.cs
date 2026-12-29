@@ -73,10 +73,71 @@ public class BgmSettingsTests
     [Fact]
     public void 使う場面はモードで決まる()
     {
-        Assert.Equal([BgmScene.Game, BgmScene.Result], BgmSceneUi.ScenesFor([GameMode.Normal]).Select(s => s.Scene));
-        Assert.Equal([BgmScene.Game, BgmScene.Result, BgmScene.ModeSelect],
+        Assert.Equal([BgmScene.Game, BgmScene.Result, BgmScene.NormalHome], BgmSceneUi.ScenesFor([GameMode.Normal]).Select(s => s.Scene));
+        Assert.Equal([BgmScene.Game, BgmScene.Result, BgmScene.ModeSelect, BgmScene.NormalHome, BgmScene.BattleHome],
             BgmSceneUi.ScenesFor([GameMode.Normal, GameMode.Battle]).Select(s => s.Scene));
         Assert.Equal([BgmScene.Game, BgmScene.Result, BgmScene.HeroineHome], BgmSceneUi.ScenesFor([GameMode.Heroine]).Select(s => s.Scene));
+        Assert.Equal([BgmScene.Game, BgmScene.Result, BgmScene.BattleHome], BgmSceneUi.ScenesFor([GameMode.Battle]).Select(s => s.Scene));
+    }
+
+    [Fact]
+    public void 通常モードとオンライン対戦のメイン画面の既定はオリジナルの曲()
+    {
+        Assert.Equal("obtain", BgmSettings.Default(BgmScene.NormalHome).Id);
+        Assert.Equal("come_again", BgmSettings.Default(BgmScene.BattleHome).Id);
+        var bgms = BgmSettings.ParseAll(HttpUtility.ParseQueryString("nbgm=none&obgm=sunrise"));
+        Assert.True(BgmSettings.IsNone(bgms[BgmScene.NormalHome]));
+        Assert.Equal("sunrise", bgms[BgmScene.BattleHome].Id);
+    }
+
+    [Fact]
+    public void 発行するURLに通常モードとオンライン対戦の曲が入る()
+    {
+        var bgms = BgmSettings.Defaults.ToDictionary(kv => kv.Key, kv => kv.Value);
+        bgms[BgmScene.NormalHome] = BgmSettings.None;
+        bgms[BgmScene.BattleHome] = BgmSettings.Find("kimidake")!;
+        Assert.Equal("https://x/?modes=normal,battle&nbgm=none&obgm=kimidake", GameModes.ShareUrl("https://x/", [GameMode.Normal, GameMode.Battle], bgms: bgms));
+        Assert.Equal("https://x/?mode=heroine", GameModes.ShareUrl("https://x/", [GameMode.Heroine], bgms: bgms));   // 使わない場面の曲は付けない
+    }
+
+    [Fact]
+    public void 管理者画面ではその場面のフォルダの曲だけを並べる()
+    {
+        Assert.Equal(["none", "kimidake"], BgmSettings.TracksFor(BgmScene.Game).Select(t => t.Id));
+        Assert.Equal(["none", "sunrise"], BgmSettings.TracksFor(BgmScene.Result).Select(t => t.Id));
+        Assert.Equal(["none", "orion"], BgmSettings.TracksFor(BgmScene.ModeSelect).Select(t => t.Id));
+        Assert.Equal(["none", "obtain"], BgmSettings.TracksFor(BgmScene.NormalHome).Select(t => t.Id));
+        Assert.Equal(["none", "come_again"], BgmSettings.TracksFor(BgmScene.BattleHome).Select(t => t.Id));
+        // 全曲から選ぶ
+        Assert.Equal(BgmSettings.All, BgmSettings.TracksFor(BgmScene.Game, all: true));
+        Assert.True(BgmSettings.HasMoreTracks(BgmScene.Game));
+        // ヒロインのメイン画面はいつもすべての曲
+        Assert.Equal(BgmSettings.All, BgmSettings.TracksFor(BgmScene.HeroineHome));
+        Assert.False(BgmSettings.HasMoreTracks(BgmScene.HeroineHome));
+    }
+
+    [Fact]
+    public void フォルダの外の曲を選んでいるか分かる()
+    {
+        Assert.True(BgmSettings.IsInFolder(BgmScene.Game, BgmSettings.Find("kimidake")!));
+        Assert.True(BgmSettings.IsInFolder(BgmScene.Game, BgmSettings.None));
+        Assert.False(BgmSettings.IsInFolder(BgmScene.Game, BgmSettings.Find("sunrise")!));
+    }
+
+    [Fact]
+    public void どの場面の既定の曲もその場面のフォルダにある()
+    {
+        foreach (var s in BgmSettings.Scenes.Where(s => s.Folder is not null))
+            Assert.Equal(s.Folder, BgmSettings.Default(s.Scene).Folder);
+    }
+
+    [Fact]
+    public void 曲の素材フォルダは素材のBGMフォルダにある()
+    {
+        string bgmRoot = Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "BGM");
+        if (!Directory.Exists(bgmRoot)) return;   // 素材フォルダはリポジトリに入れていない(GitHub Actions では確かめない)
+        foreach (var t in BgmSettings.All.Where(t => t.Folder is not null))
+            Assert.True(Directory.Exists(Path.Combine(bgmRoot, t.Folder!)), $"見つかりません: BGM/{t.Folder}");
     }
 
     [Fact]

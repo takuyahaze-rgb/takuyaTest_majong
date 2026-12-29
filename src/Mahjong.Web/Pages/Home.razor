@@ -52,6 +52,7 @@
     else if (mode == GameMode.Battle)
     {
         @* 対戦モード: サーバーにつないで部屋を作る・入る。待機画面もここ *@
+        @BgmButton("bgm-corner", icon: true, BgmScene.BattleHome)
         <BattleLobby Client="Battle" ServerUrl="@battleServerUrl" InitialRoom="@roomParam" Seed="seed"
                      OnChangeMode="ChangeModeCallback"
                      OnStarting="() => EnterFullscreenAsync(showNotice: false)" />
@@ -64,6 +65,11 @@
         <div class="heroine-bg" style="background-image:url('@startBackground')"></div>
     }
     <div class="start @(mode == GameMode.Heroine ? "heroine-mode" : "")">
+        @if (mode != GameMode.Heroine)
+        {
+            @* 通常モードの開始画面の BGM の ON/OFF(ヒロインモードは「音 ON/OFF」の隣にある) *@
+            @BgmButton("bgm-corner", icon: true, BgmScene.NormalHome)
+        }
         @if (allowedModes.Count > 1)
         {
             @* 送られた URL で遊べるモードが 2 つ以上なら、モード選択画面に戻れる *@
@@ -883,8 +889,12 @@ else
                 return scoring ? BgmScene.Result : BgmScene.Game;
             }
             if (choosingMode) return BgmScene.ModeSelect;
-            if (mode == GameMode.Heroine) return BgmScene.HeroineHome;
-            return null;
+            return mode switch
+            {
+                GameMode.Heroine => BgmScene.HeroineHome,   // 女の子を選ぶ画面
+                GameMode.Battle => BgmScene.BattleHome,     // 部屋を作る・入る画面と待機画面
+                _ => BgmScene.NormalHome,                   // 通常モードの開始画面
+            };
         }
     }
 

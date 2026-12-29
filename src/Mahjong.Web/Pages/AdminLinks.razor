@@ -70,13 +70,20 @@
                         @foreach (var s in BgmSceneUi.ScenesFor(ShareLinks.ModesOf(l)))
                         {
                             var ss = s;   // ラムダ式で使うため写しておく
+                            var current = ShareLinks.BgmOf(l, ss.Scene);
+                            // 最初はその場面のフォルダの曲だけ。「全曲から選ぶ」を押したか、フォルダの外の曲を選んでいたらすべての曲
+                            bool showAll = bgmShowAll.Contains((l.Id, ss.Scene)) || !BgmSettings.IsInFolder(ss.Scene, current);
                             <div class="link-voice">
                                 <span title="@ss.Description">BGM(@ss.Name)</span>
-                                @foreach (var t in BgmSettings.All)
+                                @foreach (var t in BgmSettings.TracksFor(ss.Scene, showAll))
                                 {
                                     var tt = t;   // ラムダ式で使うため写しておく
-                                    <button class="toggle small @(ShareLinks.BgmOf(l, ss.Scene).Id == tt.Id ? "on" : "")" disabled="@(busy || !Repo.HasToken)"
+                                    <button class="toggle small @(current.Id == tt.Id ? "on" : "")" disabled="@(busy || !Repo.HasToken)"
                                             @onclick="() => SetBgmAsync(l, ss.Scene, tt)">@tt.Name</button>
+                                }
+                                @if (BgmSettings.HasMoreTracks(ss.Scene) && BgmSettings.IsInFolder(ss.Scene, current))
+                                {
+                                    <button class="toggle small more-tracks" @onclick="() => ToggleBgmShowAll(l.Id, ss.Scene)">@(showAll ? "‹ この場面の曲だけ" : "＋ 全曲から選ぶ")</button>
                                 }
                             </div>
                         }
@@ -248,6 +255,13 @@
     /// <summary>その URL の BGM を変える。</summary>
     private Task SetBgmAsync(ShareLink link, BgmScene scene, BgmTrack bgm) =>
         ChangeAsync(list => list.SetBgm(link.Id, scene, bgm), $"URL の BGM({BgmSettings.Info(scene).Name})を変える({link.Id})");
+
+    private readonly HashSet<(string LinkId, BgmScene Scene)> bgmShowAll = [];   // 「全曲から選ぶ」を押した URL と場面
+
+    private void ToggleBgmShowAll(string linkId, BgmScene scene)
+    {
+        if (!bgmShowAll.Remove((linkId, scene))) bgmShowAll.Add((linkId, scene));
+    }
 
     /// <summary>その URL の役の読み上げの声を変える。</summary>
     private Task SetYakuVoiceAsync(ShareLink link, VoiceStyle voice) =>

@@ -341,19 +341,22 @@ public interface IGameObserver
   - 告白のセリフ: 「オート」ではタップせずに次のセリフへ進むので、`<audio autoplay>` では iPhone で鳴らないことがある。そのため `SoundBus` で鳴らし、鳴り終わりの知らせで次のセリフへ進む。タップで次へ進んだとき・場面を閉じたときは、前のセリフの声を止める
   - 自己紹介・選んだときのセリフ・管理者画面の試聴は、タップした処理の中で `<audio autoplay>` を作るので(Blazor はタップの処理の中で画面を書き換える)、いまもそのまま
   - 確かめられないこと: iPhone で BGM と声を同時に流せるか、電話などで音が止められたあとにまた鳴るかは、テストでは確かめられないので実機で確かめる
-- BGM(`Game/BgmSettings.cs`・`Game/BgmDeck.cs`): 場面ごとに曲を流す。どの場面も、管理者画面で曲を選べ(どの曲でも、どの場面にも選べる。「なし」もある)、既定はその場面のオリジナルの曲。曲の最後まで流れたら最初から繰り返す(`<audio loop>`)
+- BGM(`Game/BgmSettings.cs`・`Game/BgmDeck.cs`): 場面ごとに曲を流す。どの場面も、管理者画面で曲を選べ(「なし」もある。並べる曲は下の「管理者画面・URL 管理画面に並べる曲」)、既定はその場面のオリジナルの曲。曲の最後まで流れたら最初から繰り返す(`<audio loop>`)
   | 場面 | URL の設定 | 既定の曲(元のファイル) | 流すとき |
   | --- | --- | --- | --- |
   | 対局 | `bgm=` | 君だけの風景 `kimidake`(`BGM/Battle/`) | 対局画面を出している間(局の切り替わりの演出の間も) |
   | 計算画面 | `cbgm=` | Sunrise `sunrise`(`BGM/Calculation/`) | 局の結果(点数の計算)のダイアログと、終局の点数を出している間。和了・流局の演出の間は対局の曲のままで、結果のダイアログが出たら切り替える。次の局が始まると対局の曲に戻る |
   | モード選択 | `mbgm=` | マフラーとオリオン `orion`(`BGM/ModeChoice/`) | URL を開いたときのモード選択画面(遊べるモードが 2 つ以上のとき) |
-  | ヒロイン | `hbgm=` | 夜が明けたら `yoake`(`BGM/Herion/`) | ヒロインモードのメイン画面(女の子を選ぶ画面。紹介・アルバムを開いている間も) |
+  | 通常モード | `nbgm=` | Obtain `obtain`(`BGM/NomalMode_Main/`) | 通常モードのメイン画面(開始画面) |
+  | ヒロイン | `hbgm=` | 夜が明けたら `yoake`(`BGM/HerionMode_Main/`) | ヒロインモードのメイン画面(女の子を選ぶ画面。紹介・アルバムを開いている間も) |
+  | オンライン対戦 | `obgm=` | Come Again `come_again`(`BGM/OnLineBattleMode_Main/`) | オンライン対戦のメイン画面(部屋を作る・入る画面と待機画面) |
   | 告白(女の子ごと) | `lbgm=` | 月城玲奈は マーガレットを見つめて `margaret`(`BGM/LoveScene/Rena/`)、曲を用意していないほかの子はなし | その子の告白の場面(ハートが 5 個貯まったとき・アルバムからもう一度見るとき)。セリフの声と一緒に流す |
-  - 既定の曲と同じなら URL に付けず、「なし」は `none` と付ける。指定なし・知らない値は既定の曲(`BgmSettings.Parse`)。モード選択の曲はモードが 2 つ以上、ヒロインの曲はヒロインモードがあるときだけ付ける(`BgmSceneUi.ScenesFor`。管理者画面・URL 管理画面にも、使う場面の行だけ出す)。対局の曲は、前は「なし」が既定だったので、`bgm=` の無い発行済みの URL も君だけの風景が流れる
-  - 通常モードの開始画面・対戦の待機画面では流さない。ほかの画面(管理者画面など)に移ったときも止める。告白の場面は、前は声が聞こえるように止めていたが、女の子ごとの告白の曲を流すようにした
+  - 既定の曲と同じなら URL に付けず、「なし」は `none` と付ける。指定なし・知らない値は既定の曲(`BgmSettings.Parse`)。モード選択の曲はモードが 2 つ以上、通常モード・ヒロイン・オンライン対戦の曲はそのモードがあるときだけ付ける(`BgmSceneUi.ScenesFor`。管理者画面・URL 管理画面にも、使う場面の行だけ出す)。対局の曲は、前は「なし」が既定だったので、`bgm=` の無い発行済みの URL も君だけの風景が流れる
+  - ほかの画面(管理者画面など)に移ったときは止める。前は通常モードの開始画面・対戦の待機画面では流さず、告白の場面では声が聞こえるように止めていたが、それぞれの場面の曲を流すようにした
+  - 管理者画面・URL 管理画面に並べる曲: 対局・計算画面・モード選択・通常モード・オンライン対戦は、「なし」と、素材フォルダ `BGM/` のその場面のフォルダの曲だけを並べる(`BgmTrack.Folder`・`BgmSceneInfo.Folder`・`BgmSettings.TracksFor`)。行の最後の「＋ 全曲から選ぶ」を押すと、ほかの場面の曲も並べて選べる(もう一度押すと戻る。フォルダの外の曲を選んでいる行は、いつもすべての曲を並べる)。ヒロインのメイン画面と告白の曲は、いつもすべての曲から選ぶ
   - 告白の曲(`LoveBgm`): 女の子ごとに選ぶ。管理者画面・URL 管理画面の女の子ごとの行(`HeroineUrlSettings`)の「告白BGM」で、どの曲でも選べる(管理者画面では選ぶと試聴できる)。URL には `lbgm=rena:none,mitsuki:margaret` のように、既定と違う子だけを付ける(ヒロインモードがあるときだけ)。知らない子・曲は無視する。告白の場面の右上の「BGM」ボタン(その子に曲があるときだけ出す)でも、ほかの場面と同じく BGM をまとめて止める・流す
   - 切り替え: `Home` が描き直すたびに、今の画面の場面(`CurrentBgmScene`)の曲を `SoundBus.SetBgm` で頼む(同じ曲なら何もしない)。`SoundPlayer` は BGM 用の `<audio>` を 4 つ置き、場面ごとの曲を別の要素に入れておく(`BgmDeck`)。前の曲は止めるだけにして、同じ曲に戻ったら止めたところから続きを流す(対局 → 計算画面 → 対局 と切り替えても、対局の曲が最初からにならない)。要素が足りなければ、いちばん前に使った要素に新しい曲を入れる
-  - BGM の ON/OFF: 対局画面の右上・モード選択画面の右上・ヒロインのメイン画面(「音 ON/OFF」の隣)・告白の場面の右上の「BGM」ボタンで、すべての場面の BGM をまとめて止める・流す(その画面に曲があるときだけ出す)。止めたことは端末の `localStorage`(`mahjong.bgm.off`)に覚えておき、次に開いたときも止めたまま。「音 ON/OFF」(声)とは別
+  - BGM の ON/OFF: 対局画面の右上・モード選択画面の右上・通常モードの開始画面の右上・オンライン対戦の画面の右上・ヒロインのメイン画面(「音 ON/OFF」の隣)・告白の場面の右上の「BGM」ボタンで、すべての場面の BGM をまとめて止める・流す(その画面に曲があるときだけ出す)。止めたことは端末の `localStorage`(`mahjong.bgm.off`)に覚えておき、次に開いたときも止めたまま。「音 ON/OFF」(声)とは別
   - iPhone・iPad は、画面を一度押すまで音を流せない。URL を開いてすぐのモード選択画面では、どこかを押したときに曲が流れ始める(押す前に流せなかった曲は、押したときに流し直す)
   - 曲は `wwwroot/sounds/bgm/` に英数字の名前で写して置く(元のファイルは素材フォルダ `BGM/` の場面ごとのフォルダ)。曲を増やすときは `BgmSettings.All` に 1 行足す。掛け声が聞こえるよう音量を 0.35 にする(ブラウザに元からある `Reflect.set` で `volume` を変える。iPhone・iPad は音量を変えられないので、元の大きさで流れる)
 - 掛け声は開発用ツール `tools/VoiceGen`(C#、Windows 専用)で作る。Windows の日本語音声合成で読み上げ、短い効果音と重ねて WAV に書き出す。作り直すときは `dotnet run --project tools/VoiceGen`。ツールはソリューションに含めない(GitHub Actions の Linux ビルドに影響させないため)
@@ -386,7 +389,7 @@ public interface IGameObserver
   | `voice` | 掛け声の声(`zundamon`・`standard`) | ずんだもん(オリジナル) | `VoiceSettings.Parse` |
   | `yvoice` | 役の読み上げの声(掛け声と同じなら付けない) | 掛け声と同じ声 | `VoiceSettings.ParseYaku` |
   | `hvoice` | 女の子の声(`rena:metan`・`rena:standard`。ヒロインモードがあるときだけ) | オリジナルの声がある子はその声(玲奈は四国めたん)、ほかの子は標準 | `HeroineVoices` |
-  | `bgm`・`cbgm`・`mbgm`・`hbgm` | 場面ごとの BGM(対局・計算画面・モード選択・ヒロイン。曲の名前か `none`) | その場面のオリジナルの曲 | `BgmSettings` |
+  | `bgm`・`cbgm`・`mbgm`・`nbgm`・`hbgm`・`obgm` | 場面ごとの BGM(対局・計算画面・モード選択・通常モード・ヒロイン・オンライン対戦。曲の名前か `none`) | その場面のオリジナルの曲 | `BgmSettings` |
   | `lbgm` | 女の子ごとの告白の場面の BGM(`rena:none`・`mitsuki:margaret`。ヒロインモードがあるときだけ) | その子のオリジナルの曲(玲奈はマーガレットを見つめて)、曲の無い子はなし | `LoveBgm` |
   | `autolv` | 「オート」の AI の強さ(1〜5) | Lv5 | `GameModes.ParseAutoLevel` |
   | `seed` | 牌山のシード | ランダム | `Home` |
@@ -480,7 +483,7 @@ Mahjong.sln
 ├─ mahjong_yaku_effects/    # 素材: すべての役・ドラ・満貫などの演出画像(tools/EffectGen で作る)。voice/ にずんだもんの役の声(VOICEVOX)
 ├─ HerionImage/             # 素材: ヒロインモードの元画像(アイコン・シート・背景。4 分割したアイコン、Nichijou の切り分けた画像、プロフィール資料も)。
 │                           #   RenaVoice/ に月城玲奈の声(VOICEVOX の四国めたん)
-├─ BGM/                     # 素材: BGM の元の曲(Battle・Calculation・ModeChoice・Herion の場面ごと、告白の曲は LoveScene/(女の子)。アプリには wwwroot/sounds/bgm/ に英数字の名前で写す。
+├─ BGM/                     # 素材: BGM の元の曲(Battle・Calculation・ModeChoice・NomalMode_Main・HerionMode_Main・OnLineBattleMode_Main の場面ごと、告白の曲は LoveScene/(女の子)。アプリには wwwroot/sounds/bgm/ に英数字の名前で写す。
 │                           #   同じ曲が 2 つ入らないよう、いまはリポジトリに入れていない)
 ├─ docs/design.md          # この設計書
 ├─ .github/workflows/      # deploy-pages.yml(テストして GitHub Pages に公開する)

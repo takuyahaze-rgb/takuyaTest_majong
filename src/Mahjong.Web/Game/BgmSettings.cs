@@ -6,7 +6,8 @@ namespace Mahjong.Web.Game;
 /// <param name="Id">URL の設定(bgm= など)に入れる名前。</param>
 /// <param name="Name">管理者画面に出す名前。</param>
 /// <param name="File">曲のファイル(wwwroot からの相対パス)。曲の最後まで流れたら最初に戻って繰り返す。</param>
-public sealed record BgmTrack(string Id, string Name, string? File);
+/// <param name="Folder">元の曲が入っている素材フォルダ BGM/ の中のフォルダ(場面ごと)。管理者画面では、場面のフォルダの曲だけを最初に並べる。</param>
+public sealed record BgmTrack(string Id, string Name, string? File, string? Folder = null);
 
 /// <summary>BGM を流す場面。</summary>
 public enum BgmScene
@@ -17,17 +18,25 @@ public enum BgmScene
     Result,
     /// <summary>URL を開いたときのモード選択画面。</summary>
     ModeSelect,
+    /// <summary>通常モードのメイン画面(開始画面)。</summary>
+    NormalHome,
     /// <summary>ヒロインモードのメイン画面(女の子を選ぶ画面)。</summary>
     HeroineHome,
+    /// <summary>オンライン対戦のメイン画面(部屋を作る・入る画面と待機画面)。</summary>
+    BattleHome,
 }
 
-/// <summary>場面ごとの設定。<paramref name="Key"/> は URL の設定の名前、<paramref name="DefaultId"/> は既定の曲(その場面のオリジナルの曲)。</summary>
-public sealed record BgmSceneInfo(BgmScene Scene, string Key, string Name, string Description, string DefaultId);
+/// <summary>
+/// 場面ごとの設定。<paramref name="Key"/> は URL の設定の名前、<paramref name="DefaultId"/> は既定の曲(その場面のオリジナルの曲)。
+/// <paramref name="Folder"/> があれば、管理者画面ではそのフォルダの曲だけを並べる(「全曲から選ぶ」を押すとすべての曲)。null ならいつもすべての曲。
+/// </summary>
+public sealed record BgmSceneInfo(BgmScene Scene, string Key, string Name, string Description, string DefaultId, string? Folder = null);
 
 /// <summary>
-/// 場面ごとの BGM の選び方。管理者画面で選ぶと、URL の設定(対局 bgm=・計算画面 cbgm=・モード選択画面 mbgm=・ヒロインのメイン画面 hbgm=)に入る。
+/// 場面ごとの BGM の選び方。管理者画面で選ぶと、URL の設定(対局 bgm=・計算画面 cbgm=・モード選択画面 mbgm=・通常モード nbgm=・
+/// ヒロインのメイン画面 hbgm=・オンライン対戦 obgm=)に入る。
 /// 既定はその場面のオリジナルの曲で、既定と同じなら付けない。「なし」は none と書く。指定なし・知らない値は既定の曲。
-/// 曲を増やすときは、曲を <c>wwwroot/sounds/bgm/</c> に置いて <see cref="All"/> に 1 行足す(どの場面でも選べる)。
+/// 曲を増やすときは、曲を <c>wwwroot/sounds/bgm/</c> に置いて <see cref="All"/> に 1 行足す(フォルダを書くと、その場面の曲として最初から並ぶ)。
 /// </summary>
 public static class BgmSettings
 {
@@ -38,21 +47,37 @@ public static class BgmSettings
     public static readonly IReadOnlyList<BgmTrack> All =
     [
         None,
-        new("kimidake", "君だけの風景", "sounds/bgm/kimidake_no_fukei.mp3"),        // BGM/Battle
-        new("sunrise", "Sunrise", "sounds/bgm/sunrise.mp3"),                        // BGM/Calculation
-        new("orion", "マフラーとオリオン", "sounds/bgm/muffler_to_orion.mp3"),       // BGM/ModeChoice
-        new("yoake", "夜が明けたら", "sounds/bgm/yoru_ga_aketara.mp3"),              // BGM/Herion
-        new("margaret", "マーガレットを見つめて", "sounds/bgm/margaret_wo_mitsumete.mp3"),   // BGM/LoveScene/Rena(玲奈の告白の場面)
+        new("kimidake", "君だけの風景", "sounds/bgm/kimidake_no_fukei.mp3", "Battle"),
+        new("sunrise", "Sunrise", "sounds/bgm/sunrise.mp3", "Calculation"),
+        new("orion", "マフラーとオリオン", "sounds/bgm/muffler_to_orion.mp3", "ModeChoice"),
+        new("obtain", "Obtain", "sounds/bgm/obtain.mp3", "NomalMode_Main"),
+        new("yoake", "夜が明けたら", "sounds/bgm/yoru_ga_aketara.mp3", "HerionMode_Main"),
+        new("come_again", "Come Again", "sounds/bgm/come_again.mp3", "OnLineBattleMode_Main"),
+        new("margaret", "マーガレットを見つめて", "sounds/bgm/margaret_wo_mitsumete.mp3", "LoveScene/Rena"),   // 玲奈の告白の場面
     ];
 
     /// <summary>場面(管理者画面に並べる順)。</summary>
     public static readonly IReadOnlyList<BgmSceneInfo> Scenes =
     [
-        new(BgmScene.Game, "bgm", "対局", "対局中に流す曲", "kimidake"),
-        new(BgmScene.Result, "cbgm", "計算画面", "局の結果(点数の計算)と、終局の点数を見せている間に流す曲。次の局が始まると対局の曲に戻る", "sunrise"),
-        new(BgmScene.ModeSelect, "mbgm", "モード選択", "URL を開いたときのモード選択画面で流す曲(遊べるモードが 2 つ以上のとき)", "orion"),
+        new(BgmScene.Game, "bgm", "対局", "対局中に流す曲", "kimidake", "Battle"),
+        new(BgmScene.Result, "cbgm", "計算画面", "局の結果(点数の計算)と、終局の点数を見せている間に流す曲。次の局が始まると対局の曲に戻る", "sunrise", "Calculation"),
+        new(BgmScene.ModeSelect, "mbgm", "モード選択", "URL を開いたときのモード選択画面で流す曲(遊べるモードが 2 つ以上のとき)", "orion", "ModeChoice"),
+        new(BgmScene.NormalHome, "nbgm", "通常モード", "通常モードのメイン画面(開始画面)で流す曲", "obtain", "NomalMode_Main"),
         new(BgmScene.HeroineHome, "hbgm", "ヒロイン", "ヒロインモードのメイン画面(女の子を選ぶ画面)で流す曲", "yoake"),
+        new(BgmScene.BattleHome, "obgm", "オンライン対戦", "オンライン対戦のメイン画面(部屋を作る・入る画面と待機画面)で流す曲", "come_again", "OnLineBattleMode_Main"),
     ];
+
+    /// <summary>
+    /// 管理者画面でその場面に並べる曲。「なし」と、場面のフォルダの曲だけ(<paramref name="all"/> が true か、場面にフォルダが無ければすべての曲)。
+    /// </summary>
+    public static IReadOnlyList<BgmTrack> TracksFor(BgmScene scene, bool all = false) =>
+        Info(scene).Folder is not { } folder || all ? All : All.Where(t => t.File is null || t.Folder == folder).ToArray();
+
+    /// <summary>その曲が、場面のフォルダの曲だけを並べたときに入っているか(入っていない曲を選んでいたら、すべての曲を並べる)。</summary>
+    public static bool IsInFolder(BgmScene scene, BgmTrack track) => TracksFor(scene).Any(t => t.Id == track.Id);
+
+    /// <summary>場面のフォルダの曲のほかにも曲があるか(「全曲から選ぶ」ボタンを出すか)。</summary>
+    public static bool HasMoreTracks(BgmScene scene) => TracksFor(scene).Count < All.Count;
 
     public static BgmSceneInfo Info(BgmScene scene) => Scenes.First(s => s.Scene == scene);
 
@@ -82,12 +107,16 @@ public static class BgmSettings
 /// <summary>管理者画面・URL 管理画面で、BGM の場面を並べる。</summary>
 public static class BgmSceneUi
 {
-    /// <summary>その遊べるモードで使う場面(モード選択画面はモードが 2 つ以上、ヒロインのメイン画面はヒロインモードがあるときだけ)。</summary>
+    /// <summary>
+    /// その遊べるモードで使う場面(モード選択画面はモードが 2 つ以上、通常・ヒロイン・オンライン対戦のメイン画面はそのモードがあるときだけ)。
+    /// </summary>
     public static IEnumerable<BgmSceneInfo> ScenesFor(IReadOnlyCollection<GameMode> modes) =>
         BgmSettings.Scenes.Where(s => s.Scene switch
         {
             BgmScene.ModeSelect => modes.Count > 1,
+            BgmScene.NormalHome => modes.Count == 0 || modes.Contains(GameMode.Normal),
             BgmScene.HeroineHome => modes.Contains(GameMode.Heroine),
+            BgmScene.BattleHome => modes.Contains(GameMode.Battle),
             _ => true,
         });
 }
