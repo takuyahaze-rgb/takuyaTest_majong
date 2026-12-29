@@ -63,7 +63,7 @@ public static class BgmSettings
         new(BgmScene.Result, "cbgm", "計算画面", "局の結果(点数の計算)と、終局の点数を見せている間に流す曲。次の局が始まると対局の曲に戻る", "sunrise", "Calculation"),
         new(BgmScene.ModeSelect, "mbgm", "モード選択", "URL を開いたときのモード選択画面で流す曲(遊べるモードが 2 つ以上のとき)", "orion", "ModeChoice"),
         new(BgmScene.NormalHome, "nbgm", "通常モード", "通常モードのメイン画面(開始画面)で流す曲", "obtain", "NomalMode_Main"),
-        new(BgmScene.HeroineHome, "hbgm", "ヒロイン", "ヒロインモードのメイン画面(女の子を選ぶ画面)で流す曲", "yoake"),
+        new(BgmScene.HeroineHome, "hbgm", "ヒロイン", "ヒロインモードのメイン画面(女の子を選ぶ画面)で流す曲", "yoake", "HerionMode_Main"),
         new(BgmScene.BattleHome, "obgm", "オンライン対戦", "オンライン対戦のメイン画面(部屋を作る・入る画面と待機画面)で流す曲", "come_again", "OnLineBattleMode_Main"),
     ];
 

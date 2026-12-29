@@ -111,9 +111,11 @@ public class BgmSettingsTests
         // 全曲から選ぶ
         Assert.Equal(BgmSettings.All, BgmSettings.TracksFor(BgmScene.Game, all: true));
         Assert.True(BgmSettings.HasMoreTracks(BgmScene.Game));
-        // ヒロインのメイン画面はいつもすべての曲
-        Assert.Equal(BgmSettings.All, BgmSettings.TracksFor(BgmScene.HeroineHome));
-        Assert.False(BgmSettings.HasMoreTracks(BgmScene.HeroineHome));
+        // ヒロインのメイン画面も、そのフォルダ(HerionMode_Main)の曲だけ。全曲からも選べる
+        Assert.Equal(["none", "yoake"], BgmSettings.TracksFor(BgmScene.HeroineHome).Select(t => t.Id));
+        Assert.True(BgmSettings.HasMoreTracks(BgmScene.HeroineHome));
+        // フォルダの無い場面が無い(どの場面もフォルダの曲だけを最初に並べる)
+        Assert.All(BgmSettings.Scenes, s => Assert.NotNull(s.Folder));
     }
 
     [Fact]
