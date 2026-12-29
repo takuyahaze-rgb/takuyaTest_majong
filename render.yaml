@@ -5,6 +5,7 @@ services:
     name: mahjong-battle-server
     runtime: docker
     plan: free
+    region: singapore     # 日本から近いリージョン(あつまると同じ)
     dockerfilePath: ./src/Mahjong.Server/Dockerfile
     dockerContext: .
     healthCheckPath: /healthz
