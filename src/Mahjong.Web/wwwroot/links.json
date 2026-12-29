@@ -59,6 +59,12 @@
       "createdAt": "2026-12-30T03:49:10.367+09:00",
       "enabled": true,
       "query": "modes=normal,battle"
+    },
+    {
+      "id": "e83z2m5334",
+      "createdAt": "2026-12-30T04:34:22.434+09:00",
+      "enabled": true,
+      "query": "modes=normal,heroine,battle&confessed=rena,mitsuki,hiyori,miu"
     }
   ]
 }
