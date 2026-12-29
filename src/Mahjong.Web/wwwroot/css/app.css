@@ -327,6 +327,15 @@ img.tile.dora-tile { width: 5.4cqh; }
     white-space: nowrap;
     z-index: 3;
 }
+/* 全画面表示のときだけ(ブラウザの全画面・ホーム画面から開いたアプリ)、手牌の左右に余白をあける。
+   全画面ではアドレスバーが消えて画面が高くなるため、牌が横幅いっぱいまで大きくなり、
+   一番左・右の牌が画面の端(戻るジェスチャーの範囲・角の丸み)にかかって押せなくなるので。
+   ふつうの表示の大きさは変えない(上の --hand-w のまま) */
+:root:fullscreen .my-area { --hand-w: min(15cqh, calc((100cqw - 10cqh - 10cqw) / 14)); }
+:root:-webkit-full-screen .my-area { --hand-w: min(15cqh, calc((100cqw - 10cqh - 10cqw) / 14)); }
+@media (display-mode: fullscreen), (display-mode: standalone) {
+    .my-area { --hand-w: min(15cqh, calc((100cqw - 10cqh - 10cqw) / 14)); }
+}
 .my-hand {
     display: flex;
     align-items: flex-end;
