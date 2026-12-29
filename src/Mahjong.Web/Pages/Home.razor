@@ -422,7 +422,8 @@ else
             var display = view.Closed.Where(t => drawn is not Tile d || t.Id != d.Id)
                 .OrderBy(t => t.Kind).ThenBy(t => t.IsRed).ToList();
         }
-        <div class="my-area">
+        @* 3 人打ちで北を抜いたときだけ、抜いた北の枚数(--kita)の分も同じ列に入るよう牌の大きさを決める(4 人打ち・北なしは今までどおり) *@
+        <div class="my-area @(n == 3 && view.Players[0].KitaCount > 0 ? "kita-row" : "")" style="@(n == 3 && view.Players[0].KitaCount > 0 ? $"--kita:{view.Players[0].KitaCount}" : null)">
             <div class="my-hand @(turn is not null ? "my-turn" : "")">
                 @foreach (var t in display)
                 {
