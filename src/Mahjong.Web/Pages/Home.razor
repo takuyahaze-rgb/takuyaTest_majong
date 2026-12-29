@@ -806,9 +806,17 @@ else
         advisor ??= Factory.Create(AiLevel.Strongest);
         turnAdvice = null;
         callAdvice = null;
-        // AI は同期で計算し終えるので、結果をそのまま取り出す
-        if (call is not null) callAdvice = advisor.ChooseCallAsync(view, call).GetAwaiter().GetResult();
-        else if (turn is not null) turnAdvice = advisor.ChooseTurnActionAsync(view, turn).GetAwaiter().GetResult();
+        // AI は同期で計算し終えるので、結果をそのまま取り出す。画面を描く途中で呼ぶので、AI が失敗してもおすすめを出さないだけにする
+        try
+        {
+            if (call is not null) callAdvice = advisor.ChooseCallAsync(view, call).GetAwaiter().GetResult();
+            else if (turn is not null) turnAdvice = advisor.ChooseTurnActionAsync(view, turn).GetAwaiter().GetResult();
+        }
+        catch (Exception)
+        {
+            turnAdvice = null;
+            callAdvice = null;
+        }
     }
 
     private static string Adv(bool advised) => advised ? " advice" : "";
