@@ -753,9 +753,15 @@ else
     }
 
     /// <summary>告白の場面が終わったら、特別な画像を手に入れたことを保存して次の局へ進む。</summary>
+    private bool finishingConfession;   // 告白の場面を閉じて保存している最中か
+
     private async Task FinishConfessionAsync()
     {
-        if (confessing is not null) await Affection.ConfessAsync(confessing.Id);
+        // ボタンを続けて押しても 1 回だけ(保存を待っている間に 2 回目が来ると、次の局へ 2 回進めてしまう)
+        if (finishingConfession || confessing is not { } h) return;
+        finishingConfession = true;
+        try { await Affection.ConfessAsync(h.Id); }
+        finally { finishingConfession = false; }
         confessing = null;
         pendingConfession = false;
         Play.NextRound();
