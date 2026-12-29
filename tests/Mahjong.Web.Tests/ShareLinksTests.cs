@@ -184,6 +184,30 @@ public class VoiceSettingsTests
         foreach (var v in VoiceSettings.All)
             Assert.True(File.Exists(Path.Combine(root, VoiceSettings.SoundOf(v, effect))), $"{v.Name} の {effect} が無い");
     }
+
+    [Fact]
+    public void 役の掛け声はどの声でもすべての役でファイルがある()
+    {
+        string root = Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "src", "Mahjong.Web", "wwwroot");
+        foreach (var v in VoiceSettings.All)
+            foreach (var yaku in YakuEffects.All)
+            {
+                string path = VoiceSettings.YakuSoundOf(v, yaku);
+                Assert.True(File.Exists(Path.Combine(root, path)), $"{v.Name} の {yaku.Name} が無い({path})");
+            }
+    }
+
+    [Fact]
+    public void ずんだもんの役の掛け声は役牌をまとめて読み無い役は標準にする()
+    {
+        var zundamon = VoiceSettings.Parse("zundamon");
+        Assert.Equal("sounds/voices/zundamon/yaku/tanyao.wav", VoiceSettings.YakuSoundOf(zundamon, YakuEffects.Find("断么九")!));
+        Assert.Equal("sounds/voices/zundamon/yaku/yakuhai.wav", VoiceSettings.YakuSoundOf(zundamon, YakuEffects.Find("役牌 白")!));
+        Assert.Equal("sounds/voices/zundamon/yaku/yakuhai.wav", VoiceSettings.YakuSoundOf(zundamon, YakuEffects.Find("場風牌")!));
+        Assert.Equal("sounds/yaku/dora.wav", VoiceSettings.YakuSoundOf(zundamon, YakuEffects.Find("ドラ")!));
+        Assert.Equal("sounds/yaku/mangan.wav", VoiceSettings.YakuSoundOf(zundamon, YakuEffects.Find("満貫")!));
+        Assert.Equal("sounds/yaku/tanyao.wav", VoiceSettings.YakuSoundOf(VoiceSettings.Default, YakuEffects.Find("断么九")!));
+    }
 }
 
 /// <summary>GitHub の鍵をこの端末に保存する。</summary>

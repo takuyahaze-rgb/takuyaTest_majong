@@ -1,23 +1,43 @@
 namespace Mahjong.Web.Game;
 
 /// <summary>
-/// 掛け声(バトルスタート・チー・ポン・カン・リーチ・ロン・ツモ・流局)の声の種類。
+/// 掛け声(バトルスタート・チー・ポン・カン・リーチ・ロン・ツモ・流局)と、和了したときの役の掛け声の声の種類。
 /// 管理者画面で選ぶと、発行する URL の設定の voice= に入る。
 /// </summary>
 /// <param name="Id">URL の voice= に書く値。</param>
 /// <param name="Name">管理者画面に出す名前。</param>
 /// <param name="Folder">音声のフォルダ(wwwroot からの相対パス)。ファイル名は演出の名前と同じ({名前}.wav)。</param>
 /// <param name="Credit">画面に出すクレジット(音声ソフトの利用規約で表記が要るもの。要らなければ null)。</param>
-public sealed record VoiceStyle(string Id, string Name, string Folder, string? Credit = null);
+/// <param name="YakuIds">
+/// この声で用意してある役の掛け声({Folder}/yaku/{ID}.wav の ID)。null なら役は標準の掛け声(sounds/yaku/)を使う。
+/// 用意していない役(ドラや満貫などの区切り)は、標準の掛け声で鳴らす。
+/// </param>
+public sealed record VoiceStyle(string Id, string Name, string Folder, string? Credit = null, IReadOnlySet<string>? YakuIds = null);
 
 public static class VoiceSettings
 {
+    // 次の 2 つは All より先に書く(静的フィールドは書いた順に作られるため)
+
+    /// <summary>「ヤクハイ」と読む役(白・發・中・自風牌・場風牌)。</summary>
+    private static readonly HashSet<string> YakuhaiIds = ["haku", "hatsu", "chun", "jikaze", "bakaze"];
+
+    /// <summary>ずんだもんで用意してある役の掛け声(ドラ・赤ドラ・裏ドラと、満貫〜トリプル役満の区切りは無い)。</summary>
+    private static readonly HashSet<string> ZundamonYaku =
+    [
+        "riichi", "ippatsu", "menzen_tsumo", "yakuhai", "tanyao", "pinfu", "iipeikou", "rinshan", "chankan", "haitei", "houtei",
+        "double_riichi", "sanshoku", "ittsu", "chanta", "chiitoitsu", "toitoi", "sanankou", "sanshoku_doukou", "sankantsu",
+        "honroutou", "shousangen", "honitsu", "ryanpeikou", "junchan", "chinitsu",
+        "kokushi", "suuankou", "daisangen", "tsuuiisou", "ryuuiisou", "chinroutou", "chuuren", "shousuushii", "daisuushii",
+        "suukantsu", "tenhou", "chiihou", "nagashi_mangan",
+    ];
+
     /// <summary>選べる声(管理者画面に並べる順)。</summary>
     public static readonly IReadOnlyList<VoiceStyle> All =
     [
         new("standard", "標準", "sounds"),
         // mahjong_effects/voice の音声(VOICEVOX のずんだもん)。利用規約により「VOICEVOX:ずんだもん」と表記する
-        new("zundamon", "ずんだもん", "sounds/voices/zundamon", "VOICEVOX:ずんだもん"),
+        // 役の掛け声は mahjong_yaku_effects/voice(ずんだもん あまあま)。役牌(白・發・中・自風・場風)は「ヤクハイ」1 つで読む
+        new("zundamon", "ずんだもん", "sounds/voices/zundamon", "VOICEVOX:ずんだもん", ZundamonYaku),
     ];
 
     /// <summary>URL で指定がないときの声。</summary>
@@ -31,4 +51,12 @@ public static class VoiceSettings
 
     /// <summary>演出の掛け声のファイル。</summary>
     public static string SoundOf(VoiceStyle voice, string effectName) => $"{voice.Folder}/{effectName}.wav";
+
+    /// <summary>役の掛け声のファイル。その声で用意していない役は標準の掛け声にする。</summary>
+    public static string YakuSoundOf(VoiceStyle voice, YakuEffect yaku)
+    {
+        string id = YakuhaiIds.Contains(yaku.Id) ? "yakuhai" : yaku.Id;
+        return voice.YakuIds?.Contains(id) == true ? $"{voice.Folder}/yaku/{id}.wav" : yaku.Voice;
+    }
+
 }

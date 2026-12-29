@@ -392,7 +392,7 @@ else
             <div class="dialog">
                 <h2>@ResultTitle(r)</h2>
                 @* 役を 1 つずつ演出しながら点数を計算して見せる。終わるまで下の表示とボタンは出さない *@
-                <ResultReveal @key="r" Result="r" SoundOn="Play.SoundOn" SeatNames="Play.SeatNames" OnDone="() => RevealDone(r)" />
+                <ResultReveal @key="r" Result="r" SoundOn="Play.SoundOn" Voice="voice" SeatNames="Play.SeatNames" OnDone="() => RevealDone(r)" />
                 @if (ReferenceEquals(revealedFor, r))
                 {
                 <div class="after-reveal">
