@@ -806,14 +806,62 @@ button.heroine-card { position: relative; }
 .reward-thumbs img { height: 110px; border-radius: 8px; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3); }
 .confession-reward button.primary { margin-top: 12px; background: var(--heroine-color); color: #fff; }
 
-/* アルバム */
+/* アルバム(ヒロインごとのタブ + 一覧) */
 .album-overlay { z-index: 15; }
 .dialog.album { width: min(760px, 100%); }
 .dialog.album h2 { color: var(--heroine-color); }
-.album-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.album-tabs { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; margin-bottom: 12px; }
+button.album-tab {
+    flex-direction: column;
+    gap: 2px;
+    width: 86px;
+    padding: 6px 4px;
+    background: #f1ece0;
+    border: 3px solid transparent;
+    border-radius: 12px;
+    color: #444;
+    font-size: 0.75rem;
+}
+button.album-tab img { width: 48px; aspect-ratio: 1; object-fit: cover; border-radius: 50%; }
+button.album-tab.on { background: #fff; border-color: var(--heroine-color); color: var(--heroine-color); font-weight: bold; }
+button.album-tab small { font-size: 0.7rem; opacity: 0.8; }
+.album-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
 .album-grid img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 8px; cursor: zoom-in; }
-.album-zoom { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.88); display: flex; align-items: center; justify-content: center; cursor: zoom-out; z-index: 16; }
-.album-zoom img { max-width: 96vw; max-height: 96vh; object-fit: contain; }
+.album-locked { padding: 20px 10px; background: #f1ece0; border-radius: 10px; color: #555; }
+.album-locked .lock { font-size: 2.6rem; }
+.album-locked p { margin: 6px 0 0; }
+
+/* 大きく表示(左右にスワイプで次の画像) */
+.album-viewer {
+    position: fixed;
+    inset: 0;
+    z-index: 16;
+    background: rgba(0, 0, 0, 0.92);
+    overflow: hidden;
+    touch-action: none;   /* 指の動きをブラウザのスクロールに取られないようにする */
+    user-select: none;
+}
+.viewer-track { display: flex; height: 100%; transition: transform 0.28s ease-out; }
+.viewer-track.dragging { transition: none; }
+.viewer-slide { flex: 0 0 100%; height: 100%; display: flex; align-items: center; justify-content: center; padding: 3cqh 9cqw; }
+.viewer-slide img { max-width: 100%; max-height: 100%; object-fit: contain; pointer-events: none; border-radius: 6px; }
+.album-viewer button.viewer-nav {
+    position: absolute;
+    top: 50%;
+    translate: 0 -50%;
+    width: 48px;
+    height: 72px;
+    justify-content: center;
+    font-size: 2.4rem;
+    background: rgba(255, 255, 255, 0.18);
+    color: #fff;
+    border-radius: 12px;
+}
+.album-viewer button.viewer-nav.prev { left: 10px; }
+.album-viewer button.viewer-nav.next { right: 10px; }
+.album-viewer button.viewer-nav:disabled { opacity: 0.2; }
+.viewer-count { position: absolute; bottom: 12px; left: 50%; translate: -50% 0; color: #fff; font-size: 0.95rem; background: rgba(0, 0, 0, 0.5); padding: 2px 12px; border-radius: 999px; }
+.album-viewer button.viewer-close { position: absolute; top: 10px; right: 10px; background: rgba(255, 255, 255, 0.2); color: #fff; font-size: 1.2rem; width: 44px; height: 44px; justify-content: center; border-radius: 50%; }
 
 /* ───── 管理者画面: 雀卓・好感度の調整 ───── */
 .table-pick { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; }

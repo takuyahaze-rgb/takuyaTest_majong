@@ -1,32 +1,128 @@
-@* 告白されたヒロインの特別な画像を見るアルバム。画像をタップすると大きく表示する。 *@
+@* アルバム。ヒロインごとのタブで切り替え、告白された子の特別な画像を一覧する。
+   画像をタップすると大きく表示し、左右にスワイプ(マウスならドラッグ、‹ › ボタン)で次の画像へ進む。
+   スワイプは Blazor のポインターイベントで指の動きを追う(JavaScript は使わない)。 *@
 @using Mahjong.Web.Game
 
 <div class="overlay album-overlay">
-    <div class="dialog album" style="--heroine-color:@Heroine.Color">
-        <h2>💌 @Heroine.Name のアルバム</h2>
-        <div class="album-grid">
-            @foreach (var src in Heroine.Specials)
+    <div class="dialog album" style="--heroine-color:@current.Color">
+        <h2>📖 アルバム</h2>
+
+        @* ヒロインごとのタブ *@
+        <div class="album-tabs">
+            @foreach (var h in HeroineCatalog.All)
             {
-                <img src="@src" alt="" draggable="false" @onclick="() => zoomed = src" />
+                bool unlocked = IsUnlocked(h);
+                <button class="album-tab @(h.Id == current.Id ? "on" : "")" style="--heroine-color:@h.Color" @onclick="() => current = h">
+                    <img src="@h.Image" alt="" draggable="false" />
+                    <span>@h.Name</span>
+                    <small>@(unlocked ? $"{h.SpecialCount}枚" : "🔒")</small>
+                </button>
             }
         </div>
-        <button @onclick="OnReplay">告白をもう一度見る</button>
+
+        @if (IsUnlocked(current))
+        {
+            <div class="album-grid">
+                @for (int i = 0; i < current.Specials.Count; i++)
+                {
+                    int index = i;
+                    <img src="@current.Specials[i]" alt="" draggable="false" @onclick="() => OpenViewer(index)" />
+                }
+            </div>
+            <button @onclick="() => OnReplay.InvokeAsync(current)">💌 告白をもう一度見る</button>
+        }
+        else
+        {
+            <div class="album-locked">
+                <div class="lock">🔒</div>
+                <p>@(current.Name)にハートを5個貯めて告白されると、特別な画像が@(current.SpecialCount)枚見られるようになります。</p>
+            </div>
+        }
         <button class="primary" @onclick="OnClose">閉じる</button>
     </div>
-    @if (zoomed is not null)
+
+    @if (viewerIndex is int vi)
     {
-        <div class="album-zoom" @onclick="() => zoomed = null">
-            <img src="@zoomed" alt="" draggable="false" />
+        var pictures = current.Specials;
+        @* 大きく表示。画像を横に並べた帯を、今の番号と指の移動量だけずらして表示する *@
+        <div class="album-viewer"
+             @onpointerdown="PointerDown" @onpointermove="PointerMove" @onpointerup="PointerUp" @onpointercancel="PointerUp" @onpointerleave="PointerUp">
+            <div class="viewer-track @(dragging ? "dragging" : "")" style="transform:translateX(calc(@(-vi * 100)% + @(dragDx.ToString("0"))px))">
+                @foreach (var src in pictures)
+                {
+                    <div class="viewer-slide"><img src="@src" alt="" draggable="false" /></div>
+                }
+            </div>
+            <button class="viewer-nav prev" disabled="@(vi == 0)" @onclick="() => Move(-1)" @onpointerdown:stopPropagation="true">‹</button>
+            <button class="viewer-nav next" disabled="@(vi == pictures.Count - 1)" @onclick="() => Move(1)" @onpointerdown:stopPropagation="true">›</button>
+            <div class="viewer-count">@(vi + 1) / @pictures.Count</div>
+            <button class="viewer-close" @onclick="() => viewerIndex = null" @onpointerdown:stopPropagation="true">✕</button>
         </div>
     }
 </div>
 
 @code {
-    [Parameter, EditorRequired] public Heroine Heroine { get; set; } = default!;
+    /// <summary>最初に開くヒロイン(開始画面で選んでいる子)。</summary>
+    [Parameter] public Heroine? Initial { get; set; }
+
+    /// <summary>告白されて、特別な画像が見られる子か。</summary>
+    [Parameter, EditorRequired] public Func<Heroine, bool> IsUnlocked { get; set; } = default!;
 
     [Parameter] public EventCallback OnClose { get; set; }
 
-    [Parameter] public EventCallback OnReplay { get; set; }
+    /// <summary>「告白をもう一度見る」。</summary>
+    [Parameter] public EventCallback<Heroine> OnReplay { get; set; }
 
-    private string? zoomed;   // 大きく表示している画像
+    /// <summary>この距離(px)より大きく横に動かしたら、次・前の画像へ進む。</summary>
+    private const double SwipeThreshold = 50;
+
+    private Heroine current = HeroineCatalog.All[0];
+    private int? viewerIndex;     // 大きく表示している画像の番号
+    private bool dragging;
+    private double dragStartX;
+    private double dragDx;        // 指(マウス)の横の移動量
+
+    protected override void OnInitialized()
+    {
+        // 選んでいる子のアルバムから開く。見られない子なら、見られる子を先に出す
+        current = Initial ?? HeroineCatalog.All[0];
+        if (!IsUnlocked(current)) current = HeroineCatalog.All.FirstOrDefault(IsUnlocked) ?? current;
+    }
+
+    private void OpenViewer(int index)
+    {
+        viewerIndex = index;
+        dragDx = 0;
+    }
+
+    private void Move(int delta)
+    {
+        if (viewerIndex is not int vi) return;
+        viewerIndex = Math.Clamp(vi + delta, 0, current.Specials.Count - 1);
+        dragDx = 0;
+    }
+
+    private void PointerDown(PointerEventArgs e)
+    {
+        dragging = true;
+        dragStartX = e.ClientX;
+        dragDx = 0;
+    }
+
+    private void PointerMove(PointerEventArgs e)
+    {
+        if (!dragging || viewerIndex is not int vi) return;
+        dragDx = e.ClientX - dragStartX;
+        // 端の画像では、外側へは少ししか動かさない(これ以上ないことが分かるように)
+        if ((vi == 0 && dragDx > 0) || (vi == current.Specials.Count - 1 && dragDx < 0)) dragDx /= 4;
+    }
+
+    private void PointerUp(PointerEventArgs e)
+    {
+        if (!dragging) return;
+        dragging = false;
+        if (dragDx <= -SwipeThreshold) Move(1);
+        else if (dragDx >= SwipeThreshold) Move(-1);
+        dragDx = 0;
+    }
 }

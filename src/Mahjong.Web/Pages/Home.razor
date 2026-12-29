@@ -38,6 +38,7 @@
         {
             <p class="pick-title">攻略する女の子を選んでください <small>(タップで紹介)</small>
                 <button class="sound-toggle" @onclick="() => Session.SoundOn = !Session.SoundOn">@(Session.SoundOn ? "🔊 音 ON" : "🔇 音 OFF")</button>
+                <button class="sound-toggle" @onclick="() => albumOpen = true">📖 アルバム</button>
             </p>
             <div class="heroine-pick">
                 @foreach (var h in HeroineCatalog.All)
@@ -107,9 +108,9 @@
         @* 選んだときのセリフ(選び直すたびに最初から流す) *@
         <audio @key="selectCount" src="@heroine.SelectVoice" autoplay></audio>
     }
-    @if (albumOpen && heroine is not null && Affection.IsConfessed(heroine.Id))
+    @if (albumOpen)
     {
-        <AlbumView Heroine="heroine" OnClose="() => albumOpen = false" OnReplay="ReplayConfession" />
+        <AlbumView Initial="heroine" IsUnlocked="h => Affection.IsConfessed(h.Id)" OnClose="() => albumOpen = false" OnReplay="ReplayConfession" />
     }
     @if (confessing is not null)
     {
@@ -506,7 +507,7 @@ else
         Session.NextRound();
     }
 
-    private void ReplayConfession() => confessing = heroine;
+    private void ReplayConfession(Heroine h) => confessing = h;
 
     private int autoDiscards;
 
