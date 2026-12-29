@@ -1,4 +1,4 @@
-@* 発行する URL で、女の子ごとに好感度(ハートの数)・告白済み・声を決める(管理者画面・URL 管理画面で使う)。
+@* 発行する URL で、女の子ごとに好感度(ハートの数)・告白済み・声・告白の場面の BGM を決める(管理者画面・URL 管理画面で使う)。
    この URL を開いた人は、どの端末でもこの設定になる。 *@
 @using Mahjong.Web.Game
 
@@ -33,6 +33,18 @@
                     }
                 </span>
             }
+            @if (OnSetBgm.HasDelegate)
+            {
+                @* 告白の場面の BGM(どの曲でも選べる。既定はその子のオリジナルの曲) *@
+                var currentBgm = Bgms.TryGetValue(hh.Id, out var b) ? b : LoveBgm.Default(hh.Id);
+                <select value="@currentBgm.Id" disabled="@Disabled" title="告白の場面で流す BGM(最後まで流れたら最初から繰り返す)"
+                        @onchange="e => OnSetBgm.InvokeAsync((hh.Id, BgmSettings.Find(e.Value?.ToString()) ?? LoveBgm.Default(hh.Id)))">
+                    @foreach (var t in BgmSettings.All)
+                    {
+                        <option value="@t.Id">告白BGM: @t.Name@(t.Id == LoveBgm.Default(hh.Id).Id ? "(既定)" : "")</option>
+                    }
+                </select>
+            }
         </div>
     }
 </div>
@@ -57,6 +69,12 @@
 
     /// <summary>声を選んだ(女の子の ID と声。null は標準)。</summary>
     [Parameter] public EventCallback<(string Id, HeroineVoice? Voice)> OnSetVoice { get; set; }
+
+    /// <summary>女の子ごとの告白の場面の BGM(入っていない子は既定の曲)。</summary>
+    [Parameter] public IReadOnlyDictionary<string, BgmTrack> Bgms { get; set; } = new Dictionary<string, BgmTrack>();
+
+    /// <summary>告白の場面の BGM を選んだ(女の子の ID と曲)。渡さなければ BGM の欄を出さない。</summary>
+    [Parameter] public EventCallback<(string Id, BgmTrack Bgm)> OnSetBgm { get; set; }
 
     private static int? ParseHearts(object? value) => int.TryParse(value?.ToString(), out int n) ? n : null;
 }

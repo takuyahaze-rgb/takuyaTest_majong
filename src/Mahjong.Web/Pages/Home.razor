@@ -160,7 +160,7 @@
     @if (confessing is not null)
     {
         @* アルバムから告白をもう一度見る *@
-        <ConfessionView Heroine="confessing" SoundOn="Play.SoundOn" Voice="VoiceOf(confessing)" FinishLabel="アルバムに戻る" OnFinished="() => confessing = null" />
+        <ConfessionView Heroine="confessing" SoundOn="Play.SoundOn" Voice="VoiceOf(confessing)" Corner="LoveBgmButton(confessing)" FinishLabel="アルバムに戻る" OnFinished="() => confessing = null" />
     }
     }
 }
@@ -452,7 +452,7 @@ else
         @if (confessing is not null)
         {
             @* ハートが 5 個貯まったときの告白 *@
-            <ConfessionView Heroine="confessing" SoundOn="Play.SoundOn" Voice="VoiceOf(confessing)" OnFinished="FinishConfessionAsync" />
+            <ConfessionView Heroine="confessing" SoundOn="Play.SoundOn" Voice="VoiceOf(confessing)" Corner="LoveBgmButton(confessing)" OnFinished="FinishConfessionAsync" />
         }
     }
     else if (Play.RoundResult is null && Play.FinalResult is GameResult g && !Play.IsRunning)
@@ -568,6 +568,7 @@ else
         yakuVoice = VoiceSettings.ParseYaku(query["yvoice"], voice);   // 役の読み上げの声(無ければ掛け声と同じ声)
         heroineVoices = HeroineVoices.Parse(query["hvoice"]);   // 女の子の声(管理者画面で選ぶ)
         bgms = BgmSettings.ParseAll(query);   // 場面ごとの BGM(管理者画面で選ぶ)
+        loveBgms = LoveBgm.Parse(query[LoveBgm.Key]);   // 女の子ごとの告白の場面の BGM(管理者画面で選ぶ)
         await LoadBgmOnAsync();   // BGM を止めていたら、止めたまま
         // オート(AI が代わりに打つ)の強さ。管理者画面で決めて URL の ?autolv=1〜5 に入れる(既定は Lv5)
         autoLevel = GameModes.ParseAutoLevel(query["autolv"]);
@@ -843,6 +844,7 @@ else
 
     // 場面ごとの BGM(URL の設定 bgm=・cbgm=・mbgm=・hbgm= で決まる。無ければその場面のオリジナルの曲)
     private IReadOnlyDictionary<BgmScene, BgmTrack> bgms = BgmSettings.Defaults;
+    private IReadOnlyDictionary<string, BgmTrack> loveBgms = LoveBgm.Parse(null);   // 女の子ごとの告白の場面の BGM(URL の設定 lbgm=)
     private bool bgmOn = true;   // 各画面の「BGM」ボタンで止められる(この端末に覚えておく)
 
     /// <summary>BGM を止めたことを覚えておく localStorage の名前("1" なら止めている)。</summary>
@@ -872,7 +874,7 @@ else
     {
         get
         {
-            if (!linkChecked || linkError is not null || confessing is not null) return null;   // 告白の場面では声が聞こえるよう止める
+            if (!linkChecked || linkError is not null || confessing is not null) return null;   // 告白の場面は女の子ごとの曲(WantedBgm で選ぶ)
             if (Play.HasGame && Play.View is not null)
             {
                 // 局の結果(点数の計算)・終局の点数を見せている間は計算画面の曲、それ以外は対局の曲
@@ -890,12 +892,21 @@ else
     private BgmTrack? TrackOf(BgmScene scene) => bgms.TryGetValue(scene, out var t) && !BgmSettings.IsNone(t) ? t : null;
 
     /// <summary>いま流す BGM。</summary>
-    private string? WantedBgm => bgmOn && CurrentBgmScene is { } scene ? TrackOf(scene)?.File : null;
+    private string? WantedBgm =>
+        !bgmOn ? null
+        : confessing is { } h ? LoveBgm.TrackOf(loveBgms, h.Id)?.File   // 告白の場面は、その子の告白の曲(URL の設定 lbgm=)
+        : CurrentBgmScene is { } scene ? TrackOf(scene)?.File : null;
 
     /// <summary>BGM の ON/OFF ボタン(その画面に曲があるときだけ出す)。</summary>
-    private RenderFragment BgmButton(string cssClass, bool icon, params BgmScene[] scenes) => __builder =>
+    private RenderFragment BgmButton(string cssClass, bool icon, params BgmScene[] scenes) => BgmToggle(cssClass, icon, scenes.Select(TrackOf));
+
+    /// <summary>告白の場面の BGM の ON/OFF ボタン(その子の曲があるときだけ出す)。</summary>
+    private RenderFragment LoveBgmButton(Heroine h) => BgmToggle("bgm-corner", icon: true, [LoveBgm.TrackOf(loveBgms, h.Id)]);
+
+    /// <summary>BGM の ON/OFF ボタン(曲が 1 つでもあるときだけ出す)。</summary>
+    private RenderFragment BgmToggle(string cssClass, bool icon, IEnumerable<BgmTrack?> candidates) => __builder =>
     {
-        var tracks = scenes.Select(TrackOf).OfType<BgmTrack>().Select(t => t.Name).Distinct().ToArray();
+        var tracks = candidates.OfType<BgmTrack>().Select(t => t.Name).Distinct().ToArray();
         if (tracks.Length == 0) return;
         <button class="@cssClass bgm @(bgmOn ? "" : "off")" title="BGM(@string.Join("・", tracks))を流す・止める" @onclick="ToggleBgmAsync">@((bgmOn, icon) switch { (true, true) => "🎵 BGM ON", (false, true) => "🔇 BGM OFF", (true, false) => "BGM ON", _ => "BGM OFF" })</button>
     };

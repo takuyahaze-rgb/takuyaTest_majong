@@ -132,3 +132,70 @@ public class BgmDeckTests
         Assert.False(deck.Select("a.mp3").Load);
     }
 }
+
+/// <summary>女の子ごとの告白の場面の BGM(管理者が URL の設定 lbgm= で選ぶ)。</summary>
+public class LoveBgmTests
+{
+    [Fact]
+    public void 既定は玲奈がオリジナルの曲でほかの子はなし()
+    {
+        var bgms = LoveBgm.Parse(null);
+        Assert.Equal("margaret", bgms["rena"].Id);
+        foreach (var h in HeroineCatalog.All.Where(h => h.Id != "rena")) Assert.True(BgmSettings.IsNone(bgms[h.Id]));
+        Assert.Equal(HeroineCatalog.All.Count, bgms.Count);
+        Assert.Null(LoveBgm.TrackOf(bgms, "mitsuki"));
+        Assert.Equal("sounds/bgm/margaret_wo_mitsumete.mp3", LoveBgm.TrackOf(bgms, "rena")?.File);
+    }
+
+    [Fact]
+    public void URLで子ごとに変えられて知らない子や曲は無視する()
+    {
+        var bgms = LoveBgm.Parse("rena:none, mitsuki:margaret,nobody:kimidake,hiyori:unknown");
+        Assert.True(BgmSettings.IsNone(bgms["rena"]));
+        Assert.Equal("margaret", bgms["mitsuki"].Id);
+        Assert.True(BgmSettings.IsNone(bgms["hiyori"]));   // 知らない曲は既定(なし)
+        Assert.False(bgms.ContainsKey("nobody"));
+    }
+
+    [Fact]
+    public void 既定と同じ子はURLに入れない()
+    {
+        Assert.Equal("", LoveBgm.ToQuery(LoveBgm.Parse(null)));
+        var bgms = LoveBgm.Parse(null).ToDictionary(kv => kv.Key, kv => kv.Value);
+        bgms["rena"] = BgmSettings.None;
+        bgms["miu"] = BgmSettings.Find("sunrise")!;
+        Assert.Equal("rena:none,miu:sunrise", LoveBgm.ToQuery(bgms));
+        Assert.Equal("none", LoveBgm.Parse(LoveBgm.ToQuery(bgms))["rena"].Id);
+    }
+
+    [Fact]
+    public void 発行するURLにはヒロインモードがあるときだけ入る()
+    {
+        var bgms = new Dictionary<string, BgmTrack> { ["rena"] = BgmSettings.None };
+        Assert.Equal("https://x/?mode=heroine&lbgm=rena:none",
+            GameModes.ShareUrl("https://x/", [GameMode.Heroine], loveBgms: bgms));
+        Assert.Equal("https://x/", GameModes.ShareUrl("https://x/", [GameMode.Normal], loveBgms: bgms));
+        Assert.Equal("https://x/?mode=heroine", GameModes.ShareUrl("https://x/", [GameMode.Heroine], loveBgms: LoveBgm.Parse(null)));
+    }
+
+    [Fact]
+    public void URL管理で告白の曲だけを変えられる()
+    {
+        var link = new ShareLink("abc234defg", DateTimeOffset.Now, true, "mode=heroine&hearts=rena:3");
+        var bgms = ShareLinks.LoveBgmsOf(link).ToDictionary(kv => kv.Key, kv => kv.Value);
+        bgms["mitsuki"] = BgmSettings.Find("margaret")!;
+        var changed = new ShareLinkList([link]).SetLoveBgms(link.Id, bgms).Links[0];
+        Assert.Equal("mode=heroine&hearts=rena:3&lbgm=mitsuki:margaret", changed.Query);
+        Assert.Equal("margaret", ShareLinks.LoveBgmsOf(changed)["mitsuki"].Id);
+        // 既定に戻すと設定から外れる
+        bgms["mitsuki"] = BgmSettings.None;
+        Assert.Equal("mode=heroine&hearts=rena:3", new ShareLinkList([changed]).SetLoveBgms(link.Id, bgms).Links[0].Query);
+    }
+
+    [Fact]
+    public void 告白の曲のファイルがある()
+    {
+        var root = Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "src", "Mahjong.Web", "wwwroot");
+        Assert.True(File.Exists(Path.Combine(root, LoveBgm.Default("rena").File!)));
+    }
+}

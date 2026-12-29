@@ -42,6 +42,7 @@ public static class BgmSettings
         new("sunrise", "Sunrise", "sounds/bgm/sunrise.mp3"),                        // BGM/Calculation
         new("orion", "マフラーとオリオン", "sounds/bgm/muffler_to_orion.mp3"),       // BGM/ModeChoice
         new("yoake", "夜が明けたら", "sounds/bgm/yoru_ga_aketara.mp3"),              // BGM/Herion
+        new("margaret", "マーガレットを見つめて", "sounds/bgm/margaret_wo_mitsumete.mp3"),   // BGM/LoveScene/Rena(玲奈の告白の場面)
     ];
 
     /// <summary>場面(管理者画面に並べる順)。</summary>
@@ -89,4 +90,50 @@ public static class BgmSceneUi
             BgmScene.HeroineHome => modes.Contains(GameMode.Heroine),
             _ => true,
         });
+}
+
+/// <summary>
+/// 女の子ごとの告白の場面の BGM。管理者画面・URL 管理画面で選ぶと、URL の設定 lbgm=rena:none,mitsuki:margaret のように入る。
+/// 既定はその子のオリジナルの曲(玲奈は「マーガレットを見つめて」。曲を用意していない子はなし)で、既定と同じ子は付けない。
+/// 書いていない子・知らない曲は既定の曲。曲はどの子にも <see cref="BgmSettings.All"/> から選べる。
+/// </summary>
+public static class LoveBgm
+{
+    /// <summary>URL の設定の名前。</summary>
+    public const string Key = "lbgm";
+
+    /// <summary>女の子ごとのオリジナルの曲(ここに無い子の既定はなし)。元の曲は素材フォルダ BGM/LoveScene/(女の子)/ にある。</summary>
+    private static readonly IReadOnlyDictionary<string, string> DefaultIds = new Dictionary<string, string>
+    {
+        ["rena"] = "margaret",   // BGM/LoveScene/Rena
+    };
+
+    /// <summary>その女の子の既定の曲(オリジナルの曲。無ければなし)。</summary>
+    public static BgmTrack Default(string heroineId) =>
+        DefaultIds.TryGetValue(heroineId, out var id) ? BgmSettings.Find(id) ?? BgmSettings.None : BgmSettings.None;
+
+    /// <summary>
+    /// URL の lbgm= の値から、女の子ごとの告白の曲を読む。結果にはすべての女の子が入る(書いていない子は既定の曲)。
+    /// 知らない女の子・曲は無視する。
+    /// </summary>
+    public static IReadOnlyDictionary<string, BgmTrack> Parse(string? value)
+    {
+        var result = HeroineCatalog.All.ToDictionary(h => h.Id, h => Default(h.Id));
+        foreach (var part in (value ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            var kv = part.Split(':', 2, StringSplitOptions.TrimEntries);
+            if (kv.Length == 2 && HeroineCatalog.Find(kv[0]) is { } h && BgmSettings.Find(kv[1]) is { } track) result[h.Id] = track;
+        }
+        return result;
+    }
+
+    /// <summary>女の子ごとの告白の曲を URL の lbgm= の値にする(紹介の順。既定の曲と同じ子・入っていない子は入れない)。</summary>
+    public static string ToQuery(IReadOnlyDictionary<string, BgmTrack>? bgms) =>
+        bgms is null ? "" : string.Join(",", HeroineCatalog.All
+            .Where(h => bgms.TryGetValue(h.Id, out var t) && t.Id != Default(h.Id).Id)
+            .Select(h => $"{h.Id}:{bgms[h.Id].Id}"));
+
+    /// <summary>その女の子の告白の曲(なしなら null)。</summary>
+    public static BgmTrack? TrackOf(IReadOnlyDictionary<string, BgmTrack> bgms, string heroineId) =>
+        (bgms.TryGetValue(heroineId, out var t) ? t : Default(heroineId)) is var track && !BgmSettings.IsNone(track) ? track : null;
 }

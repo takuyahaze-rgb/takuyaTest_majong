@@ -83,10 +83,10 @@
                         @if (ShareLinks.ModesOf(l).Contains(GameMode.Heroine))
                         {
                             <details class="link-heroines">
-                                <summary>ヒロインの好感度・告白済み・声(この URL を開いた人)</summary>
-                                <HeroineUrlSettings Confessed="ShareLinks.ConfessedOf(l)" Hearts="ShareLinks.HeartsOf(l)" Voices="ShareLinks.HeroineVoicesOf(l)" Disabled="@(busy || !Repo.HasToken)"
+                                <summary>ヒロインの好感度・告白済み・声・告白BGM(この URL を開いた人)</summary>
+                                <HeroineUrlSettings Confessed="ShareLinks.ConfessedOf(l)" Hearts="ShareLinks.HeartsOf(l)" Voices="ShareLinks.HeroineVoicesOf(l)" Bgms="ShareLinks.LoveBgmsOf(l)" Disabled="@(busy || !Repo.HasToken)"
                                                     OnToggleConfessed="id => ToggleConfessedAsync(l, id)" OnSetHearts="v => SetHeartsAsync(l, v)"
-                                                    OnSetVoice="v => SetHeroineVoiceAsync(l, v)" />
+                                                    OnSetVoice="v => SetHeroineVoiceAsync(l, v)" OnSetBgm="v => SetLoveBgmAsync(l, v)" />
                             </details>
                         }
                         <div class="url-row">
@@ -231,6 +231,14 @@
         if (value.Voice is { } v) voices[value.Id] = v;
         else voices.Remove(value.Id);
         return ChangeAsync(list => list.SetHeroineVoices(link.Id, voices), $"URL の女の子の声を変える({link.Id})");
+    }
+
+    /// <summary>その URL で使う、女の子の告白の場面の BGM を変える。</summary>
+    private Task SetLoveBgmAsync(ShareLink link, (string Id, BgmTrack Bgm) value)
+    {
+        var bgms = ShareLinks.LoveBgmsOf(link).ToDictionary(kv => kv.Key, kv => kv.Value);
+        bgms[value.Id] = value.Bgm;
+        return ChangeAsync(list => list.SetLoveBgms(link.Id, bgms), $"URL の告白の場面の BGM を変える({link.Id})");
     }
 
     /// <summary>その URL の掛け声の声を変える。</summary>

@@ -1245,3 +1245,6 @@ button.bgm-corner {
     background: rgba(255, 255, 255, 0.85);
 }
 button.bgm.off { opacity: 0.75; }
+/* 告白の場面の右上(BGM の ON/OFF ボタン)。告白の画面の上に出す */
+.confession-corner { position: absolute; top: 0; right: 0; z-index: 3; }
+.confession-corner button.bgm-corner { position: absolute; }

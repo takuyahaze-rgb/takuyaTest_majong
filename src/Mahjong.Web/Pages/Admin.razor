@@ -18,7 +18,7 @@
     <p class="sub">遊べるモード・CPU の強さ・雀卓・掛け声・役の声・BGM・オート(AI が代わりに打つ)の強さ・シード・女の子の好感度と声を選び、URL を発行して送ってください。遊ぶ人はこれらを変えられません。</p>
 
     @{
-        string settingsUrl = GameModes.ShareUrl(Nav.BaseUri, modes, cpuLevels, table, autoLevel, Seed, confessed, hearts, voice, heroineVoices, yakuVoice, bgms);
+        string settingsUrl = GameModes.ShareUrl(Nav.BaseUri, modes, cpuLevels, table, autoLevel, Seed, confessed, hearts, voice, heroineVoices, yakuVoice, bgms, loveBgms);
         bool hasCpu = modes.Any(m => m != GameMode.Battle);
     }
     <section class="mode-card">
@@ -125,10 +125,10 @@
         {
             <div class="cpu-row">
                 <span class="cpu-name" title="この URL を開いた人は、どの端末でもこの設定になる">ヒロイン</span>
-                <span class="hint">女の子ごとに、この URL を開いた人の好感度(ハートの数)と告白済み(アルバムで特別な画像を見られる)を決められます。どの端末で開いても同じになります。好感度は、開いたときに一度だけ入り、そのあとは遊んだ分だけ増えます(あとで URL 管理で数を変えると、次に開いたときにその数になります)。告白済みは、外すと告白前に戻ります(その端末で実際に告白されていれば、告白済みのまま)。ここは<strong>これから発行する URL</strong> の設定です。前に送った URL を変えるときは URL 管理画面で変えてください。声を選べる子は、自己紹介・選んだとき・ハートが増えたとき・告白のセリフの声を変えられます。</span>
+                <span class="hint">女の子ごとに、この URL を開いた人の好感度(ハートの数)と告白済み(アルバムで特別な画像を見られる)を決められます。どの端末で開いても同じになります。好感度は、開いたときに一度だけ入り、そのあとは遊んだ分だけ増えます(あとで URL 管理で数を変えると、次に開いたときにその数になります)。告白済みは、外すと告白前に戻ります(その端末で実際に告白されていれば、告白済みのまま)。ここは<strong>これから発行する URL</strong> の設定です。前に送った URL を変えるときは URL 管理画面で変えてください。声を選べる子は、自己紹介・選んだとき・ハートが増えたとき・告白のセリフの声を変えられます。「告白BGM」は告白の場面で流す曲です(選ぶと試聴できます。最後まで流れたら最初から繰り返し、遊ぶ人は告白の場面の「BGM」ボタンで止められます)。</span>
             </div>
-            <HeroineUrlSettings Confessed="confessed" Hearts="hearts" Voices="heroineVoices"
-                                OnToggleConfessed="ToggleConfessed" OnSetHearts="SetUrlHearts" OnSetVoice="SetHeroineVoice" />
+            <HeroineUrlSettings Confessed="confessed" Hearts="hearts" Voices="heroineVoices" Bgms="loveBgms"
+                                OnToggleConfessed="ToggleConfessed" OnSetHearts="SetUrlHearts" OnSetVoice="SetHeroineVoice" OnSetBgm="SetLoveBgm" />
         }
         <div class="cpu-row">
             <span class="cpu-name" title="牌山の並びを決める数。同じシードなら同じ配牌・ツモになる">シード</span>
@@ -307,6 +307,17 @@ Mahjong.AI.AiLevel level)
     private readonly Dictionary<BgmScene, BgmTrack> bgms = BgmSettings.Defaults.ToDictionary(kv => kv.Key, kv => kv.Value);
     private string? bgmPreview;    // 試聴している曲
     private int bgmPreviewCount;   // 試聴するたびに増やして、同じ曲でも最初から流す
+
+    // 女の子ごとの告白の場面の BGM(最初はどの子もオリジナルの曲。曲が無い子はなし)
+    private readonly Dictionary<string, BgmTrack> loveBgms = LoveBgm.Parse(null).ToDictionary(kv => kv.Key, kv => kv.Value);
+
+    private void SetLoveBgm((string Id, BgmTrack Bgm) value)
+    {
+        loveBgms[value.Id] = value.Bgm;
+        bgmPreview = value.Bgm.File;   // BGM の試聴と同じところで流す
+        bgmPreviewCount++;
+        copied = false;
+    }
 
     private void SetBgm(BgmScene scene, BgmTrack t)
     {

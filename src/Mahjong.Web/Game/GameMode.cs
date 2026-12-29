@@ -82,7 +82,7 @@ public static class GameModes
     public static string ShareUrl(string baseUri, IEnumerable<GameMode> modes, IReadOnlyList<Mahjong.AI.AiLevel>? cpuLevels = null, TableStyle? table = null,
         Mahjong.AI.AiLevel? autoLevel = null, int? seed = null, IEnumerable<string>? confessed = null,
         IReadOnlyDictionary<string, int>? hearts = null, VoiceStyle? voice = null, IReadOnlyDictionary<string, HeroineVoice>? heroineVoices = null,
-        VoiceStyle? yakuVoice = null, IReadOnlyDictionary<BgmScene, BgmTrack>? bgms = null)
+        VoiceStyle? yakuVoice = null, IReadOnlyDictionary<BgmScene, BgmTrack>? bgms = null, IReadOnlyDictionary<string, BgmTrack>? loveBgms = null)
     {
         var set = modes.ToHashSet();
         var list = All.Where(set.Contains).ToList();
@@ -111,6 +111,8 @@ public static class GameModes
         if (list.Contains(GameMode.Heroine) && ToHeartsQuery(hearts) is { Length: > 0 } hq) query.Add($"hearts={hq}");
         // 女の子の声(ヒロインモードがあるときだけ。標準の子は付けない)
         if (list.Contains(GameMode.Heroine) && HeroineVoices.ToQuery(heroineVoices) is { Length: > 0 } hv) query.Add($"hvoice={hv}");
+        // 告白の場面の BGM(ヒロインモードがあるときだけ。既定の曲の子は付けない)
+        if (list.Contains(GameMode.Heroine) && LoveBgm.ToQuery(loveBgms) is { Length: > 0 } lb) query.Add($"{LoveBgm.Key}={lb}");
         return query.Count == 0 ? baseUri : $"{baseUri}?{string.Join("&", query)}";
     }
 

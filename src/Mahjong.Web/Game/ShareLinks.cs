@@ -59,6 +59,10 @@ public sealed record ShareLinkList(IReadOnlyList<ShareLink> Links)
     /// <summary>その URL で使う女の子の声を変える(ほかの設定はそのまま)。</summary>
     public ShareLinkList SetHeroineVoices(string id, IReadOnlyDictionary<string, HeroineVoice> voices) =>
         new(Links.Select(l => l.Id == id ? ShareLinks.WithHeroineVoices(l, voices) : l).ToArray());
+
+    /// <summary>その URL で使う女の子ごとの告白の場面の BGM を変える(ほかの設定はそのまま)。</summary>
+    public ShareLinkList SetLoveBgms(string id, IReadOnlyDictionary<string, BgmTrack> bgms) =>
+        new(Links.Select(l => l.Id == id ? ShareLinks.WithLoveBgms(l, bgms) : l).ToArray());
 }
 
 /// <summary>開いた URL を確かめた結果。</summary>
@@ -227,6 +231,14 @@ public static class ShareLinks
     /// <summary>女の子の声だけを変えた URL(どの子も標準なら設定から外す)。</summary>
     public static ShareLink WithHeroineVoices(ShareLink link, IReadOnlyDictionary<string, HeroineVoice> voices) =>
         WithSetting(link, "hvoice", HeroineVoices.ToQuery(voices));
+
+    /// <summary>設定の中の、女の子ごとの告白の場面の BGM(すべての子が入る。書いていない子は既定の曲)。</summary>
+    public static IReadOnlyDictionary<string, BgmTrack> LoveBgmsOf(ShareLink link) =>
+        LoveBgm.Parse(HttpUtility.ParseQueryString(link.Query)[LoveBgm.Key]);
+
+    /// <summary>告白の場面の BGM だけを変えた URL(どの子も既定の曲なら設定から外す)。</summary>
+    public static ShareLink WithLoveBgms(ShareLink link, IReadOnlyDictionary<string, BgmTrack> bgms) =>
+        WithSetting(link, LoveBgm.Key, LoveBgm.ToQuery(bgms));
 
     /// <summary>設定の 1 つ(key=…)だけを置き換える。値が空なら外す。ほかの設定は並びも含めてそのまま。</summary>
     private static ShareLink WithSetting(ShareLink link, string key, string value)

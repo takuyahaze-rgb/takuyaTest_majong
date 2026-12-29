@@ -9,6 +9,11 @@
 
 <div class="confession" style="--heroine-color:@Heroine.Color" @onclick="Next">
     <img class="confession-picture" src="@Heroine.ConfessionImage" alt="" draggable="false" />
+    @if (Corner is not null)
+    {
+        @* 右上のボタン(BGM の ON/OFF)。押してもセリフは進めない *@
+        <div class="confession-corner" @onclick:stopPropagation="true">@Corner</div>
+    }
     <div class="confession-hearts">
         @for (int i = 0; i < Heroine.MaxHearts; i++) { <span style="animation-delay:@(i * 0.15)s">♥</span> }
     </div>
@@ -55,6 +60,9 @@
 
     /// <summary>標準以外の声(管理者が URL の設定 hvoice= で選ぶ。null なら標準の声)。</summary>
     [Parameter] public HeroineVoice? Voice { get; set; }
+
+    /// <summary>右上に出すもの(告白の場面の BGM の ON/OFF ボタン)。</summary>
+    [Parameter] public RenderFragment? Corner { get; set; }
 
     /// <summary>最後のボタンの文字。</summary>
     [Parameter] public string FinishLabel { get; set; } = "対局に戻る";
