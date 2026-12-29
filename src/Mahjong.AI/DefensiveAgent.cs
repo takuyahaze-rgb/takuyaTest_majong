@@ -83,7 +83,8 @@ public sealed class DefensiveAgent(int foldShanten = 2, int pushLimit = Defensiv
         if (riichiIndex < 0) return safe;
 
         // 各巡目は親から順に打つ。親から見てリーチ者より後の席は同じ巡目の打牌から、前の席は次の巡目からがリーチ後
-        int Order(int seat) => (seat - view.Dealer + 4) % 4;
+        int n = view.Players.Count;   // 3 人打ちは 3
+        int Order(int seat) => (seat - view.Dealer + n) % n;
         foreach (var p in view.Players)
         {
             if (p.Seat == threat.Seat) continue;
