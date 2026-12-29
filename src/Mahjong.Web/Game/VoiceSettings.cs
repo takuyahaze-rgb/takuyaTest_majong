@@ -33,6 +33,8 @@ public static class VoiceSettings
         // ドラと点数の区切りは元の声に無かったので、同じずんだもん(あまあま)で作った(tools/VoiceGen -- --voicevox-make)
         "dora", "akadora", "uradora",
         "mangan", "haneman", "baiman", "sanbaiman", "kazoe_yakuman", "yakuman", "double_yakuman", "triple_yakuman",
+        // 3 人打ちの抜きドラ(用意してもらった声。mahjong_yaku_effects/voice/051_…_ヌキドラ.wav)
+        "nukidora",
     ];
 
     /// <summary>選べる声(管理者画面に並べる順)。</summary>

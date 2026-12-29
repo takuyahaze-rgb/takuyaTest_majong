@@ -36,7 +36,7 @@ static class Voicevox
         ("ドラ", "dora"), ("アカドラ", "akadora"), ("ウラドラ", "uradora"),
         ("マンガン", "mangan"), ("ハネマン", "haneman"), ("バイマン", "baiman"), ("サンバイマン", "sanbaiman"),
         ("カゾエヤクマン", "kazoe_yakuman"), ("ヤクマン", "yakuman"), ("ダブルヤクマン", "double_yakuman"), ("トリプルヤクマン", "triple_yakuman"),
-        // 3 人打ちの抜きドラ。声は用意してもらうもの(まだ無ければ飛ばし、アプリは標準の声で鳴らす)
+        // 3 人打ちの抜きドラ(用意してもらった声)
         ("ヌキドラ", "nukidora"),
     ];
 
