@@ -349,7 +349,7 @@ else
             <EffectView Effect="Play.Effect" SoundOn="Play.SoundOn" Voice="voice" />
 
             @* ───── 局が変わったときの演出(牌を積み直して「東2局」) ───── *@
-            <RoundIntro Active="@(Play.RoundResult is null && Play.FinalResult is null)" RoundWind="view.RoundWind" RoundNumber="view.RoundNumber"
+            <RoundIntro @key="gameNumber" Active="@(Play.RoundResult is null && Play.FinalResult is null)" RoundWind="view.RoundWind" RoundNumber="view.RoundNumber"
                         Honba="view.Honba" DealerName="@DealerName(view)" TileFolder="@GameModes.TileFolder(mode)" />
 
             @if (Play.Error is not null)
@@ -841,6 +841,8 @@ else
         InvokeAsync(StateHasChanged);
     }
 
+    private int gameNumber;   // ブラウザの中の対局を始めた回数
+
     private void Start() => StartGame(fromUser: true);
 
     private void StartGame(bool fromUser)
@@ -850,6 +852,7 @@ else
         riichiMode = false;
         // ボタンを押したときだけ全画面を試す(ブラウザは操作の直後にしか全画面を許さない)
         if (fromUser) _ = EnterFullscreenAsync(showNotice: false);
+        gameNumber++;   // 局の切り替わりの演出を作り直す(「もう一度」で前の対局の局を覚えたままにしない)
         _ = Session.StartAsync(length, cpuLevels, seed);
     }
 
