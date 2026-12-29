@@ -25,10 +25,31 @@ public static class AiUtil
 
     /// <summary>
     /// 北を抜くか(3 人打ち)。北は抜けば 1 翻になり、手に残しても役にならないので基本は抜く。
-    /// 国士無双に近いときだけは北を残す。
+    /// 国士無双に近いときと、北を対子・刻子に使っていて抜くと手が遅れるとき(向聴数が、北以外を切る最善より悪くなる)は残す。
     /// </summary>
-    public static bool ShouldKita(PlayerView view, TurnOptions o) =>
-        o.CanKita && (view.IsRiichi || Shanten.Kokushi(view.ClosedCounts()) > 2);
+    public static bool ShouldKita(PlayerView view, TurnOptions o)
+    {
+        if (!o.CanKita) return false;
+        if (view.IsRiichi) return true;   // リーチ中に抜けるのはツモった北だけ(手は変わらない)
+        var counts = view.ClosedCounts();
+        if (Shanten.Kokushi(counts) <= 2) return false;
+        const int north = (int)TileKind.North;
+        if (counts[north] < 2) return true;   // 浮いている北は抜くだけ得
+
+        int melds = view.Melds.Count;
+        counts[north]--;
+        int afterKita = Shanten.Calculate(counts, melds);
+        counts[north]++;
+        int best = int.MaxValue;
+        for (int k = 0; k < TileKinds.Count; k++)
+        {
+            if (k == north || counts[k] == 0) continue;
+            counts[k]--;
+            best = Math.Min(best, Shanten.Calculate(counts, melds));
+            counts[k]++;
+        }
+        return afterKita <= best;
+    }
     /// <summary>
     /// 受け入れ枚数: 引くと向聴数が下がる牌の、見えていない残り枚数の合計。
     /// </summary>

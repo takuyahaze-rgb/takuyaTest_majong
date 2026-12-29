@@ -44,4 +44,28 @@ public class SanmaAgentTests
         Assert.All(Enumerable.Range(1, 7), k => Assert.Equal(0, unseen[k]));
         Assert.Equal(3, unseen[0]);
     }
+
+    private static (PlayerView View, TurnOptions Options) KitaTurn(string hand)
+    {
+        var state = new GameState(RuleSet.Sanma) { Wall = new Wall(1, RuleSet.Sanma) };
+        var tiles = TileParser.Parse(hand);
+        state.Players[0].Hand.Closed.AddRange(tiles);
+        var view = PlayerView.Create(state, 0);
+        return (view, new TurnOptions(tiles[^1], null, tiles, [], [], [], false, CanKita: true));
+    }
+
+    [Fact]
+    public void 浮いている北は抜く()
+    {
+        var (view, o) = KitaTurn("123p456p789p12s4z99s");
+        Assert.True(AiUtil.ShouldKita(view, o));
+    }
+
+    [Fact]
+    public void 北を雀頭に使っていて抜くと聴牌が崩れるときは抜かない()
+    {
+        // 9s を切れば 3s 待ちの聴牌。北を抜くと雀頭がなくなり 1 向聴に戻る
+        var (view, o) = KitaTurn("123p456p789p12s44z9s");
+        Assert.False(AiUtil.ShouldKita(view, o));
+    }
 }
