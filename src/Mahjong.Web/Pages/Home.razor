@@ -500,10 +500,11 @@ else
     }
     </div>
 }
-@if (linkChecked && linkError is null && !Play.HasGame)
+@if (linkChecked && linkError is null && !Play.HasGame && !choosingMode && Credits.For(mode, voice, yakuVoice, heroineVoices) is { Count: > 0 } credits)
 {
-    @* 音声ソフトのクレジット(VOICEVOX の利用規約で表記が要る)。開始画面・モード選択・待機画面の右下の小さなボタンから一覧を開く。対局中は出さない *@
-    <CreditsButton />
+    @* 音声ソフトのクレジット(VOICEVOX の利用規約で表記が要る)。開始画面・待機画面の右下の小さなボタンから一覧を開く。
+       いまのモードで使う声のものだけを出し(表記の要る声が無ければボタンも出さない)、対局中・モード選択画面では出さない *@
+    <CreditsButton Entries="credits" />
 }
 </CascadingValue>
 

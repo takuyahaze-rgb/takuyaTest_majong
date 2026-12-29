@@ -1325,3 +1325,18 @@ details.admin-help li { margin: 3px 0; }
     .setting-row { grid-template-columns: 1fr; }
     .setting-row p.hint { grid-column: 1; }
 }
+
+/* 対戦の待機画面の「部屋を出る」。下線だけの文字では見づらく押しづらいので、赤い枠の大きめのボタンにする */
+.battle-lobby .leave-row { margin-top: 28px; padding-top: 18px; border-top: 1px solid rgba(255, 255, 255, 0.15); }
+.battle-lobby button.leave-room {
+    min-width: 12em;
+    justify-content: center;
+    padding: 12px 28px;
+    font-size: 1.05rem;
+    font-weight: bold;
+    border-radius: 999px;
+    background: rgba(232, 93, 74, 0.12);
+    color: #ffd2ca;
+    border: 2px solid var(--win);
+}
+.battle-lobby button.leave-room:hover, .battle-lobby button.leave-room:focus-visible { background: rgba(232, 93, 74, 0.3); color: #fff; }

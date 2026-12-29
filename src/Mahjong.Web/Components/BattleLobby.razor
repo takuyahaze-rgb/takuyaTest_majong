@@ -157,8 +157,9 @@
             <p class="lobby-wait">部屋主が対局を始めるのを待っています…</p>
             <p class="help">対局が始まったら「全画面」ボタンで横画面いっぱいにできます。</p>
         }
-        <div>
-            <button class="link" @onclick="LeaveAsync">部屋を出る</button>
+        @* 部屋を出る: ほかのボタンと見分けやすいよう、赤い枠の大きめのボタンにする(押すと部屋から出て、部屋を作る・入る画面に戻る) *@
+        <div class="leave-row">
+            <button class="leave-room" @onclick="LeaveAsync">🚪 部屋を出る</button>
         </div>
     }
 </div>
