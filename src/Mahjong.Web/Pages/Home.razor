@@ -760,7 +760,10 @@ else
         autoFor = null;
         selectedId = null;
         riichiMode = false;
-        if (autoPlay) _ = AutoStepAsync();
+        if (!autoPlay) return;
+        _ = AutoStepAsync();
+        // 点数計算の演出を見終わった局の結果を表示中なら、そこからも自動で次の局へ進む
+        if (Play.RoundResult is { } r && ReferenceEquals(r, revealedFor)) _ = AutoNextAsync(r);
     }
 
     /// <summary>オート中に問い合わせが来たら、少し間をおいて AI の手を送る。</summary>

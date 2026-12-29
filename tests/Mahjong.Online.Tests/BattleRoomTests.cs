@@ -167,8 +167,12 @@ public class BattleRoomTests
         Assert.Equal(300, first.BankMs);   // 最初は持ち時間がまるごと残っている
         Assert.True(first.BankSeconds > 0);
 
-        // 1 回目の問い合わせは、制限時間 + 持ち時間を待ってから時間切れになる
         var started = DateTime.UtcNow;
+        // 制限時間を過ぎてから送り直した画面では、残り時間が負(過ぎた分)になる(0 にすると持ち時間が減っていないように見える)
+        await Task.Delay(120);
+        Assert.True(room.SnapshotFor("a") is { RemainingMs: < -50, BankMs: 300 }, "送り直した画面の残り時間が負になっていない");
+
+        // 1 回目の問い合わせは、制限時間 + 持ち時間を待ってから時間切れになる
         await WaitUntilAsync(() => sender.Snapshots["a"].BankMs == 0);
         Assert.True(DateTime.UtcNow - started >= TimeSpan.FromMilliseconds(250));
 

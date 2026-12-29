@@ -9,11 +9,11 @@
         int? hearts = Hearts.TryGetValue(hh.Id, out int n) ? n : null;
         <div class="heroine-url-row">
             <span class="name" style="color:@hh.Color">@hh.Name</span>
-            <select disabled="@Disabled" @onchange="e => OnSetHearts.InvokeAsync((hh.Id, ParseHearts(e.Value)))">
-                <option value="" selected="@(hearts is null)">ハート: 変えない</option>
+            <select value="@(hearts?.ToString() ?? "")" disabled="@Disabled" @onchange="e => OnSetHearts.InvokeAsync((hh.Id, ParseHearts(e.Value)))">
+                <option value="">ハート: 変えない</option>
                 @for (int i = 0; i <= Heroine.MaxHearts; i++)
                 {
-                    <option value="@i" selected="@(hearts == i)">ハート @i 個</option>
+                    <option value="@i">ハート @i 個</option>
                 }
             </select>
             <button class="toggle @(Confessed.Contains(hh.Id) ? "on" : "")" disabled="@Disabled"

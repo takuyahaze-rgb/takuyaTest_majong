@@ -76,7 +76,7 @@ public sealed record BattleSnapshot
     /// <summary>鳴き・ロンの入力待ちなら、その合法手。</summary>
     public CallOptions? Call { get; init; }
 
-    /// <summary>入力待ちの残り時間(ミリ秒。制限なし・入力待ちでなければ null)。</summary>
+    /// <summary>入力待ちの残り時間(ミリ秒。制限時間を過ぎたら負の値で、持ち時間をその分使っている。制限なし・入力待ちでなければ null)。</summary>
     public int? RemainingMs { get; init; }
 
     /// <summary>制限時間(秒。0 なら制限なし)。</summary>

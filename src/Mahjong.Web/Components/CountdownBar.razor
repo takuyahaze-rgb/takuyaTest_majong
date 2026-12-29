@@ -41,7 +41,7 @@
     private readonly CancellationTokenSource _cts = new();
     private string? sound;          // 鳴らす音(time_alert / time_tick)
     private int soundCount;         // 鳴らすたびに増やして、同じ音でも最初から鳴らす
-    private DateTime? alertedFor;   // 警告音を鳴らした締め切り(1 手につき 1 回)
+    private bool alerted;           // この 1 手で、持ち時間を使い始めた警告音を鳴らしたか(送り直しで締め切りが少しずれても 1 回だけ)
     private int lastTick = int.MaxValue;
 
     protected override void OnInitialized() => _ = TickAsync();
@@ -54,7 +54,7 @@
         {
             while (await timer.WaitForNextTickAsync(_cts.Token))
             {
-                if (Deadline is null) continue;
+                if (Deadline is null) { alerted = false; continue; }
                 UpdateSound();
                 await InvokeAsync(StateHasChanged);
             }
@@ -66,14 +66,14 @@
     {
         if (Deadline is not DateTime deadline || Seconds <= 0 || BankMs <= 0) return;
         double turnLeft = (deadline - DateTime.UtcNow).TotalSeconds;
-        if (turnLeft > 0) { lastTick = int.MaxValue; return; }
+        if (turnLeft > 0) { alerted = false; lastTick = int.MaxValue; return; }
 
         double bankLeft = BankMs / 1000.0 + turnLeft;
         if (bankLeft <= 0) return;
-        if (alertedFor != deadline)
+        if (!alerted)
         {
             // 持ち時間を使い始めた
-            alertedFor = deadline;
+            alerted = true;
             Play("sounds/time_alert.wav");
             lastTick = (int)Math.Ceiling(bankLeft);
             return;

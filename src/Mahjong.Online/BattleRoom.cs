@@ -503,7 +503,8 @@ public sealed class BattleRoom
             View = view is null ? null : rot.View(view),
             Turn = agent?.PendingTurn is { } t ? rot.Turn(t) : null,
             Call = agent?.PendingCall is { } c ? rot.Call(c) : null,
-            RemainingMs = deadline is DateTime d ? Math.Max(0, (int)(d - DateTime.UtcNow).TotalMilliseconds) : null,
+            // 制限時間を過ぎたら負の値(過ぎた分)を送る。0 にすると、送り直したときに持ち時間が減っていないように見えてしまう
+            RemainingMs = deadline is DateTime d ? (int)(d - DateTime.UtcNow).TotalMilliseconds : null,
             TimeLimitSeconds = Settings.TimeLimitSeconds,
             BankMs = m.BankMs,
             BankSeconds = Timing.BankMs(Settings) > 0 ? Settings.BankSeconds : 0,

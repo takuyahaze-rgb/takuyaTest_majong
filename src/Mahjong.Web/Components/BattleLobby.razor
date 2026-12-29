@@ -90,7 +90,7 @@
                         <span class="cpu-pick">
                             @foreach (var level in CpuSettings.Levels)
                             {
-                                <button class="toggle small @(settings.CpuLevelOf(seat) == level ? "on" : "")" disabled="@(!host)" title="@CpuSettings.Description(level)"
+                                <button class="toggle small @(settings.CpuLevelOf(seat) == level ? "on" : "")" disabled="@(!host || room.IsPlaying)" title="@CpuSettings.Description(level)"
                                         @onclick="() => UpdateAsync(settings.WithCpuLevel(seat, level))">@CpuSettings.ShortName(level)</button>
                             }
                         </span>

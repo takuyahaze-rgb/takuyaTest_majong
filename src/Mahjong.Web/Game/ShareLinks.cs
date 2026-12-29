@@ -209,6 +209,10 @@ public static class ShareLinks
         {
             return null;
         }
+        catch (TaskCanceledException)
+        {
+            return null;
+        }
     }
 }
 
@@ -286,37 +290,88 @@ public sealed class GitHubLinkRepository(IKeyValueStorage storage, IConfiguratio
         else await storage.SetAsync(TokenKey, Token);
     }
 
-    /// <summary>リポジトリにある今の一覧と、書き換えに使う版の印(sha)。ファイルがまだ無ければ空の一覧。</summary>
-    public async Task<(ShareLinkList List, string? Sha)> GetAsync()
+    /// <summary>
+    /// リポジトリにある今の一覧と、書き換えに使う版の印(sha)。ファイルがまだ無ければ空の一覧。
+    /// GitHub は書き換えた直後にしばらく古い中身を返すことがあるので、自分が書き換える前の版が返ってきたら、
+    /// 自分が書き換えた後の一覧を使う(続けて操作しても「ぶつかりました」にならないように)。
+    /// </summary>
+    public Task<(ShareLinkList List, string? Sha)> GetAsync() => GuardAsync(async () =>
     {
         using var request = NewRequest(HttpMethod.Get, $"{ContentsUrl}?ref={Branch}&v={DateTime.UtcNow.Ticks}");
         using var response = await _http.SendAsync(request);
-        if (response.StatusCode == System.Net.HttpStatusCode.NotFound) return (ShareLinkList.Empty, null);
+        if (response.StatusCode == System.Net.HttpStatusCode.NotFound) return (ShareLinkList.Empty, (string?)null);
         await EnsureSuccessAsync(response);
         var file = await response.Content.ReadFromJsonAsync<ContentFile>() ?? throw new GitHubException("GitHub から一覧を読めませんでした。");
+        if (_lastWrite is { } w && file.Sha == w.PreviousSha) return (w.List, w.Sha);
         string json = Encoding.UTF8.GetString(Convert.FromBase64String(file.Content ?? ""));
         return (ShareLinks.FromJson(json) ?? throw new GitHubException("links.json の中身が壊れています。"), file.Sha);
-    }
+    });
 
     /// <summary>
     /// 一覧を読み直して <paramref name="change"/> を当て、書き戻す(ほかの端末で同時に変えても消さないよう、毎回読み直す)。
+    /// ぶつかったら 1 回だけ読み直してやり直す。
     /// </summary>
-    public async Task<ShareLinkList> UpdateAsync(Func<ShareLinkList, ShareLinkList> change, string message)
+    public Task<ShareLinkList> UpdateAsync(Func<ShareLinkList, ShareLinkList> change, string message) => GuardAsync(async () =>
     {
-        var (list, sha) = await GetAsync();
-        var updated = change(list);
-        var body = new
+        for (int attempt = 0; ; attempt++)
         {
-            message,
-            content = Convert.ToBase64String(Encoding.UTF8.GetBytes(ShareLinks.ToJson(updated))),
-            branch = Branch,
-            sha,
-        };
-        using var request = NewRequest(HttpMethod.Put, ContentsUrl);
-        request.Content = JsonContent.Create(body, options: new JsonSerializerOptions { DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull });
-        using var response = await _http.SendAsync(request);
-        await EnsureSuccessAsync(response);
-        return updated;
+            var (list, sha) = await GetAsync();
+            var updated = change(list);
+            var body = new
+            {
+                message,
+                content = Convert.ToBase64String(Encoding.UTF8.GetBytes(ShareLinks.ToJson(updated))),
+                branch = Branch,
+                sha,
+            };
+            using var request = NewRequest(HttpMethod.Put, ContentsUrl);
+            request.Content = JsonContent.Create(body, options: new JsonSerializerOptions { DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull });
+            using var response = await _http.SendAsync(request);
+            if (IsConflict(response) && attempt == 0)
+            {
+                _lastWrite = null;   // 覚えていた版が古かった
+                await Task.Delay(1500);
+                continue;
+            }
+            await EnsureSuccessAsync(response);
+            var result = await response.Content.ReadFromJsonAsync<WriteResult>();
+            _lastWrite = result?.Content?.Sha is { } newSha ? new LastWrite(sha, newSha, updated) : null;
+            return updated;
+        }
+    });
+
+    /// <summary>自分が最後に書き換えた版(書き換える前の版の印・後の版の印・後の一覧)。</summary>
+    private LastWrite? _lastWrite;
+
+    private sealed record LastWrite(string? PreviousSha, string Sha, ShareLinkList List);
+
+    private sealed record WriteResult(ContentFile? Content);
+
+    private static bool IsConflict(HttpResponseMessage response) => (int)response.StatusCode is 409 or 422;
+
+    /// <summary>通信の失敗・思わぬ返事を、画面に出せる言葉にする。</summary>
+    private static async Task<T> GuardAsync<T>(Func<Task<T>> action)
+    {
+        try
+        {
+            return await action();
+        }
+        catch (GitHubException)
+        {
+            throw;
+        }
+        catch (HttpRequestException)
+        {
+            throw new GitHubException("GitHub につながりませんでした。通信を確かめてください。");
+        }
+        catch (TaskCanceledException)
+        {
+            throw new GitHubException("GitHub からの返事がありませんでした。もう一度お試しください。");
+        }
+        catch (Exception ex) when (ex is JsonException or FormatException or NotSupportedException)
+        {
+            throw new GitHubException("GitHub から思わぬ返事が来ました。もう一度お試しください。");
+        }
     }
 
     private string ContentsUrl => $"repos/{Repository}/contents/{ShareLinks.RepositoryPath}";
@@ -339,7 +394,7 @@ public sealed class GitHubLinkRepository(IKeyValueStorage storage, IConfiguratio
         {
             401 => "GitHub の鍵が正しくないか、期限が切れています。鍵を設定し直してください。",
             403 or 404 => "この鍵では書き換えられません。鍵の「Repository access」と「Contents: Read and write」を確かめてください。",
-            409 => "ほかの変更とぶつかりました。もう一度お試しください。",
+            409 or 422 => "ほかの変更とぶつかりました。読み込み直してから、もう一度お試しください。",
             _ => $"GitHub への保存に失敗しました({(int)response.StatusCode})。{detail[..Math.Min(detail.Length, 200)]}",
         });
     }
