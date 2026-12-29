@@ -78,14 +78,19 @@ public sealed class WebHumanAgent(Gate gate, Func<int>? autoDiscardDelayMs = nul
         return TurnAction.Discard(drawn);
     }
 
+    /// <summary>
+    /// 手番の操作。今の手番でできない操作は無視する(北抜き・暗槓のボタンを 2 回続けて押したときなど、
+    /// 前の画面の操作が嶺上牌をツモった次の手番に届くことがある。そのまま渡すとエンジンが合法手でないとして対局を止めてしまう)。
+    /// </summary>
     public void Submit(TurnAction action)
     {
-        if (Turn is not null) _turn?.TrySetResult(action);
+        if (Turn is { } o && Mahjong.Online.RemotePlayerAgent.IsLegal(o, action)) _turn?.TrySetResult(action);
     }
 
+    /// <summary>鳴き・ロンの操作。今の問い合わせでできない操作は無視する。</summary>
     public void Submit(CallDecision decision)
     {
-        if (Call is not null) _call?.TrySetResult(decision);
+        if (Call is { } o && Mahjong.Online.RemotePlayerAgent.IsLegal(o, decision)) _call?.TrySetResult(decision);
     }
 
     /// <summary>対局をやめるときに、待っている問い合わせを打ち切る。</summary>

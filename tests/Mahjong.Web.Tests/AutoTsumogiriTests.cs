@@ -57,4 +57,31 @@ public class AutoTsumogiriTests
         Assert.Equal(Drawn.Id, action.Tile!.Value.Id);
         Assert.False(asked);
     }
+
+    [Fact]
+    public async Task 今の手番でできない操作は受け付けず待ち続ける()
+    {
+        // 北抜きを 2 回続けて押したときなど、前の画面のボタンの操作が次の手番に届いても、対局を止めない
+        var agent = new WebHumanAgent(new Gate());
+        var task = agent.ChooseTurnActionAsync(View(riichi: false), Options());
+        agent.Submit(TurnAction.Kita());
+        agent.Submit(TurnAction.Ankan(Drawn.Kind));
+        agent.Submit(TurnAction.Discard(Other));   // 捨てられる牌ではない
+        Assert.False(task.IsCompleted);
+        agent.Submit(TurnAction.Discard(Drawn));
+        Assert.Equal(Drawn.Id, (await task).Tile!.Value.Id);
+    }
+
+    [Fact]
+    public async Task 今の問い合わせでできない鳴きは受け付けない()
+    {
+        var agent = new WebHumanAgent(new Gate());
+        var call = new CallOptions(Other, 1, null, CanPon: false, CanDaiminkan: false, [], false);
+        var task = agent.ChooseCallAsync(View(riichi: false), call);
+        agent.Submit(CallDecision.Pon());
+        agent.Submit(CallDecision.Ron);
+        Assert.False(task.IsCompleted);
+        agent.Submit(CallDecision.Pass);
+        Assert.Equal(CallType.Pass, (await task).Type);
+    }
 }
