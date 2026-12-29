@@ -139,20 +139,22 @@ public sealed class RemotePlayerAgent(BattleRoom room, BattleMember member, IPla
     }
 
     /// <summary>ブラウザからの手番の操作。合法手でなければ無視する。</summary>
-    public void Submit(TurnAction action)
+    /// <returns>受け付けたか。</returns>
+    public bool Submit(TurnAction action)
     {
         lock (_lock)
         {
-            if (PendingTurn is { } o && IsLegal(o, action)) _turn?.TrySetResult(action);
+            return PendingTurn is { } o && IsLegal(o, action) && _turn?.TrySetResult(action) == true;
         }
     }
 
     /// <summary>ブラウザからの鳴き・ロンの操作。合法手でなければ無視する。</summary>
-    public void Submit(CallDecision decision)
+    /// <returns>受け付けたか。</returns>
+    public bool Submit(CallDecision decision)
     {
         lock (_lock)
         {
-            if (PendingCall is { } o && IsLegal(o, decision)) _call?.TrySetResult(decision);
+            return PendingCall is { } o && IsLegal(o, decision) && _call?.TrySetResult(decision) == true;
         }
     }
 

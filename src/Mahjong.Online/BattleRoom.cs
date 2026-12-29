@@ -282,13 +282,22 @@ public sealed class BattleRoom
     public void SubmitTurn(string playerId, TurnAction action)
     {
         Touch();
-        AgentOf(playerId)?.Submit(action);
+        if (AgentOf(playerId)?.Submit(action) != true) Resend(playerId);
     }
 
     public void SubmitCall(string playerId, CallDecision decision)
     {
         Touch();
-        AgentOf(playerId)?.Submit(decision);
+        if (AgentOf(playerId)?.Submit(decision) != true) Resend(playerId);
+    }
+
+    /// <summary>
+    /// 受け付けなかった操作を送ってきた人に、今の画面を送り直す。ブラウザは操作を送ると次の画面が届くまでボタンを消すので、
+    /// 送り直さないと(時間切れの直後に押した・できない操作だったときなど)制限時間なしの対局で先へ進めなくなる。
+    /// </summary>
+    private void Resend(string playerId)
+    {
+        if (SnapshotFor(playerId) is { } snapshot) _sender.SendSnapshot(playerId, snapshot);
     }
 
     /// <summary>AI サポートを使うかを決める(人ごと。対局中でも変えられる)。</summary>

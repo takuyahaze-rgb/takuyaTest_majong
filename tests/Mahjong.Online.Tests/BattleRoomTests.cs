@@ -20,6 +20,8 @@ internal sealed class FakeSender : IBattleSender
     /// <summary>自分が北を抜いた画面が届いた人。</summary>
     public ConcurrentDictionary<string, bool> OwnKitaSeen { get; } = new();
     public ConcurrentDictionary<string, BattleSnapshot> Snapshots { get; } = new();
+    /// <summary>人ごとの、届いた画面の数。</summary>
+    public ConcurrentDictionary<string, int> SnapshotCounts { get; } = new();
     public ConcurrentDictionary<string, RoomState> Rooms { get; } = new();
     public ConcurrentQueue<string> Json { get; } = new();
     public bool RecordJson { get; set; }
@@ -29,6 +31,7 @@ internal sealed class FakeSender : IBattleSender
     public void SendSnapshot(string playerId, BattleSnapshot s)
     {
         Snapshots[playerId] = s;
+        SnapshotCounts.AddOrUpdate(playerId, 1, (_, n) => n + 1);
         if (s.View?.Players[0].KitaCount > 0) OwnKitaSeen[playerId] = true;
         if (RecordJson) Json.Enqueue(JsonSerializer.Serialize(s, BattleJson.Options));
         if (Room is not { } room || !AutoPlay.Contains(playerId)) return;
@@ -387,6 +390,24 @@ public class BattleRoomTests
         Assert.True(room.Start("a", seed: 42));
         await WaitUntilAsync(() => !room.IsPlaying || sender.OwnKitaSeen.ContainsKey("a"));
         Assert.True(sender.OwnKitaSeen.ContainsKey("a"), "人の北抜きが受け付けられませんでした");
+        room.Close();
+    }
+
+    [Fact]
+    public async Task 受け付けない操作を送った人には今の画面を送り直す()
+    {
+        // ブラウザは操作を送ると次の画面が届くまでボタンを消すので、送り直さないと先へ進めなくなる
+        var (room, sender) = NewRoom();
+        room.Join("a", "A");
+        room.UpdateSettings("a", new BattleSettings(GameLength.Tonpuu, 0));
+        Assert.True(room.Start("a", seed: 3));
+        await WaitUntilAsync(() => sender.Snapshots.TryGetValue("a", out var s) && s.Turn is not null);
+        var turn = sender.Snapshots["a"].Turn!;
+        Assert.False(turn.CanTsumo);
+        int before = sender.SnapshotCounts["a"];
+        room.SubmitTurn("a", TurnAction.Tsumo());   // ツモ和了できないのにツモ
+        Assert.Equal(before + 1, sender.SnapshotCounts["a"]);
+        Assert.NotNull(sender.Snapshots["a"].Turn);   // まだ自分の番
         room.Close();
     }
 }
