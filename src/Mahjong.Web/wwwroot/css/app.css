@@ -1150,6 +1150,6 @@ a.admin-nav { color: var(--accent); font-weight: bold; }
 /* 左上のボタンと題名が重ならないよう、ボタンがあるときは上を空ける */
 .start:has(> button.back-to-modes) { padding-top: 56px; }
 
-/* 掛け声の音声ソフトのクレジット(画面の左下に小さく) */
-.voice-credit { position: fixed; left: 6px; bottom: 4px; z-index: 50; font-size: 10px; opacity: 0.6; color: #fff; text-shadow: 0 0 3px #000; pointer-events: none; }
+/* 掛け声の音声ソフトのクレジット(開始画面などの右下に、目立たないよう薄く小さく) */
+.voice-credit { position: fixed; right: 8px; bottom: 6px; z-index: 5; font-size: 10px; letter-spacing: 0.02em; opacity: 0.35; color: inherit; pointer-events: none; user-select: none; }
 .link-list .link-voice { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; font-size: 0.85rem; }

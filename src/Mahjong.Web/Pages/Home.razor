@@ -478,9 +478,9 @@ else
     }
     </div>
 }
-@if (voice.Credit is { } credit && linkChecked && linkError is null)
+@if (voice.Credit is { } credit && linkChecked && linkError is null && !Play.HasGame)
 {
-    @* 掛け声の音声ソフトのクレジット(VOICEVOX の利用規約で表記が要る) *@
+    @* 掛け声の音声ソフトのクレジット(VOICEVOX の利用規約で表記が要る)。開始画面・モード選択・待機画面の右下に薄く出し、対局中は出さない *@
     <div class="voice-credit">@credit</div>
 }
 </CascadingValue>
