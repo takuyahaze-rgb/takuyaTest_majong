@@ -42,6 +42,7 @@ static class Voicevox
     /// <summary>
     /// 女の子のセリフの声を写す。元のファイル名には VOICEVOX がセリフの書き出しを入れる(「001_四国めたん(あまあま)_「はじめまして、月….wav」)ので、
     /// それを Heroine.cs のセリフ(自己紹介・選んだとき・ハートの一言・告白)の書き出しと照らし合わせて、どのセリフの声かを決める。
+    /// 書き出しがいちばん長く一致するセリフにする(読み方をかなで入れ直したものも、途中まで一致すれば同じセリフ)。
     /// 同じセリフの声が 2 つ以上あるときは、番号の大きい方(あとで作った方)を使う。
     /// </summary>
     private static void CopyHeroine(string sourceDir, string outDir, string heroineId)
@@ -52,13 +53,22 @@ static class Voicevox
         lines.AddRange(heroine.ConfessionLines.Select((t, i) => (t, $"confession_{i + 1}")));
 
         var files = Directory.GetFiles(sourceDir, "*.wav").OrderBy(f => Path.GetFileName(f), StringComparer.Ordinal).ToArray();
+        // ファイルごとに、書き出しがいちばん長く一致するセリフを決める(読み方をかなで入れ直したもの、
+        // 「はじめまして、つきしろ…」と「はじめまして、月城…」なども、途中まで一致すれば同じセリフとみなす)
+        var matched = files
+            .Select(f => (File: f, Best: lines.Select(l => (l.Id, Length: CommonPrefix(Normalize(l.Text), LineHead(f))))
+                .MaxBy(x => x.Length)))
+            .Where(x => x.Best.Length >= MinMatch)
+            .ToArray();
+        foreach (var f in files.Except(matched.Select(m => m.File)))
+            Console.WriteLine($"{Path.GetFileName(f)} は、どのセリフの声か分かりません(使いません)。");
         Directory.CreateDirectory(outDir);
         foreach (var (text, id) in lines)
         {
-            string? source = files.LastOrDefault(f => Normalize(text).StartsWith(LineHead(f)));
+            string? source = matched.LastOrDefault(m => m.Best.Id == id).File;
             if (source is null)
             {
-                Console.WriteLine($"{heroine.Name}の「{text[..Math.Min(12, text.Length)]}…」({id})の声がありません。標準の声のままになります。");
+                Console.WriteLine($"{heroine.Name}の「{text[..Math.Min(12, text.Length)]}…」({id})の声がありません(前に写した声があれば、それがそのまま残ります)。");
                 continue;
             }
             var (rate, samples) = ReadWav(source);
@@ -67,6 +77,16 @@ static class Voicevox
             WriteWav(path, rate, trimmed);
             Console.WriteLine($"{path} ← {Path.GetFileName(source)} ({samples.Length / (double)rate:0.00} 秒 → {trimmed.Length / (double)rate:0.00} 秒)");
         }
+    }
+
+    /// <summary>この文字数以上、書き出しが一致したら同じセリフとみなす。</summary>
+    private const int MinMatch = 5;
+
+    private static int CommonPrefix(string a, string b)
+    {
+        int n = 0;
+        while (n < a.Length && n < b.Length && a[n] == b[n]) n++;
+        return n;
     }
 
     /// <summary>ファイル名に入っているセリフの書き出し(「 と 最後の … を除く)。</summary>
