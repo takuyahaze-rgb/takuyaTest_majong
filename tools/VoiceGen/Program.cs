@@ -4,7 +4,7 @@
 // すべての役の掛け声も sounds/yaku/ に書き出す。
 // ヒロインの告白セリフ・自己紹介・選んだときのセリフも書き出す(Confession.cs)。
 //
-// 使い方(麻雀フォルダで): dotnet run --project tools/VoiceGen
+// 使い方(麻雀フォルダで): dotnet run --project tools/VoiceGen(ずんだもんの声を写すだけなら -- --zundamon)
 // 出力先を変えるときは引数にフォルダを渡す。
 
 using System.Speech.AudioFormat;
@@ -18,6 +18,13 @@ bool alertsOnly = args.Contains("--alerts");
 string outDir = args.FirstOrDefault(a => !a.StartsWith("--"))
     ?? Path.Combine(FindRepoRoot(), "src", "Mahjong.Web", "wwwroot", "sounds");
 Directory.CreateDirectory(outDir);
+
+// --zundamon を付けると、ずんだもんの声(素材フォルダ)を、前後の無音を削ってアプリに写すだけにする(Zundamon.cs)
+if (args.Contains("--zundamon"))
+{
+    Zundamon.Copy(FindRepoRoot(), outDir);
+    return;
+}
 
 // 対戦モードの持ち時間の警告音: 持ち時間を使い始めたとき(time_alert)と、残り 10 秒からの 1 秒ごと(time_tick)
 WriteWav(Path.Combine(outDir, "time_alert.wav"), Alert());

@@ -114,11 +114,22 @@ public sealed class AffectionStore(IKeyValueStorage storage)
     /// </summary>
     public async Task ApplyUrlHeartsAsync(string linkKey, IReadOnlyDictionary<string, int> hearts)
     {
+        var byHeroine = new Dictionary<string, int>();
         foreach (var (id, n) in hearts)
+            if (HeroineCatalog.Find(id) is { } h) byHeroine[h.Id] = n;
+
+        foreach (var h in HeroineCatalog.All)
         {
-            if (HeroineCatalog.Find(id) is not { } h) continue;
+            string? applied = await storage.GetAsync(UrlHeartsPrefix + h.Id);
+            if (!byHeroine.TryGetValue(h.Id, out int n))
+            {
+                // この URL で決めるのをやめた(「変えない」に戻した)ら、入れた印を消す。
+                // 消しておかないと、あとで同じ数に決め直したときに入らない
+                if (applied?.StartsWith(linkKey + ":") == true) await storage.RemoveAsync(UrlHeartsPrefix + h.Id);
+                continue;
+            }
             string marker = $"{linkKey}:{n}";
-            if (await storage.GetAsync(UrlHeartsPrefix + h.Id) == marker) continue;
+            if (applied == marker) continue;
             await SetHeartsAsync(h.Id, n);
             await storage.SetAsync(UrlHeartsPrefix + h.Id, marker);
         }

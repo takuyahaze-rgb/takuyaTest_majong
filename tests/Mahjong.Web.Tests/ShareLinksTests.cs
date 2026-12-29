@@ -208,6 +208,24 @@ public class VoiceSettingsTests
         Assert.Equal("sounds/yaku/mangan.wav", VoiceSettings.YakuSoundOf(zundamon, YakuEffects.Find("満貫")!));
         Assert.Equal("sounds/yaku/tanyao.wav", VoiceSettings.YakuSoundOf(VoiceSettings.Default, YakuEffects.Find("断么九")!));
     }
+
+    [Fact]
+    public void 役の掛け声は役を見せている間に言い終わる()
+    {
+        string root = Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "src", "Mahjong.Web", "wwwroot");
+        foreach (var v in VoiceSettings.All)
+            foreach (var yaku in YakuEffects.All.Where(y => y.Tier != YakuTier.Limit))   // 区切りは点数を数える間に鳴る
+            {
+                // 役満は役満の時間、ほかは役 1 つの時間(声ごとの下限まで延ばす)。役満かどうかは役の格で見る
+                int shownMs = yaku.Tier == YakuTier.Yakuman ? Mahjong.Web.Components.ResultReveal.BigMs
+                    : Math.Max(Mahjong.Web.Components.ResultReveal.YakuMs, v.YakuMs);
+                string path = Path.Combine(root, VoiceSettings.YakuSoundOf(v, yaku));
+                byte[] wav = File.ReadAllBytes(path);
+                int bytesPerSecond = BitConverter.ToInt32(wav, 28);
+                double ms = (wav.Length - 44) * 1000.0 / bytesPerSecond;
+                Assert.True(ms <= shownMs, $"{v.Name} の {yaku.Name} は {ms:0} ms で、見せる時間 {shownMs} ms より長い");
+            }
+    }
 }
 
 /// <summary>GitHub の鍵をこの端末に保存する。</summary>

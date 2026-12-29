@@ -87,7 +87,7 @@
 
     [Parameter] public EventCallback OnDone { get; set; }
 
-    /// <summary>役 1 つを見せる時間(ミリ秒)。</summary>
+    /// <summary>役 1 つを見せる時間(ミリ秒)。声が長いときは、その声の <see cref="VoiceStyle.YakuMs"/> まで延ばす(声が途中で切れないように)。</summary>
     public const int YakuMs = 1150;
 
     /// <summary>役満・満貫などを見せる時間(ミリ秒)。</summary>
@@ -128,7 +128,7 @@
                 {
                     var y = w.Score.Yaku[i];
                     yakuShown = i + 1;
-                    await ShowAsync(y.Name, w.Score.IsYakuman ? null : y.Han, w.Score.IsYakuman ? BigMs : YakuMs, ct);
+                    await ShowAsync(y.Name, w.Score.IsYakuman ? null : y.Han, w.Score.IsYakuman ? BigMs : Math.Max(YakuMs, Voice.YakuMs), ct);
                 }
                 phase = Phase.Points;
                 // 満貫・跳満・役満などの区切り(役満は役の演出で見せたので、ダブル役満以上と数え役満だけ)

@@ -307,7 +307,9 @@ public sealed class GitHubLinkRepository(IKeyValueStorage storage, IConfiguratio
     }
 
     /// <summary>
-    /// リポジトリにある今の一覧と、書き換えに使う版の印(sha)。ファイルがまだ無ければ空の一覧。
+    /// リポジトリにある今の一覧と、書き換えに使う版の印(sha)。
+    /// links.json はリポジトリに必ずあるので、見つからない(404)ときは鍵でこのリポジトリを読めないとみなして失敗にする
+    /// (空の一覧として扱うと、URL 管理画面で発行した URL が消えたように見えるため)。
     /// GitHub は書き換えた直後にしばらく古い中身を返すことがあるので、自分が書き換える前の版が返ってきたら、
     /// 自分が書き換えた後の一覧を使う(続けて操作しても「ぶつかりました」にならないように)。
     /// </summary>
@@ -315,7 +317,6 @@ public sealed class GitHubLinkRepository(IKeyValueStorage storage, IConfiguratio
     {
         using var request = NewRequest(HttpMethod.Get, $"{ContentsUrl}?ref={Branch}&v={DateTime.UtcNow.Ticks}");
         using var response = await _http.SendAsync(request);
-        if (response.StatusCode == System.Net.HttpStatusCode.NotFound) return (ShareLinkList.Empty, (string?)null);
         await EnsureSuccessAsync(response);
         var file = await response.Content.ReadFromJsonAsync<ContentFile>() ?? throw new GitHubException("GitHub から一覧を読めませんでした。");
         if (_lastWrite is { } w && file.Sha == w.PreviousSha) return (w.List, w.Sha);

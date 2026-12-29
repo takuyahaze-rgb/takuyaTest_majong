@@ -101,4 +101,26 @@ public class UrlAffectionTests
         await store.ApplyUrlHeartsAsync("other", new Dictionary<string, int> { ["rena"] = 1 });
         Assert.Equal(1, store.GetHearts("rena"));
     }
+
+    [Fact]
+    public async Task URLの好感度を変えないに戻してから同じ数に決め直すともう一度入る()
+    {
+        var storage = new MemoryStorage();
+        var store = new AffectionStore(storage);
+        await store.LoadAsync();
+
+        await store.ApplyUrlHeartsAsync("abc", new Dictionary<string, int> { ["rena"] = 5 });
+        await store.SetHeartsAsync("rena", 2);   // 管理者画面などで減らした
+        await store.ApplyUrlHeartsAsync("abc", new Dictionary<string, int>());   // 管理者が「変えない」に戻した
+        Assert.Equal(2, store.GetHearts("rena"));   // 戻しただけでは変えない
+
+        await store.ApplyUrlHeartsAsync("abc", new Dictionary<string, int> { ["rena"] = 5 });   // もう一度 5 に決めた
+        Assert.Equal(5, store.GetHearts("rena"));
+
+        // 別の URL で開いたときは、ほかの URL で入れた印は消さない
+        await store.ApplyUrlHeartsAsync("other", new Dictionary<string, int>());
+        await store.SetHeartsAsync("rena", 2);
+        await store.ApplyUrlHeartsAsync("abc", new Dictionary<string, int> { ["rena"] = 5 });
+        Assert.Equal(2, store.GetHearts("rena"));
+    }
 }
