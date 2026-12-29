@@ -193,7 +193,8 @@ public sealed class BattleClient(IKeyValueStorage storage) : IGameSession, IAsyn
         if (_hub is not null && Room is not null) await _hub.InvokeAsync(BattleHubNames.SetAiSupport, on);
     }
 
-    public async Task<bool> StartGameAsync() => _hub is not null && await _hub.InvokeAsync<bool>(BattleHubNames.StartGame);
+    /// <summary>対局を始める(部屋主だけ)。<paramref name="seed"/> は管理者が URL で決めたシード(null ならランダム)。</summary>
+    public async Task<bool> StartGameAsync(int? seed = null) => _hub is not null && await _hub.InvokeAsync<bool>(BattleHubNames.StartGame, seed);
 
     /// <summary>終局の結果を閉じて待機画面に戻る。</summary>
     public void BackToLobby()

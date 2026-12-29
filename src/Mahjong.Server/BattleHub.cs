@@ -30,8 +30,9 @@ public sealed class BattleHub(RoomRegistry rooms) : Hub
     public bool UpdateSettings(BattleSettings settings) =>
         rooms.Current(Context.ConnectionId) is var (room, id) && room.UpdateSettings(id, settings);
 
-    public bool StartGame() =>
-        rooms.Current(Context.ConnectionId) is var (room, id) && room.Start(id);
+    /// <summary>対局を始める。<paramref name="seed"/> は管理者が URL(?seed=…)で決めたシード(null ならランダム)。</summary>
+    public bool StartGame(int? seed) =>
+        rooms.Current(Context.ConnectionId) is var (room, id) && room.Start(id, seed);
 
     public void SubmitTurn(TurnAction action)
     {

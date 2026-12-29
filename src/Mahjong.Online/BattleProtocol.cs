@@ -7,10 +7,22 @@ namespace Mahjong.Online;
 /// <summary>対戦の設定(待機画面で部屋を作った人が選ぶ)。</summary>
 /// <param name="Length">東風戦・東南戦。</param>
 /// <param name="TimeLimitSeconds">1 手ごとに、打牌・鳴き・ロンを考えられる秒数(0 なら制限なし)。</param>
-/// <param name="CpuLevel">空いた席に入る CPU の強さ。</param>
 /// <param name="BankSeconds">1 人ごとの持ち時間(秒)。1 手の制限時間を超えた分をここから減らし、なくなったら時間切れ。対局ごとに戻る。</param>
-public sealed record BattleSettings(GameLength Length = GameLength.Tonpuu, int TimeLimitSeconds = 15, AiLevel CpuLevel = AiLevel.Efficiency, int BankSeconds = 60)
+public sealed record BattleSettings(GameLength Length = GameLength.Tonpuu, int TimeLimitSeconds = 15, int BankSeconds = 60)
 {
+    /// <summary>CPU の強さの既定値(全員 Lv2)。</summary>
+    public static readonly IReadOnlyList<AiLevel> DefaultCpuLevels = [AiLevel.Efficiency, AiLevel.Efficiency, AiLevel.Efficiency, AiLevel.Efficiency];
+
+    /// <summary>空いた席に入る CPU の強さ(席 0〜3 の順。CPU ごとに選ぶ。人が座っている席の分は使わない)。</summary>
+    public IReadOnlyList<AiLevel> CpuLevels { get; init; } = DefaultCpuLevels;
+
+    /// <summary>その席に入る CPU の強さ。</summary>
+    public AiLevel CpuLevelOf(int seat) => CpuLevels is not null && seat >= 0 && seat < CpuLevels.Count ? CpuLevels[seat] : AiLevel.Efficiency;
+
+    /// <summary>その席の CPU の強さだけを変えた設定。</summary>
+    public BattleSettings WithCpuLevel(int seat, AiLevel level) =>
+        this with { CpuLevels = Enumerable.Range(0, 4).Select(s => s == seat ? level : CpuLevelOf(s)).ToArray() };
+
     /// <summary>待機画面で選べる制限時間(秒)。0 は制限なし。</summary>
     public static readonly int[] TimeLimitChoices = [10, 15, 20, 30, 0];
 
@@ -22,7 +34,7 @@ public sealed record BattleSettings(GameLength Length = GameLength.Tonpuu, int T
     {
         TimeLimitSeconds = TimeLimitChoices.Contains(TimeLimitSeconds) ? TimeLimitSeconds : 15,
         BankSeconds = BankChoices.Contains(BankSeconds) ? BankSeconds : 60,
-        CpuLevel = Enum.IsDefined(CpuLevel) ? CpuLevel : AiLevel.Efficiency,
+        CpuLevels = Enumerable.Range(0, 4).Select(s => Enum.IsDefined(CpuLevelOf(s)) ? CpuLevelOf(s) : AiLevel.Efficiency).ToArray(),
         Length = Enum.IsDefined(Length) ? Length : GameLength.Tonpuu,
     };
 }

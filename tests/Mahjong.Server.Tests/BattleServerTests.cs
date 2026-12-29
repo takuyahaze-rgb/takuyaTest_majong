@@ -1,3 +1,4 @@
+using Mahjong.AI;
 using Mahjong.Core;
 using Mahjong.Online;
 using Mahjong.Web.Game;
@@ -99,19 +100,21 @@ public class BattleServerTests : IClassFixture<BattleServerTests.Server>
 
         // 部屋主だけが設定を変えられる
         await b.UpdateSettingsAsync(b.Room.Settings with { TimeLimitSeconds = 30 });
-        await a.UpdateSettingsAsync(a.Room.Settings with { TimeLimitSeconds = 10 });
+        await a.UpdateSettingsAsync((a.Room.Settings with { TimeLimitSeconds = 10 }).WithCpuLevel(3, AiLevel.Strongest));
         await WaitUntilAsync(() => b.Room?.Settings.TimeLimitSeconds == 10, 10_000);
+        Assert.Equal(AiLevel.Strongest, b.Room!.Settings.CpuLevelOf(3));   // CPU ごとの強さもサーバー越しに届く
         Assert.False(await b.StartGameAsync());
 
         AutoPlay(a);
         AutoPlay(b);
-        Assert.True(await a.StartGameAsync());
+        Assert.True(await a.StartGameAsync(seed: 5));
 
         await WaitUntilAsync(() => a.FinalResult is not null && !a.IsRunning && b.FinalResult is not null && !b.IsRunning);
         Assert.Null(a.Error);
         Assert.Equal(100_000, a.FinalResult!.FinalScores.Sum());
         // それぞれ自分が席 0 になるよう回してある
         Assert.Equal(["A", "B", "CPU1", "CPU2"], a.SeatNames);
+        Assert.Equal(5, a.Seed);   // 管理者が決めたシードで対局する
         Assert.Equal(["B", "CPU1", "CPU2", "A"], b.SeatNames);
         Assert.Equal(a.FinalResult.FinalScores[0], b.FinalResult!.FinalScores[3]);
         Assert.Equal(10, a.TimeLimitSeconds);

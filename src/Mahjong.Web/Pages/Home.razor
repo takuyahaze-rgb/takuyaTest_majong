@@ -17,10 +17,30 @@
 @if (!Play.HasGame || Play.View is not PlayerView view)
 {
     @* ───── 開始画面 ───── *@
-    @if (mode == GameMode.Battle)
+    @if (choosingMode)
+    {
+        @* モード選択画面: 管理者が URL(?modes=…)で決めた遊べるモードの中から選ぶ *@
+        <div class="start mode-select">
+            <h1>麻雀</h1>
+            <p class="sub">遊ぶモードを選んでください</p>
+            <div class="lobby-choices">
+                @foreach (var m in allowedModes)
+                {
+                    <section class="lobby-card mode-choice @GameModes.ToQuery(m)">
+                        <h2>@GameModes.DisplayName(m)</h2>
+                        <p>@GameModes.PlayerDescription(m)</p>
+                        <button class="primary big" @onclick="() => ChooseModeAsync(m)">遊ぶ</button>
+                    </section>
+                }
+            </div>
+        </div>
+    }
+    else if (mode == GameMode.Battle)
     {
         @* 対戦モード: サーバーにつないで部屋を作る・入る。待機画面もここ *@
-        <BattleLobby Client="Battle" ServerUrl="@battleServerUrl" InitialRoom="@roomParam" OnStarting="() => EnterFullscreenAsync(showNotice: false)" />
+        <BattleLobby Client="Battle" ServerUrl="@battleServerUrl" InitialRoom="@roomParam" Seed="seed"
+                     OnChangeMode="ChangeModeCallback"
+                     OnStarting="() => EnterFullscreenAsync(showNotice: false)" />
     }
     else
     {
@@ -95,13 +115,13 @@
                     }
                 </span>
             </div>
-            <div class="setting">
-                <span class="label">シード</span>
-                <input type="number" placeholder="空欄ならランダム" @bind="seedText" />
-            </div>
         </div>
 
         <button class="primary big" @onclick="Start" disabled="@(mode == GameMode.Heroine && heroine is null)">対局開始</button>
+        @if (allowedModes.Count > 1)
+        {
+            <div><button class="link" @onclick="BackToModeSelect">モードを選び直す</button></div>
+        }
         <p class="help">捨てたい牌をタップすると持ち上がり、もう一度タップすると捨てます。</p>
         <p class="help fullscreen-guide">対局開始で全画面・横向きになります。iPhone の Safari は上のバー(タブ・URL)を消せないため、共有ボタン →「ホーム画面に追加」から開くと、バーなしの横画面いっぱいで遊べます。</p>
     </div>
@@ -450,7 +470,7 @@ else
 @code {
     private GameLength length = GameLength.Tonpuu;
     private IReadOnlyList<AiLevel> cpuLevels = CpuSettings.Default;   // URL の ?cpu=… で決まる(管理者画面で発行する)
-    private string seedText = "";
+    private int? seed;   // URL の ?seed=… で決まる(管理者画面で決める。無ければ毎回ランダム)
 
     private int? selectedId;     // 1 回目のタップで選んだ牌
     private bool riichiMode;     // リーチ宣言牌を選んでいる最中か
@@ -481,16 +501,52 @@ else
         Session.Changed += OnSessionChanged;
         Battle.Changed += OnSessionChanged;
 
-        // URL で ?seed=N を指定すると、そのシードを入れておく。&start=1 で自動的に対局を始める
-        var query = System.Web.HttpUtility.ParseQueryString(new Uri(Nav.Uri).Query);
-        mode = GameModes.Parse(query["mode"]);
+        // 管理者画面で発行した URL の値を読む。?seed=N で牌山を決める(無ければ毎回ランダム)。&start=1 で自動的に対局を始める
+        query = System.Web.HttpUtility.ParseQueryString(new Uri(Nav.Uri).Query);
+        // 遊べるモード(?modes=… か ?mode=…)。2 つ以上あって ?mode=… で決まっていなければ、モード選択画面を出す
+        allowedModes = GameModes.ParseAllowed(query["modes"], query["mode"]);
         cpuLevels = CpuSettings.Parse(query["cpu"]);
         table = TableSettings.Parse(query["table"]);
         // オート(AI が代わりに打つ)の強さ。管理者画面で決めて URL の ?autolv=1〜5 に入れる(既定は Lv5)
         autoLevel = GameModes.ParseAutoLevel(query["autolv"]);
-        if (int.TryParse(query["seed"], out int seed)) seedText = seed.ToString();
+        seed = int.TryParse(query["seed"], out int s) ? s : null;
         // 画面確認用: &auto=N で最初の N 回の打牌を自動でツモ切りし、鳴きはパスする
         if (int.TryParse(query["auto"], out int auto)) autoDiscards = auto;
+
+        if (GameModes.InitialMode(allowedModes, query["mode"]) is { } initial) await EnterModeAsync(initial);
+        else choosingMode = true;
+    }
+
+    private System.Collections.Specialized.NameValueCollection query = new();
+    private IReadOnlyList<GameMode> allowedModes = [GameMode.Normal];   // URL を送られた人が遊べるモード
+    private bool choosingMode;     // モード選択画面を出しているか
+
+    /// <summary>対戦モードの待機画面に渡す「モードを選び直す」(遊べるモードが 1 つなら出さない)。</summary>
+    private EventCallback? ChangeModeCallback => allowedModes.Count > 1 ? EventCallback.Factory.Create(this, BackToModeSelect) : null;
+
+    /// <summary>モード選択画面で選んだ。読み込み直しても同じモードで開くよう、URL に ?mode=… を入れる。</summary>
+    private async Task ChooseModeAsync(GameMode m)
+    {
+        Nav.NavigateTo(GameModes.WithMode(Nav.Uri, m), replace: true);
+        await EnterModeAsync(m);
+    }
+
+    /// <summary>モード選択画面に戻る(開始画面・待機画面から)。</summary>
+    private void BackToModeSelect()
+    {
+        if (allowedModes.Count <= 1) return;
+        profileHeroine = null;
+        albumOpen = false;
+        justSelected = false;
+        Nav.NavigateTo(GameModes.WithMode(Nav.Uri, null), replace: true);
+        choosingMode = true;
+    }
+
+    /// <summary>そのモードの開始画面を出す(モードごとの準備をする)。</summary>
+    private async Task EnterModeAsync(GameMode m)
+    {
+        mode = m;
+        choosingMode = false;
 
         if (mode == GameMode.Battle)
         {
@@ -735,7 +791,6 @@ else
         justSelected = false;
         selectedId = null;
         riichiMode = false;
-        int? seed = int.TryParse(seedText, out int s) ? s : null;
         // ボタンを押したときだけ全画面を試す(ブラウザは操作の直後にしか全画面を許さない)
         if (fromUser) _ = EnterFullscreenAsync(showNotice: false);
         _ = Session.StartAsync(length, cpuLevels, seed);

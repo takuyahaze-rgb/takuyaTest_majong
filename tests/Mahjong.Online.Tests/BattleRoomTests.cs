@@ -96,9 +96,13 @@ public class BattleRoomTests
         room.Join("a", "A");
         room.Join("b", "B");
         Assert.False(room.UpdateSettings("b", new BattleSettings(GameLength.Hanchan, 30)));
-        Assert.True(room.UpdateSettings("a", new BattleSettings(GameLength.Hanchan, 99, AiLevel.Defensive)));
+        Assert.True(room.UpdateSettings("a", new BattleSettings(GameLength.Hanchan, 99) { CpuLevels = [AiLevel.Defensive, (AiLevel)99] }));
         Assert.Equal(15, room.Settings.TimeLimitSeconds);   // 99 秒は選べないので 15 秒に直す
         Assert.Equal(GameLength.Hanchan, sender.Rooms["b"].Settings.Length);
+        // CPU の強さは席ごと。足りない分・知らない値は Lv2 に直す
+        Assert.Equal([AiLevel.Defensive, AiLevel.Efficiency, AiLevel.Efficiency, AiLevel.Efficiency], room.Settings.CpuLevels);
+        Assert.Equal(AiLevel.Strongest, room.Settings.WithCpuLevel(2, AiLevel.Strongest).CpuLevelOf(2));
+        Assert.Equal(AiLevel.Defensive, room.Settings.WithCpuLevel(2, AiLevel.Strongest).CpuLevelOf(0));
     }
 
     [Fact]

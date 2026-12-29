@@ -1,6 +1,6 @@
 namespace Mahjong.Web.Game;
 
-/// <summary>遊び方の種類。URL の ?mode=… で選ぶ(管理者画面でそれぞれの URL を発行する)。</summary>
+/// <summary>遊び方の種類。URL の ?mode=… で選ぶ。遊べるモードは管理者画面で決めて ?modes=… に入れる(2 つ以上ならモード選択画面が出る)。</summary>
 public enum GameMode
 {
     /// <summary>通常モード(普通の麻雀)。</summary>
@@ -48,6 +48,14 @@ public static class GameModes
         _ => "標準のリーチ麻雀。",
     };
 
+    /// <summary>モード選択画面で、遊ぶ人に見せる説明。</summary>
+    public static string PlayerDescription(GameMode mode) => mode switch
+    {
+        GameMode.Heroine => "女の子を選んで対局。和了するたびに好感度が上がり、ハートが5個貯まると……?",
+        GameMode.Battle => "ほかの人と最大4人でオンライン対局。部屋を作って友だちを招待しよう。足りない席は CPU が入ります。",
+        _ => "CPU 3人と打つ、標準のリーチ麻雀。",
+    };
+
     /// <summary>牌画像のフォルダ(wwwroot/images/ からの相対パス)。</summary>
     public static string TileFolder(GameMode mode) => mode switch
     {
@@ -61,15 +69,74 @@ public static class GameModes
     /// CPU の強さは既定値(全員 Lv2)のとき、雀卓は既定値(緑の羅紗)のときは付けない。
     /// </summary>
     /// <remarks>オートの強さ(<paramref name="autoLevel"/>)は既定値(Lv5)のときは付けない。</remarks>
+    /// <remarks>シード(<paramref name="seed"/>)は null(ランダム)のときは付けない。</remarks>
     public static string PlayUrl(string baseUri, GameMode mode, IReadOnlyList<Mahjong.AI.AiLevel>? cpuLevels = null, TableStyle? table = null,
-        Mahjong.AI.AiLevel? autoLevel = null)
+        Mahjong.AI.AiLevel? autoLevel = null, int? seed = null) =>
+        ShareUrl(baseUri, [mode], cpuLevels, table, autoLevel, seed);
+
+    /// <summary>
+    /// 管理者画面で発行する URL。<paramref name="modes"/> は URL を送られた人が遊べるモード。
+    /// 1 つだけなら今までと同じ ?mode=…(モード選択画面を出さずにそのモードを開く。通常モードは何も付けない)、
+    /// 2 つ以上なら ?modes=normal,heroine,battle(開くとモード選択画面が出る)にする。
+    /// </summary>
+    public static string ShareUrl(string baseUri, IEnumerable<GameMode> modes, IReadOnlyList<Mahjong.AI.AiLevel>? cpuLevels = null, TableStyle? table = null,
+        Mahjong.AI.AiLevel? autoLevel = null, int? seed = null)
     {
+        var set = modes.ToHashSet();
+        var list = All.Where(set.Contains).ToList();
+        if (list.Count == 0) list.Add(GameMode.Normal);
         var query = new List<string>();
-        if (mode != GameMode.Normal) query.Add($"mode={ToQuery(mode)}");
-        if (mode != GameMode.Battle && cpuLevels is not null && !CpuSettings.IsDefault(cpuLevels)) query.Add($"cpu={CpuSettings.ToQuery(cpuLevels)}");
+        if (list.Count > 1) query.Add($"modes={string.Join(",", list.Select(ToQuery))}");
+        else if (list[0] != GameMode.Normal) query.Add($"mode={ToQuery(list[0])}");
+        // CPU の強さは通常・ヒロインモードの分(対戦モードは部屋主が待機画面で席ごとに選ぶ)
+        bool hasCpu = list.Any(m => m != GameMode.Battle);
+        if (hasCpu && cpuLevels is not null && !CpuSettings.IsDefault(cpuLevels)) query.Add($"cpu={CpuSettings.ToQuery(cpuLevels)}");
         if (table is not null && !TableSettings.IsDefault(table)) query.Add($"table={table.Id}");
         if (autoLevel is { } lv && lv != DefaultAutoLevel) query.Add($"autolv={(int)lv}");
+        if (seed is { } s) query.Add($"seed={s}");
         return query.Count == 0 ? baseUri : $"{baseUri}?{string.Join("&", query)}";
+    }
+
+    /// <summary>
+    /// URL から、遊べるモードを決める。?modes=… があればその中の知っているモード(並びは <see cref="All"/> の順)、
+    /// 無い(または知らない値だけ)なら ?mode=… のモード 1 つ、どちらも無ければ通常モードだけ。
+    /// </summary>
+    public static IReadOnlyList<GameMode> ParseAllowed(string? modes, string? mode)
+    {
+        var listed = (modes ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(v => TryParse(v, out var m) ? m : (GameMode?)null)
+            .OfType<GameMode>()
+            .ToHashSet();
+        if (listed.Count > 0) return All.Where(listed.Contains).ToArray();
+        return [Parse(mode)];
+    }
+
+    /// <summary>
+    /// 開いたときのモード。?mode=… が遊べるモードの中にあればそのモード、遊べるモードが 1 つならそれ、
+    /// それ以外は null(モード選択画面を出す)。
+    /// </summary>
+    public static GameMode? InitialMode(IReadOnlyList<GameMode> allowed, string? mode)
+    {
+        if (TryParse(mode, out var m) && allowed.Contains(m)) return m;
+        return allowed.Count == 1 ? allowed[0] : null;
+    }
+
+    /// <summary>URL に書く値(normal・heroine・battle)からモードを決める。知らない値なら false。</summary>
+    public static bool TryParse(string? value, out GameMode mode)
+    {
+        mode = Parse(value);
+        return mode != GameMode.Normal || string.Equals(value, "normal", StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>今の URL を、遊ぶモードだけ変えた URL にする(ほかの値はそのまま)。null ならモードを外す。</summary>
+    public static string WithMode(string uri, GameMode? mode)
+    {
+        var u = new Uri(uri);
+        var parts = u.Query.TrimStart('?').Split('&', StringSplitOptions.RemoveEmptyEntries)
+            .Where(p => !p.StartsWith("mode=", StringComparison.OrdinalIgnoreCase))
+            .ToList();
+        if (mode is { } m) parts.Add($"mode={ToQuery(m)}");
+        return u.GetLeftPart(UriPartial.Path) + (parts.Count > 0 ? "?" + string.Join("&", parts) : "");
     }
 
     /// <summary>オート(AI が代わりに打つ)の強さの既定値。</summary>

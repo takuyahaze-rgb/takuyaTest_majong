@@ -5,24 +5,38 @@
 @inject IJSRuntime JS
 @inject AffectionStore Affection
 
-@* 管理者画面。モードごとに遊ぶ URL を発行する。
+@* 管理者画面。遊べるモードと対局の設定を決めて、遊ぶ人に送る URL を発行する。
    リンクはどこにも置かない隠し URL(/admin)で、パスワードは無い。 *@
 
 <PageTitle>麻雀 管理者画面</PageTitle>
 
 <div class="admin">
     <h1>管理者画面</h1>
-    <p class="sub">モードごとに CPU の強さ・雀卓・オート(AI が代わりに打つ)の強さを選び、URL をコピーして送ってください。遊ぶ人はこれらを変えられません。</p>
+    <p class="sub">遊べるモード・CPU の強さ・雀卓・オート(AI が代わりに打つ)の強さ・シードを選び、URL をコピーして送ってください。遊ぶ人はこれらを変えられません。</p>
 
-    @foreach (var mode in GameModes.All)
-    {
-        var levels = cpuLevels[mode];
-        string url = GameModes.PlayUrl(Nav.BaseUri, mode, levels, tables[mode], autoLevels[mode]);
-        <section class="mode-card">
-            <h2>@GameModes.DisplayName(mode)</h2>
-            <p>@GameModes.Description(mode)</p>
-            @if (mode != GameMode.Battle)
+    @{
+        string url = GameModes.ShareUrl(Nav.BaseUri, modes, cpuLevels, table, autoLevel, Seed);
+        bool hasCpu = modes.Any(m => m != GameMode.Battle);
+    }
+    <section class="mode-card">
+        <h2>遊べるモード</h2>
+        <p>URL を送られた人が遊べるモードです。2つ以上選ぶと、開いたときにモード選択画面が出て、その中から自由に選べます(1つだけなら、そのモードの画面がすぐ開きます)。</p>
+        <div class="mode-pick">
+            @foreach (var mode in GameModes.All)
             {
+                var m = mode;   // ラムダ式で使うため写しておく
+                <button class="mode-option @(modes.Contains(m) ? "on" : "")" @onclick="() => ToggleMode(m)">
+                    <span class="check">@(modes.Contains(m) ? "☑" : "☐")</span>
+                    <span class="name">@GameModes.DisplayName(m)</span>
+                    <span class="desc">@GameModes.Description(m)</span>
+                </button>
+            }
+        </div>
+
+        <h2>対局の設定</h2>
+        @if (hasCpu)
+        {
+            <p>CPU の強さは通常モード・ヒロインモードの分です。@(modes.Contains(GameMode.Battle) ? "対戦モードの CPU は、部屋主が待機画面で席ごとに選びます。" : "")</p>
             <div class="cpu-settings">
                 @for (int i = 0; i < CpuSettings.Count; i++)
                 {
@@ -31,38 +45,46 @@
                         <span class="cpu-name">@GameSession.DefaultSeatNames[cpu + 1]</span>
                         @foreach (var level in CpuSettings.Levels)
                         {
-                            <button class="toggle @(levels[cpu] == level ? "on" : "")" title="@CpuSettings.Description(level)"
-                                    @onclick="() => SetLevel(mode, cpu, level)">@CpuSettings.ShortName(level)</button>
+                            <button class="toggle @(cpuLevels[cpu] == level ? "on" : "")" title="@CpuSettings.Description(level)"
+                                    @onclick="() => SetLevel(cpu, level)">@CpuSettings.ShortName(level)</button>
                         }
                     </div>
                 }
             </div>
+        }
+        else
+        {
+            <p>対戦モードの CPU の強さは、部屋主が待機画面で席ごとに選びます。</p>
+        }
+        <div class="table-pick">
+            <span class="cpu-name">雀卓</span>
+            @foreach (var t in TableSettings.All)
+            {
+                <button class="table-option @(table.Id == t.Id ? "on" : "")" @onclick="() => SetTable(t)">
+                    <img src="@t.Image" alt="" draggable="false" />
+                    <span>@t.Name</span>
+                </button>
             }
-            <div class="table-pick">
-                <span class="cpu-name">雀卓</span>
-                @foreach (var t in TableSettings.All)
-                {
-                    <button class="table-option @(tables[mode].Id == t.Id ? "on" : "")" @onclick="() => SetTable(mode, t)">
-                        <img src="@t.Image" alt="" draggable="false" />
-                        <span>@t.Name</span>
-                    </button>
-                }
-            </div>
-            <div class="cpu-row">
-                <span class="cpu-name" title="対局画面の「オート」で AI が代わりに打つときの強さ">オート</span>
-                @foreach (var level in CpuSettings.Levels)
-                {
-                    <button class="toggle @(autoLevels[mode] == level ? "on" : "")" title="@CpuSettings.Description(level)"
-                            @onclick="() => SetAutoLevel(mode, level)">@CpuSettings.ShortName(level)</button>
-                }
-            </div>
-            <div class="url-row">
-                <input readonly value="@url" />
-                <button class="primary" @onclick="() => CopyAsync(mode, url)">@(copied == mode ? "コピーしました" : "コピー")</button>
-                <a class="open" href="@url" target="_blank" rel="noopener">開く</a>
-            </div>
-        </section>
-    }
+        </div>
+        <div class="cpu-row">
+            <span class="cpu-name" title="対局画面の「オート」で AI が代わりに打つときの強さ">オート</span>
+            @foreach (var level in CpuSettings.Levels)
+            {
+                <button class="toggle @(autoLevel == level ? "on" : "")" title="@CpuSettings.Description(level)"
+                        @onclick="() => SetAutoLevel(level)">@CpuSettings.ShortName(level)</button>
+            }
+        </div>
+        <div class="cpu-row">
+            <span class="cpu-name" title="牌山の並びを決める数。同じシードなら同じ配牌・ツモになる">シード</span>
+            <input class="seed-input" type="number" placeholder="空欄ならランダム" @bind="seedText" @bind:event="oninput" @bind:after="() => copied = false" />
+            <span class="hint">空欄なら対局ごとにランダム。数を入れると、その URL の対局はいつも同じ牌山になります(対戦モードでは部屋主の URL のシードを使います)。</span>
+        </div>
+        <div class="url-row">
+            <input readonly value="@url" />
+            <button class="primary" @onclick="() => CopyAsync(url)">@(copied ? "コピーしました" : "コピー")</button>
+            <a class="open" href="@url" target="_blank" rel="noopener">開く</a>
+        </div>
+    </section>
 
     <section class="mode-card">
         <h2>この端末の好感度</h2>
@@ -105,35 +127,51 @@
 </div>
 
 @code {
-    private GameMode? copied;
+    private bool copied;
     private bool resetDone;
 
-    // モードごとの CPU1〜CPU3 の強さ(最初は既定値)
-    private readonly Dictionary<GameMode, Mahjong.AI.AiLevel[]> cpuLevels =
-        GameModes.All.ToDictionary(m => m, _ => CpuSettings.Default.ToArray());
+    // URL を送られた人が遊べるモード(最初は 3 つすべて)
+    private readonly HashSet<GameMode> modes = [.. GameModes.All];
 
-    // モードごとの雀卓(最初は既定値)
-    private readonly Dictionary<GameMode, TableStyle> tables = GameModes.All.ToDictionary(m => m, _ => TableSettings.Default);
+    // CPU1〜CPU3 の強さ(通常・ヒロインモード。最初は既定値)
+    private readonly Mahjong.AI.AiLevel[] cpuLevels = CpuSettings.Default.ToArray();
 
-    // モードごとのオート(AI が代わりに打つ)の強さ(最初は Lv5)
-    private readonly Dictionary<GameMode, Mahjong.AI.AiLevel> autoLevels = GameModes.All.ToDictionary(m => m, _ => GameModes.DefaultAutoLevel);
+    private TableStyle table = TableSettings.Default;   // 雀卓(最初は既定値)
+    private Mahjong.AI.AiLevel autoLevel = GameModes.DefaultAutoLevel;   // オート(AI が代わりに打つ)の強さ(最初は Lv5)
+    private string seedText = "";   // シード(空欄ならランダム)
 
-    private void SetAutoLevel(GameMode mode, Mahjong.AI.AiLevel level)
+    private int? Seed => int.TryParse(seedText, out int s) ? s : null;
+
+    /// <summary>遊べるモードを付け外しする。1 つも無くはできない。</summary>
+    private void ToggleMode(GameMode mode)
     {
-        autoLevels[mode] = level;
-        copied = null;
+        if (modes.Contains(mode))
+        {
+            if (modes.Count > 1) modes.Remove(mode);
+        }
+        else
+        {
+            modes.Add(mode);
+        }
+        copied = false;   // URL が変わったので「コピーしました」を消す
     }
 
-    private void SetLevel(GameMode mode, int cpu, Mahjong.AI.AiLevel level)
+    private void SetAutoLevel(Mahjong.AI.AiLevel level)
     {
-        cpuLevels[mode][cpu] = level;
-        copied = null;   // URL が変わったので「コピーしました」を消す
+        autoLevel = level;
+        copied = false;
     }
 
-    private void SetTable(GameMode mode, TableStyle table)
+    private void SetLevel(int cpu, Mahjong.AI.AiLevel level)
     {
-        tables[mode] = table;
-        copied = null;
+        cpuLevels[cpu] = level;
+        copied = false;
+    }
+
+    private void SetTable(TableStyle t)
+    {
+        table = t;
+        copied = false;
     }
 
     private async Task SetHeartsAsync(Heroine h, int hearts)
@@ -158,17 +196,17 @@
     protected override async Task OnInitializedAsync() => await Affection.LoadAsync();
 
     /// <summary>クリップボードにコピーする(ブラウザ標準の関数を C# から直接呼ぶ)。</summary>
-    private async Task CopyAsync(GameMode mode, string url)
+    private async Task CopyAsync(string url)
     {
         try
         {
             await JS.InvokeVoidAsync("navigator.clipboard.writeText", url);
-            copied = mode;
+            copied = true;
         }
         catch (JSException)
         {
             // http で開いているなどでコピーできないときは、URL 欄から手で選んでもらう
-            copied = null;
+            copied = false;
         }
     }
 

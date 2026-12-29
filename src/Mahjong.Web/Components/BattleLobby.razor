@@ -1,6 +1,6 @@
 @* 対戦モードの最初の画面と待機画面。
    サーバーにつなぐ → 名前を決めて部屋を作る・番号で入る → 待機画面で人がそろうのを待つ → 部屋を作った人が開始する。
-   空いた席は CPU が入る。制限時間・長さ・CPU の強さは、部屋を作った人がここで選ぶ。 *@
+   空いた席は CPU が入る。制限時間・長さ・CPU の強さ(席ごと)は、部屋を作った人がここで選ぶ。 *@
 @using Mahjong.AI
 @using Mahjong.Core
 @using Mahjong.Online
@@ -26,6 +26,10 @@
     {
         <p class="lobby-error">@(Client.Message ?? "サーバーにつながりませんでした。")</p>
         <button class="primary big" @onclick="ConnectAsync">もう一度つなぐ</button>
+        @if (OnChangeMode is { } back)
+        {
+            <div><button class="link" @onclick="() => back.InvokeAsync()">モードを選び直す</button></div>
+        }
     }
     else if (Client.Room is not RoomState room)
     {
@@ -54,6 +58,10 @@
         {
             <p class="lobby-error">@Client.Message</p>
         }
+        @if (OnChangeMode is { } back)
+        {
+            <div><button class="link" @onclick="() => back.InvokeAsync()">モードを選び直す</button></div>
+        }
     }
     else
     {
@@ -80,7 +88,15 @@
                     <span class="seat-wind">@SeatWind(s.Seat)</span>
                     @if (s.Name is null)
                     {
+                        int seat = s.Seat;   // ラムダ式で使うため写しておく
                         <span class="seat-name">空席(CPU が入ります)</span>
+                        <span class="cpu-pick">
+                            @foreach (var level in CpuSettings.Levels)
+                            {
+                                <button class="toggle small @(settings.CpuLevelOf(seat) == level ? "on" : "")" disabled="@(!host)" title="@CpuSettings.Description(level)"
+                                        @onclick="() => UpdateAsync(settings.WithCpuLevel(seat, level))">@CpuSettings.ShortName(level)</button>
+                            }
+                        </span>
                     }
                     else
                     {
@@ -92,7 +108,7 @@
                 </li>
             }
         </ul>
-        <p class="help">席は入った順です(東家が親から始まります)。</p>
+        <p class="help">席は入った順です(東家が親から始まります)。空席に入る CPU の強さは、部屋主が席ごとに選びます。</p>
 
         <div class="settings">
             <div class="setting">
@@ -117,14 +133,6 @@
                 {
                     <button class="toggle @(settings.BankSeconds == sec ? "on" : "")" disabled="@(!host || settings.TimeLimitSeconds == 0)"
                             @onclick="() => UpdateAsync(settings with { BankSeconds = sec })">@(sec == 0 ? "なし" : $"{sec}秒")</button>
-                }
-            </div>
-            <div class="setting">
-                <span class="label">CPU</span>
-                @foreach (var level in CpuSettings.Levels)
-                {
-                    <button class="toggle @(settings.CpuLevel == level ? "on" : "")" disabled="@(!host)" title="@CpuSettings.Description(level)"
-                            @onclick="() => UpdateAsync(settings with { CpuLevel = level })">@CpuSettings.ShortName(level)</button>
                 }
             </div>
         </div>
@@ -167,6 +175,12 @@
     /// <summary>招待 URL(?room=…)で開いたときの部屋番号。</summary>
     [Parameter] public string? InitialRoom { get; set; }
 
+    /// <summary>管理者が URL(?seed=…)で決めたシード。null ならランダム。部屋主が始めるときに使う。</summary>
+    [Parameter] public int? Seed { get; set; }
+
+    /// <summary>モード選択画面に戻る(遊べるモードが 2 つ以上のときだけ渡す)。</summary>
+    [Parameter] public EventCallback? OnChangeMode { get; set; }
+
     /// <summary>部屋主が「対局開始」を押した直後(ボタン操作の直後にしか全画面にできないため)。</summary>
     [Parameter] public EventCallback OnStarting { get; set; }
 
@@ -198,7 +212,7 @@
     private Task StartAsync() => RunAsync(async () =>
     {
         await OnStarting.InvokeAsync();
-        return await Client.StartGameAsync();
+        return await Client.StartGameAsync(Seed);
     });
 
     private async Task UpdateAsync(BattleSettings settings) => await Client.UpdateSettingsAsync(settings);

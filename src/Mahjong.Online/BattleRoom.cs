@@ -244,7 +244,7 @@ public sealed class BattleRoom
                 }
                 else
                 {
-                    agents[seat] = new RoomCpuAgent(_factory.Create(Settings.CpuLevel, _seed + seat), this);
+                    agents[seat] = new RoomCpuAgent(_factory.Create(Settings.CpuLevelOf(seat), _seed + seat), this);
                     _seatNames[seat] = $"CPU{++cpuNumber}";
                 }
             }
