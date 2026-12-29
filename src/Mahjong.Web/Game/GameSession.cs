@@ -267,4 +267,13 @@ public sealed class GameSession(AgentFactory factory, ScoreCalculator calculator
 public sealed record EffectInfo(int Id, string Name, int Seat, bool IsBig)
 {
     public const int Center = -1;
+
+    /// <summary>演出を出した時刻(画面を作り直したときに、前に出した演出をもう一度出さないため)。</summary>
+    public DateTime ShownAt { get; init; } = DateTime.UtcNow;
+
+    /// <summary>この時間より前に出した演出は、画面を作り直しても出さない(ミリ秒。鳴き・和了の演出より少し長く)。</summary>
+    public const int FreshMs = 3000;
+
+    /// <summary>出したばかりの演出か。</summary>
+    public bool IsFresh(DateTime now) => (now - ShownAt).TotalMilliseconds < FreshMs;
 }

@@ -224,11 +224,14 @@ public sealed class BattleClient(IKeyValueStorage storage) : IGameSession, IAsyn
         // 新しい対局が始まったら(終局の結果を見ていても)対局画面に切り替える
         if (snapshot.IsRunning) _showGame = true;
         else if (_snapshot is null && snapshot.FinalResult is null) return;
+        bool joined = _snapshot is null;   // 部屋に入って(入り直して・読み込み直して)最初に届いた対局の画面か
         _snapshot = snapshot;
         _sentTurn = _sentCall = false;
         if (snapshot.RoundResult is null) _sentReady = false;
         Deadline = snapshot.RemainingMs is int ms ? DateTime.UtcNow.AddMilliseconds(ms) : null;
-        if (snapshot.Effect is { } e && e.Id != Effect?.Id) Effect = new EffectInfo(e.Id, e.Name, e.Seat, e.IsBig);
+        // 入り直した・読み込み直したときの最初の画面に入っている前の演出(少し前のポンなど)は出さない(バトルスタートは出す)
+        if (snapshot.Effect is { } e && e.Id != Effect?.Id)
+            Effect = new EffectInfo(e.Id, e.Name, e.Seat, e.IsBig) { ShownAt = joined && e.Name != "battle_start" ? DateTime.MinValue : DateTime.UtcNow };
         Notify();
     }
 

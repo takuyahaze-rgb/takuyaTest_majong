@@ -5,7 +5,7 @@
 @using Mahjong.Web.Game
 @inject SoundBus Sounds
 
-@if (Effect is { } e)
+@if (Effect is { } e && fresh)
 {
     <div class="effect-layer" @key="e.Id">
         <img class="effect @(e.IsBig ? "big" : "") at-@(e.IsBig ? "center" : Position(e.Seat))" src="images/effects/@(e.Name).png" alt="" draggable="false" />
@@ -21,13 +21,16 @@
     [Parameter] public VoiceStyle Voice { get; set; } = VoiceSettings.Default;
 
     private int? playedId;   // 掛け声を鳴らした演出
+    private bool fresh;      // その演出を出すか(画面を作り直したとき、少し前に出した演出は出さない)
 
     /// <summary>新しい演出が来たら掛け声を鳴らす(画面にずっと置いてある SoundPlayer で。iPhone でも鳴るように)。</summary>
     protected override void OnParametersSet()
     {
         if (Effect is not { } e || e.Id == playedId) return;
         playedId = e.Id;
-        if (SoundOn) Sounds.Play(VoiceSettings.SoundOf(Voice, e.Name));
+        // 対局画面を作り直したとき(管理者画面から戻った・読み込み直した など)に、前の「ロン」などをもう一度出さない
+        fresh = e.IsFresh(DateTime.UtcNow);
+        if (fresh && SoundOn) Sounds.Play(VoiceSettings.SoundOf(Voice, e.Name));
     }
 
     /// <summary>鳴き・リーチを出す位置(自分=下、下家=右、対面=上、上家=左)。和了・流局は常に中央。</summary>
