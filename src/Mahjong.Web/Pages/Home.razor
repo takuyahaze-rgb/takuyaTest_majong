@@ -881,9 +881,21 @@ else
         autoAgent ??= Factory.Create(autoLevel, Random.Shared.Next());
         if (Play.View is not PlayerView view) return;
         // 打牌と、ポン・チー・カン・ロンは CPU と同じく 1 秒待ってから。パスは少しだけ待つ
-        object decision = Play.Call is { } c0 && ReferenceEquals(c0, key)
-            ? await autoAgent.ChooseCallAsync(view, c0)
-            : await autoAgent.ChooseTurnActionAsync(view, (TurnOptions)key);
+        object decision;
+        try
+        {
+            decision = Play.Call is { } c0 && ReferenceEquals(c0, key)
+                ? await autoAgent.ChooseCallAsync(view, c0)
+                : await autoAgent.ChooseTurnActionAsync(view, (TurnOptions)key);
+        }
+        catch (Exception)
+        {
+            // AI が失敗しても止まらないよう、鳴きはパス、打牌はツモ切り(できなければ最後の牌)にする
+            // (呼び出し元は結果を待たないので、ここで受け止めないと例外が見えないまま、この問い合わせに答えずに止まってしまう)
+            decision = key is TurnOptions o
+                ? TurnAction.Discard(o.DrawnTile is Tile drawn && o.Discards.Any(t => t.Id == drawn.Id) ? drawn : o.Discards[^1])
+                : CallDecision.Pass;
+        }
         await Task.Delay(decision is CallDecision { Type: CallType.Pass } ? AutoPassDelayMs : AutoDelayMs);
         // その間にオートをやめた・別の問い合わせに変わったときは送らない(新しい問い合わせで、もう一度ここに来る)
         if (!autoPlay) return;
