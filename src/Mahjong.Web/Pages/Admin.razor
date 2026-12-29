@@ -18,7 +18,7 @@
     <p class="sub">遊べるモード・CPU の強さ・雀卓・掛け声・役の声・BGM・オート(AI が代わりに打つ)の強さ・シード・女の子の好感度と声を選び、URL を発行して送ってください。遊ぶ人はこれらを変えられません。</p>
 
     @{
-        string settingsUrl = GameModes.ShareUrl(Nav.BaseUri, modes, cpuLevels, table, autoLevel, Seed, confessed, hearts, voice, heroineVoices, yakuVoice, bgm);
+        string settingsUrl = GameModes.ShareUrl(Nav.BaseUri, modes, cpuLevels, table, autoLevel, Seed, confessed, hearts, voice, heroineVoices, yakuVoice, bgms);
         bool hasCpu = modes.Any(m => m != GameMode.Battle);
     }
     <section class="mode-card">
@@ -95,19 +95,24 @@
                 <audio @key="yakuPreviewCount" src="@YakuPreview" autoplay></audio>
             }
         </div>
-        <div class="cpu-row">
-            <span class="cpu-name" title="対局中に流す曲(最後まで流れたら最初から繰り返す)">BGM</span>
-            @foreach (var t in BgmSettings.All)
-            {
-                var tt = t;   // ラムダ式で使うため写しておく
-                <button class="toggle @(bgm.Id == tt.Id ? "on" : "")" @onclick="() => SetBgm(tt)">@tt.Name</button>
-            }
-            <span class="hint">対局中に流す曲です。押すと試聴できます(「なし」で止まります)。対局画面の「BGM」ボタンで、遊ぶ人が止めることもできます。</span>
-            @if (bgmPreviewCount > 0 && bgm.File is { } bgmFile)
-            {
-                <audio @key="bgmPreviewCount" src="@bgmFile" autoplay></audio>
-            }
-        </div>
+        @foreach (var s in BgmSceneUi.ScenesFor(modes))
+        {
+            var ss = s;   // ラムダ式で使うため写しておく
+            <div class="cpu-row">
+                <span class="cpu-name" title="@ss.Description">BGM<br /><small>@ss.Name</small></span>
+                @foreach (var t in BgmSettings.All)
+                {
+                    var tt = t;   // ラムダ式で使うため写しておく
+                    <button class="toggle @(bgms[ss.Scene].Id == tt.Id ? "on" : "")" @onclick="() => SetBgm(ss.Scene, tt)">@tt.Name@(tt.Id == ss.DefaultId ? "(既定)" : "")</button>
+                }
+                <span class="hint">@(ss.Description)です。押すと試聴できます(「なし」で止まります)。</span>
+            </div>
+        }
+        <p class="hint">BGM は最後まで流れたら最初から繰り返します。遊ぶ人は、対局画面・モード選択画面・ヒロインのメイン画面の「BGM」ボタンで止められます(その端末で覚えておきます)。</p>
+        @if (bgmPreviewCount > 0 && bgmPreview is { } bgmFile)
+        {
+            <audio @key="bgmPreviewCount" src="@bgmFile" autoplay></audio>
+        }
         <div class="cpu-row">
             <span class="cpu-name" title="対局画面の「オート」で AI が代わりに打つときの強さ">オート</span>
             @foreach (var level in CpuSettings.Levels)
@@ -298,12 +303,15 @@ Mahjong.AI.AiLevel level)
         copied = false;
     }
 
-    private BgmTrack bgm = BgmSettings.None;   // 対局中の BGM(最初はなし)
+    // 場面ごとの BGM(最初はどの場面もオリジナルの曲)
+    private readonly Dictionary<BgmScene, BgmTrack> bgms = BgmSettings.Defaults.ToDictionary(kv => kv.Key, kv => kv.Value);
+    private string? bgmPreview;    // 試聴している曲
     private int bgmPreviewCount;   // 試聴するたびに増やして、同じ曲でも最初から流す
 
-    private void SetBgm(BgmTrack t)
+    private void SetBgm(BgmScene scene, BgmTrack t)
     {
-        bgm = t;
+        bgms[scene] = t;
+        bgmPreview = t.File;
         bgmPreviewCount++;
         copied = false;
     }

@@ -44,9 +44,9 @@ public sealed record ShareLinkList(IReadOnlyList<ShareLink> Links)
     public ShareLinkList SetVoice(string id, VoiceStyle voice) =>
         new(Links.Select(l => l.Id == id ? ShareLinks.WithVoice(l, voice) : l).ToArray());
 
-    /// <summary>その URL の BGM を変える(ほかの設定はそのまま)。</summary>
-    public ShareLinkList SetBgm(string id, BgmTrack bgm) =>
-        new(Links.Select(l => l.Id == id ? ShareLinks.WithBgm(l, bgm) : l).ToArray());
+    /// <summary>その URL の、その場面の BGM を変える(ほかの設定はそのまま)。</summary>
+    public ShareLinkList SetBgm(string id, BgmScene scene, BgmTrack bgm) =>
+        new(Links.Select(l => l.Id == id ? ShareLinks.WithBgm(l, scene, bgm) : l).ToArray());
 
     /// <summary>その URL の役の読み上げの声を変える(ほかの設定はそのまま)。</summary>
     public ShareLinkList SetYakuVoice(string id, VoiceStyle voice) =>
@@ -212,12 +212,13 @@ public static class ShareLinks
     /// <summary>設定の中の雀卓(table= が無ければ既定の卓)。</summary>
     public static TableStyle TableOf(ShareLink link) => TableSettings.Parse(HttpUtility.ParseQueryString(link.Query)["table"]);
 
-    /// <summary>設定の中の BGM(bgm= が無ければなし)。</summary>
-    public static BgmTrack BgmOf(ShareLink link) => BgmSettings.Parse(HttpUtility.ParseQueryString(link.Query)["bgm"]);
+    /// <summary>設定の中の、その場面の BGM(付いていなければ既定の曲)。</summary>
+    public static BgmTrack BgmOf(ShareLink link, BgmScene scene) =>
+        BgmSettings.Parse(scene, HttpUtility.ParseQueryString(link.Query)[BgmSettings.Info(scene).Key]);
 
-    /// <summary>BGM だけを変えた URL(なしなら設定から外す)。</summary>
-    public static ShareLink WithBgm(ShareLink link, BgmTrack bgm) =>
-        WithSetting(link, "bgm", BgmSettings.IsNone(bgm) ? "" : bgm.Id);
+    /// <summary>その場面の BGM だけを変えた URL(既定の曲なら設定から外す)。</summary>
+    public static ShareLink WithBgm(ShareLink link, BgmScene scene, BgmTrack bgm) =>
+        WithSetting(link, BgmSettings.Info(scene).Key, BgmSettings.ToQueryValue(scene, bgm) ?? "");
 
     /// <summary>設定の中の、女の子ごとの声(標準の子は入らない)。</summary>
     public static IReadOnlyDictionary<string, HeroineVoice> HeroineVoicesOf(ShareLink link) =>

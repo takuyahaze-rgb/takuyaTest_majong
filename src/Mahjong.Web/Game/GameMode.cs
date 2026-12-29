@@ -82,7 +82,7 @@ public static class GameModes
     public static string ShareUrl(string baseUri, IEnumerable<GameMode> modes, IReadOnlyList<Mahjong.AI.AiLevel>? cpuLevels = null, TableStyle? table = null,
         Mahjong.AI.AiLevel? autoLevel = null, int? seed = null, IEnumerable<string>? confessed = null,
         IReadOnlyDictionary<string, int>? hearts = null, VoiceStyle? voice = null, IReadOnlyDictionary<string, HeroineVoice>? heroineVoices = null,
-        VoiceStyle? yakuVoice = null, BgmTrack? bgm = null)
+        VoiceStyle? yakuVoice = null, IReadOnlyDictionary<BgmScene, BgmTrack>? bgms = null)
     {
         var set = modes.ToHashSet();
         var list = All.Where(set.Contains).ToList();
@@ -97,8 +97,12 @@ public static class GameModes
         if (voice is not null && !VoiceSettings.IsDefault(voice)) query.Add($"voice={voice.Id}");
         // 役の読み上げの声(掛け声と同じなら付けない。付いていなければ掛け声と同じ声になる)
         if (yakuVoice is not null && yakuVoice.Id != (voice ?? VoiceSettings.Default).Id) query.Add($"yvoice={yakuVoice.Id}");
-        // 対局中の BGM(なしなら付けない)
-        if (bgm is not null && !BgmSettings.IsNone(bgm)) query.Add($"bgm={bgm.Id}");
+        // 場面ごとの BGM(既定の曲なら付けない)。モード選択画面はモードが 2 つ以上、ヒロインのメイン画面はヒロインモードがあるときだけ
+        foreach (var scene in BgmSceneUi.ScenesFor(list))
+        {
+            if (bgms is not null && bgms.TryGetValue(scene.Scene, out var track) && BgmSettings.ToQueryValue(scene.Scene, track) is { } value)
+                query.Add($"{scene.Key}={value}");
+        }
         if (autoLevel is { } lv && lv != DefaultAutoLevel) query.Add($"autolv={(int)lv}");
         if (seed is { } s) query.Add($"seed={s}");
         // 告白済みにする女の子(ヒロインモードがあるときだけ)

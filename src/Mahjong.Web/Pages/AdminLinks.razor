@@ -67,15 +67,19 @@
                                         @onclick="() => SetYakuVoiceAsync(l, vv)">@vv.Name</button>
                             }
                         </div>
-                        <div class="link-voice">
-                            <span>BGM</span>
-                            @foreach (var t in BgmSettings.All)
-                            {
-                                var tt = t;   // ラムダ式で使うため写しておく
-                                <button class="toggle small @(ShareLinks.BgmOf(l).Id == tt.Id ? "on" : "")" disabled="@(busy || !Repo.HasToken)"
-                                        @onclick="() => SetBgmAsync(l, tt)">@tt.Name</button>
-                            }
-                        </div>
+                        @foreach (var s in BgmSceneUi.ScenesFor(ShareLinks.ModesOf(l)))
+                        {
+                            var ss = s;   // ラムダ式で使うため写しておく
+                            <div class="link-voice">
+                                <span title="@ss.Description">BGM(@ss.Name)</span>
+                                @foreach (var t in BgmSettings.All)
+                                {
+                                    var tt = t;   // ラムダ式で使うため写しておく
+                                    <button class="toggle small @(ShareLinks.BgmOf(l, ss.Scene).Id == tt.Id ? "on" : "")" disabled="@(busy || !Repo.HasToken)"
+                                            @onclick="() => SetBgmAsync(l, ss.Scene, tt)">@tt.Name</button>
+                                }
+                            </div>
+                        }
                         @if (ShareLinks.ModesOf(l).Contains(GameMode.Heroine))
                         {
                             <details class="link-heroines">
@@ -234,8 +238,8 @@
         ChangeAsync(list => list.SetVoice(link.Id, voice), $"URL の掛け声を変える({link.Id})");
 
     /// <summary>その URL の BGM を変える。</summary>
-    private Task SetBgmAsync(ShareLink link, BgmTrack bgm) =>
-        ChangeAsync(list => list.SetBgm(link.Id, bgm), $"URL の BGM を変える({link.Id})");
+    private Task SetBgmAsync(ShareLink link, BgmScene scene, BgmTrack bgm) =>
+        ChangeAsync(list => list.SetBgm(link.Id, scene, bgm), $"URL の BGM({BgmSettings.Info(scene).Name})を変える({link.Id})");
 
     /// <summary>その URL の役の読み上げの声を変える。</summary>
     private Task SetYakuVoiceAsync(ShareLink link, VoiceStyle voice) =>

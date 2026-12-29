@@ -12,8 +12,13 @@
         int k = i;   // ラムダ式で使うため写しておく
         <audio @ref="elements[k]" src="@sources[k]" preload="auto" playsinline @onended="() => OnEnded(k)"></audio>
     }
-    @* BGM 用(曲の最後まで流れたら最初に戻る。無音のあいだは繰り返さない) *@
-    <audio @ref="bgmElement" src="@bgmSource" loop="@(bgmSource != Silence)" preload="auto" playsinline></audio>
+    @* BGM 用(場面ごとの曲を別の部品に入れて、場面が戻ったら続きから流す。曲の最後まで流れたら最初に戻る。無音のあいだは繰り返さない) *@
+    @for (int i = 0; i < BgmSlots; i++)
+    {
+        int k = i;   // ラムダ式で使うため写しておく
+        string src = deck.SourceOf(k) ?? Silence;
+        <audio @ref="bgmElements[k]" src="@src" loop="@(src != Silence)" preload="auto" playsinline></audio>
+    }
 </div>
 
 @code {
@@ -33,10 +38,13 @@
     private readonly List<(int Index, long Ticket)> pending = new();   // 描き直したあとに鳴らす部品
     private bool unlocked;   // 押したときに無音を鳴らせた(鳴らしてよい状態になった)
 
-    private ElementReference bgmElement;
-    private string bgmSource = Silence;
-    private bool bgmPending;   // 描き直したあとに BGM を流し始める
-    private bool bgmPlaying;   // BGM が流れている(流せなかったら、次に押したときに流し直す)
+    /// <summary>BGM の部品の数(対局・計算画面・モード選択画面・ヒロインのメイン画面の曲を、それぞれ続きから流せるだけ)。</summary>
+    public const int BgmSlots = 4;
+
+    private readonly ElementReference[] bgmElements = new ElementReference[BgmSlots];
+    private readonly BgmDeck deck = new(BgmSlots);
+    private int? bgmPendingSlot;   // 描き直したあとに、最初から流し始める BGM の部品
+    private bool bgmPlaying;       // BGM が流れている(流せなかったら、次に押したときに流し直す)
 
     protected override void OnInitialized()
     {
@@ -68,10 +76,10 @@
     protected override void OnAfterRender(bool firstRender)
     {
         // 待たずに全部いっしょに鳴らし始める(BGM の読み込みや、ほかの音の始まりを待って声が遅れないように)
-        if (bgmPending)
+        if (bgmPendingSlot is { } slot)
         {
-            bgmPending = false;
-            _ = StartBgmAsync();
+            bgmPendingSlot = null;
+            _ = PlayBgmAsync(slot, reload: true);
         }
         if (pending.Count == 0) return;
         var toPlay = pending.ToArray();
@@ -108,26 +116,36 @@
         StateHasChanged();
     }
 
-    private async Task StartBgmAsync()
+    /// <summary>BGM の部品を流す(reload なら最初から、そうでなければ止めたところから)。</summary>
+    private async Task PlayBgmAsync(int slot, bool reload)
     {
-        await CallAsync("Reflect.set", bgmElement, "volume", BgmVolume);
-        string src = bgmSource;
-        bool ok = await PlayAsync(bgmElement, reload: true);
-        if (src == bgmSource && Bus.Bgm is not null) bgmPlaying = ok;
+        if (reload) await CallAsync("Reflect.set", bgmElements[slot], "volume", BgmVolume);
+        bool ok = await PlayAsync(bgmElements[slot], reload);
+        // その間にほかの曲に変えた・止めたときは、流れているかを変えない
+        if (deck.Active == slot && Bus.Bgm == deck.SourceOf(slot)) bgmPlaying = ok;
     }
 
-    private void OnBgmChanged(string? src) => _ = InvokeAsync(async () =>
+    private void OnBgmChanged(string? src) => _ = InvokeAsync(() =>
     {
         bgmPlaying = false;
+        bgmPendingSlot = null;
+        // 前の曲は止める(部品に残しておき、同じ曲に戻ったら続きから流す)
+        if (deck.Active is { } previous) _ = CallAsync("HTMLMediaElement.prototype.pause.call", bgmElements[previous]);
         if (src is null)
         {
-            bgmPending = false;
-            await CallAsync("HTMLMediaElement.prototype.pause.call", bgmElement);
+            deck.Stop();
             return;
         }
-        bgmSource = src;
-        bgmPending = true;
-        StateHasChanged();   // src を書き換えてから(OnAfterRender で)流す
+        var (slot, load) = deck.Select(src);
+        if (load)
+        {
+            bgmPendingSlot = slot;
+            StateHasChanged();   // src を書き換えてから(OnAfterRender で)最初から流す
+        }
+        else
+        {
+            _ = PlayBgmAsync(slot, reload: false);   // 続きから
+        }
     });
 
     /// <summary>
@@ -140,20 +158,17 @@
         {
             for (int i = 0; i < PoolSize; i++)
                 if (pool.IsFree(i) && sources[i] == Silence) _ = UnlockAsync(elements[i]);
-            if (Bus.Bgm is null && bgmSource == Silence) _ = PlayAsync(bgmElement, reload: false);
+            // まだ曲を入れていない BGM の部品も、無音で鳴らしてよい状態にしておく
+            for (int i = 0; i < BgmSlots; i++)
+                if (deck.SourceOf(i) is null) _ = PlayAsync(bgmElements[i], reload: false);
         }
-        if (Bus.Bgm is not null && !bgmPlaying && !bgmPending) _ = RetryBgmAsync();
+        // 流れていない BGM(押す前で止められていた など)を、押した処理の中で流し直す
+        if (Bus.Bgm is not null && !bgmPlaying && bgmPendingSlot is null && deck.Active is { } active) _ = PlayBgmAsync(active, reload: false);
     }
 
     private async Task UnlockAsync(ElementReference element)
     {
         if (await PlayAsync(element, reload: false)) unlocked = true;
-    }
-
-    private async Task RetryBgmAsync()
-    {
-        bool ok = await PlayAsync(bgmElement, reload: false);
-        if (Bus.Bgm is not null) bgmPlaying = ok;
     }
 
     /// <summary>その部品を鳴らす(reload なら最初から)。鳴らせたら true。鳴らせなかったとき(音が止められている など)は false。</summary>

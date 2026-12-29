@@ -1233,3 +1233,15 @@ details.device-affection > summary h2 { display: inline; font-size: 1.05rem; }
 
 /* 画面全体の枠(押されたことを知るためだけ。見た目には影響させない) */
 .app-root { display: contents; }
+
+/* モード選択画面の BGM の ON/OFF(右上。左上は「モード選択へ」、右下は「クレジット」) */
+button.bgm-corner {
+    position: fixed;
+    top: 12px;
+    right: 12px;
+    z-index: 5;
+    padding: 4px 10px;
+    font-size: 0.85rem;
+    background: rgba(255, 255, 255, 0.85);
+}
+button.bgm.off { opacity: 0.75; }

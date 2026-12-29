@@ -34,6 +34,7 @@
     {
         @* モード選択画面: 管理者が URL(?modes=…)で決めた遊べるモードの中から選ぶ *@
         <div class="start mode-select">
+            @BgmButton("bgm-corner", icon: true, BgmScene.ModeSelect)
             <h1>麻雀</h1>
             <p class="sub">遊ぶモードを選んでください</p>
             <div class="lobby-choices">
@@ -85,6 +86,7 @@
         {
             <p class="pick-title">攻略する女の子を選んでください <small>(タップで紹介)</small>
                 <button class="sound-toggle" @onclick="() => Play.SoundOn = !Play.SoundOn">@(Play.SoundOn ? "🔊 音 ON" : "🔇 音 OFF")</button>
+                @BgmButton("sound-toggle", icon: true, BgmScene.HeroineHome)
                 <button class="sound-toggle" @onclick="() => albumOpen = true">📖 アルバム</button>
             </p>
             <div class="heroine-pick">
@@ -202,10 +204,7 @@ else
             <button class="quit fullscreen" @onclick="() => EnterFullscreenAsync(showNotice: true)">全画面</button>
             <button class="quit sound" @onclick="() => Play.SoundOn = !Play.SoundOn">@(Play.SoundOn ? "音 ON" : "音 OFF")</button>
             <button class="quit autoplay @(autoPlay ? "on" : "")" title="AI(@CpuSettings.ShortName(autoLevel))が代わりに打つ" @onclick="ToggleAutoPlay">@(autoPlay ? "オート中" : "オート")</button>
-            @if (bgm.File is not null)
-            {
-                <button class="quit bgm" title="対局中の BGM(@bgm.Name)を流す・止める" @onclick="() => bgmOn = !bgmOn">@(bgmOn ? "BGM ON" : "BGM OFF")</button>
-            }
+            @BgmButton("quit", icon: false, BgmScene.Game, BgmScene.Result)
             @if (autoPlay)
             {
                 <div class="autoplay-banner">オート中(@CpuSettings.ShortName(autoLevel))</div>
@@ -568,7 +567,8 @@ else
         voice = VoiceSettings.Parse(query["voice"]);   // 掛け声の声(管理者画面で選ぶ)
         yakuVoice = VoiceSettings.ParseYaku(query["yvoice"], voice);   // 役の読み上げの声(無ければ掛け声と同じ声)
         heroineVoices = HeroineVoices.Parse(query["hvoice"]);   // 女の子の声(管理者画面で選ぶ)
-        bgm = BgmSettings.Parse(query["bgm"]);   // 対局中の BGM(管理者画面で選ぶ)
+        bgms = BgmSettings.ParseAll(query);   // 場面ごとの BGM(管理者画面で選ぶ)
+        await LoadBgmOnAsync();   // BGM を止めていたら、止めたまま
         // オート(AI が代わりに打つ)の強さ。管理者画面で決めて URL の ?autolv=1〜5 に入れる(既定は Lv5)
         autoLevel = GameModes.ParseAutoLevel(query["autolv"]);
         seed = int.TryParse(query["seed"], out int s) ? s : null;
@@ -841,11 +841,64 @@ else
         }
     }
 
-    private BgmTrack bgm = BgmSettings.None;   // 対局中の BGM(URL の設定 bgm=… で決まる。無ければなし)
-    private bool bgmOn = true;   // 対局画面の「BGM」ボタンで止められる(このページを開いているあいだ覚えておく)
+    // 場面ごとの BGM(URL の設定 bgm=・cbgm=・mbgm=・hbgm= で決まる。無ければその場面のオリジナルの曲)
+    private IReadOnlyDictionary<BgmScene, BgmTrack> bgms = BgmSettings.Defaults;
+    private bool bgmOn = true;   // 各画面の「BGM」ボタンで止められる(この端末に覚えておく)
 
-    /// <summary>いま流す BGM。対局画面を出しているあいだだけ流す(告白の場面では声が聞こえるよう止める)。</summary>
-    private string? WantedBgm => bgmOn && confessing is null && Play.HasGame && Play.View is not null ? bgm.File : null;
+    /// <summary>BGM を止めたことを覚えておく localStorage の名前("1" なら止めている)。</summary>
+    private const string BgmOffKey = "mahjong.bgm.off";
+
+    [Inject] private IKeyValueStorage Storage { get; set; } = default!;
+
+    private async Task LoadBgmOnAsync()
+    {
+        try { bgmOn = await Storage.GetAsync(BgmOffKey) != "1"; }
+        catch (Exception ex) when (ex is JSException or InvalidOperationException) { }   // 保存できない端末では、いつも ON から
+    }
+
+    private async Task ToggleBgmAsync()
+    {
+        bgmOn = !bgmOn;
+        try
+        {
+            if (bgmOn) await Storage.RemoveAsync(BgmOffKey);
+            else await Storage.SetAsync(BgmOffKey, "1");
+        }
+        catch (Exception ex) when (ex is JSException or InvalidOperationException) { }
+    }
+
+    /// <summary>いま出している画面の BGM の場面(BGM を流さない画面なら null)。</summary>
+    private BgmScene? CurrentBgmScene
+    {
+        get
+        {
+            if (!linkChecked || linkError is not null || confessing is not null) return null;   // 告白の場面では声が聞こえるよう止める
+            if (Play.HasGame && Play.View is not null)
+            {
+                // 局の結果(点数の計算)・終局の点数を見せている間は計算画面の曲、それ以外は対局の曲
+                bool scoring = (Play.RoundResult is not null && Play.IsResultReady)
+                    || (Play.RoundResult is null && Play.FinalResult is not null && !Play.IsRunning);
+                return scoring ? BgmScene.Result : BgmScene.Game;
+            }
+            if (choosingMode) return BgmScene.ModeSelect;
+            if (mode == GameMode.Heroine) return BgmScene.HeroineHome;
+            return null;
+        }
+    }
+
+    /// <summary>その場面の曲(なしなら null)。</summary>
+    private BgmTrack? TrackOf(BgmScene scene) => bgms.TryGetValue(scene, out var t) && !BgmSettings.IsNone(t) ? t : null;
+
+    /// <summary>いま流す BGM。</summary>
+    private string? WantedBgm => bgmOn && CurrentBgmScene is { } scene ? TrackOf(scene)?.File : null;
+
+    /// <summary>BGM の ON/OFF ボタン(その画面に曲があるときだけ出す)。</summary>
+    private RenderFragment BgmButton(string cssClass, bool icon, params BgmScene[] scenes) => __builder =>
+    {
+        var tracks = scenes.Select(TrackOf).OfType<BgmTrack>().Select(t => t.Name).Distinct().ToArray();
+        if (tracks.Length == 0) return;
+        <button class="@cssClass bgm @(bgmOn ? "" : "off")" title="BGM(@string.Join("・", tracks))を流す・止める" @onclick="ToggleBgmAsync">@((bgmOn, icon) switch { (true, true) => "🎵 BGM ON", (false, true) => "🔇 BGM OFF", (true, false) => "BGM ON", _ => "BGM OFF" })</button>
+    };
 
     /// <summary>描き直すたびに、流す BGM を合わせる(同じ曲なら何もしない)。</summary>
     protected override void OnAfterRender(bool firstRender) => Sounds.SetBgm(WantedBgm);
