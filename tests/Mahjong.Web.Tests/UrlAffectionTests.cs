@@ -123,4 +123,48 @@ public class UrlAffectionTests
         await store.ApplyUrlHeartsAsync("abc", new Dictionary<string, int> { ["rena"] = 5 });
         Assert.Equal(2, store.GetHearts("rena"));
     }
+
+    /// <summary>
+    /// 管理者画面で告白済みにした設定が、スマホで URL を開いたときに告白済み(アルバムが開く)になるまでを通しで確かめる。
+    /// 発行するとき・発行したあとに反映するとき・URL 管理で付けるときの 3 通り。
+    /// </summary>
+    [Fact]
+    public async Task 管理者画面で告白済みにするとスマホで開いた端末でも告白済みになる()
+    {
+        // 管理者画面: 告白済みを付けずに発行し、スマホに送った
+        string issuedQuery = ShareLinks.QueryOf(GameModes.ShareUrl(BaseUri, [GameMode.Normal, GameMode.Heroine]));
+        var link = new ShareLink("abc234defg", DateTimeOffset.Now, true, issuedQuery);
+        var list = ShareLinkList.Empty.Add(link);
+        Assert.False(await OpenOnPhoneAsync(list, link.Id, "rena"));
+
+        // 発行したあとに「💌 告白済み」を押して「今の設定をこの URL に反映する」
+        string withConfessed = ShareLinks.QueryOf(GameModes.ShareUrl(BaseUri, [GameMode.Normal, GameMode.Heroine], confessed: ["rena"]));
+        Assert.NotEqual(issuedQuery, withConfessed);   // 画面に「まだ入っていません」と出る
+        Assert.True(await OpenOnPhoneAsync(list.SetQuery(link.Id, withConfessed), link.Id, "rena"));
+
+        // URL 管理画面で「💌 告白済み」を押す
+        Assert.True(await OpenOnPhoneAsync(list.SetConfessed(link.Id, ["miu"]), link.Id, "miu"));
+
+        // 告白済みを付けて発行する
+        var issued = new ShareLink("xyz234defg", DateTimeOffset.Now, true, withConfessed);
+        Assert.True(await OpenOnPhoneAsync(ShareLinkList.Empty.Add(issued), issued.Id, "rena"));
+    }
+
+    /// <summary>
+    /// スマホ(何も保存していない端末)で ?t=ID を開いたときと同じ手順で、その子が告白済み(アルバムが開く)になるか。
+    /// 一覧は公開する links.json と同じく、文字にしてから読み直す。
+    /// </summary>
+    private static async Task<bool> OpenOnPhoneAsync(ShareLinkList published, string id, string heroineId)
+    {
+        var list = ShareLinks.FromJson(ShareLinks.ToJson(published));
+        var opened = System.Web.HttpUtility.ParseQueryString($"t={id}&mode=heroine");
+        Assert.Equal(LinkStatus.Valid, ShareLinks.Check(list, opened["t"], out var link));
+        var query = ShareLinks.Merge(opened, link!);
+
+        var store = new AffectionStore(new MemoryStorage());
+        store.SetGranted(GameModes.ParseConfessed(query["confessed"]));   // 開始画面を開いたとき(Home.OnInitializedAsync)
+        await store.LoadAsync();                                          // ヒロインモードに入ったとき(EnterModeAsync)
+        await store.ApplyUrlHeartsAsync(query["t"] ?? "", GameModes.ParseHearts(query["hearts"]));
+        return store.IsConfessed(heroineId);
+    }
 }

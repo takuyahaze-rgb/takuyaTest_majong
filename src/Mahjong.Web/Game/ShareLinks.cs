@@ -32,6 +32,10 @@ public sealed record ShareLinkList(IReadOnlyList<ShareLink> Links)
     public ShareLinkList SetEnabled(string id, bool enabled) =>
         new(Links.Select(l => l.Id == id ? l with { Enabled = enabled } : l).ToArray());
 
+    /// <summary>その URL の設定をまるごと置き換える(管理者画面で、発行したあとに変えた設定を反映するとき)。</summary>
+    public ShareLinkList SetQuery(string id, string query) =>
+        new(Links.Select(l => l.Id == id ? l with { Query = query } : l).ToArray());
+
     /// <summary>その URL で告白済みにする女の子を変える(ほかの設定はそのまま)。</summary>
     public ShareLinkList SetConfessed(string id, IEnumerable<string> heroineIds) =>
         new(Links.Select(l => l.Id == id ? ShareLinks.WithConfessed(l, heroineIds) : l).ToArray());

@@ -94,7 +94,7 @@
         {
             <div class="cpu-row">
                 <span class="cpu-name" title="この URL を開いた人は、どの端末でもこの設定になる">ヒロイン</span>
-                <span class="hint">女の子ごとに、この URL を開いた人の好感度(ハートの数)と告白済み(アルバムで特別な画像を見られる)を決められます。どの端末で開いても同じになります。好感度は、開いたときに一度だけ入り、そのあとは遊んだ分だけ増えます(あとで URL 管理で数を変えると、次に開いたときにその数になります)。告白済みは、外すと告白前に戻ります(その端末で実際に告白されていれば、告白済みのまま)。声を選べる子は、自己紹介・選んだとき・ハートが増えたとき・告白のセリフの声を変えられます。</span>
+                <span class="hint">女の子ごとに、この URL を開いた人の好感度(ハートの数)と告白済み(アルバムで特別な画像を見られる)を決められます。どの端末で開いても同じになります。好感度は、開いたときに一度だけ入り、そのあとは遊んだ分だけ増えます(あとで URL 管理で数を変えると、次に開いたときにその数になります)。告白済みは、外すと告白前に戻ります(その端末で実際に告白されていれば、告白済みのまま)。ここは<strong>これから発行する URL</strong> の設定です。前に送った URL を変えるときは URL 管理画面で変えてください。声を選べる子は、自己紹介・選んだとき・ハートが増えたとき・告白のセリフの声を変えられます。</span>
             </div>
             <HeroineUrlSettings Confessed="confessed" Hearts="hearts" Voices="heroineVoices"
                                 OnToggleConfessed="ToggleConfessed" OnSetHearts="SetUrlHearts" OnSetVoice="SetHeroineVoice" />
@@ -126,14 +126,26 @@
                 <button class="primary" @onclick="() => CopyAsync(issuedUrl)">@(copied ? "コピーしました" : "コピー")</button>
                 <a class="open" href="@issuedUrl" target="_blank" rel="noopener">開く</a>
             </div>
+            @if (issuedQuery is not null && ShareLinks.QueryOf(settingsUrl) != issuedQuery)
+            {
+                @* 発行したあとに設定(告白済みなど)を変えた。発行した URL には入っていないので、気づけるようにする *@
+                <p class="lobby-error">発行したあとに設定を変えました。変えた設定は、上の URL にはまだ入っていません(このままだと、この URL を開いても変わりません)。</p>
+                <button class="primary" disabled="@(busy || !Repo.HasToken)" @onclick="() => ApplyToIssuedAsync(settingsUrl)">@(busy ? "反映中…" : "今の設定をこの URL に反映する")</button>
+            }
+            else if (applied)
+            {
+                <p class="issued">この URL に今の設定を反映しました。数分で、開いた人に届きます(開いている人は読み込み直してください)。</p>
+            }
         }
     </section>
 
     <section class="mode-card">
-        <h2>この端末の好感度(ほかの端末には届きません)</h2>
+        @* ここを変えても、この端末(管理者画面を開いている PC など)にしか効かない。スマホの告白済みと取り違えないよう、ふだんは閉じておく *@
+        <details class="device-affection">
+        <summary><h2>この PC だけの好感度(テスト用。スマホには届きません)</h2></summary>
         <p>好感度は遊んだ端末(ブラウザ)ごとに保存されます。ここで変えられるのは、この端末の分だけです。
            ハートを5個にして和了すると告白の場面が出ます(告白済みなら出ません。「告白を戻す」で未告白に戻せます)。</p>
-        <p class="hint"><strong>スマホや、URL を送った人を告白済みにしたいときは、ここではなく、上の「ヒロイン」の設定の「💌 告白済み」を押してから URL を発行してください</strong>(発行済みの URL は、URL 管理画面で付けられます)。</p>
+        <p class="hint"><strong>スマホや、URL を送った人を告白済みにしたいときは、ここではなく、上の「ヒロイン」の設定の「💌 告白済み」を押して URL を発行してください</strong>(発行したあとに押したときは「今の設定をこの URL に反映する」、前に発行した URL は URL 管理画面で付けられます)。</p>
         <ul class="affection-list">
             @foreach (var h in HeroineCatalog.All)
             {
@@ -157,6 +169,7 @@
             }
         </ul>
         <button @onclick="ResetAsync">@(resetDone ? "リセットしました" : "この端末の好感度と告白をすべてリセット")</button>
+        </details>
     </section>
 
     <section class="mode-card">
@@ -302,8 +315,38 @@ TableStyle t)
             await Repo.UpdateAsync(list => list.Add(link), $"URL を発行する({link.Id})");
             await Memos.SetAsync(link.Id, memo);
             issuedUrl = ShareLinks.Url(Nav.BaseUri, link.Id);
+            issuedId = link.Id;
+            issuedQuery = link.Query;
+            applied = false;
             memo = "";
             copied = false;
+        }
+        catch (Exception ex) when (ex is GitHubException or HttpRequestException)
+        {
+            issueError = ex is GitHubException ? ex.Message : "GitHub につながりませんでした。通信を確かめてください。";
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private string? issuedId;          // 発行した URL の ID
+    private string? issuedQuery;       // 発行した URL に入れた設定(あとで設定を変えたか比べる)
+    private bool applied;              // 発行したあとに変えた設定を、その URL に反映したか
+
+    /// <summary>発行したあとに変えた設定を、発行した URL に反映する(一覧の設定を置き換える)。</summary>
+    private async Task ApplyToIssuedAsync(string settingsUrl)
+    {
+        if (issuedId is not { } id) return;
+        busy = true;
+        issueError = null;
+        try
+        {
+            string query = ShareLinks.QueryOf(settingsUrl);
+            await Repo.UpdateAsync(list => list.SetQuery(id, query), $"URL の設定を変える({id})");
+            issuedQuery = query;
+            applied = true;
         }
         catch (Exception ex) when (ex is GitHubException or HttpRequestException)
         {
