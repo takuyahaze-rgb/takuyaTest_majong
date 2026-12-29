@@ -11,6 +11,12 @@
       "createdAt": "2026-12-29T23:42:35.456+09:00",
       "enabled": true,
       "query": "modes=normal,heroine,battle&table=sunset&hearts=rena:5,mitsuki:5,hiyori:5,miu:5"
+    },
+    {
+      "id": "y6wi2xd4w6",
+      "createdAt": "2026-12-29T23:56:23.666+09:00",
+      "enabled": true,
+      "query": "modes=normal,heroine,battle&table=sunset&voice=zundamon"
     }
   ]
 }
