@@ -301,12 +301,28 @@ public static class HeroinePictures
         "images/heroine/backgrounds/deck_girls.jpg",
     ];
 
-    /// <summary>好感度が上がったときのご褒美の絵。ランダムに 1 枚選ぶ。</summary>
+    /// <summary>
+    /// 好感度が上がったときのご褒美の絵。ランダムに 1 枚選ぶ(前と同じ絵は続けて出さない)。
+    /// memories_1〜6 は「桜灯りの四人、夕暮れの思い出」(2×3 の 6 コマ)をコマごとに分けたもの。
+    /// </summary>
     public static readonly IReadOnlyList<string> Rewards =
     [
-        "images/heroine/pictures/sunset_memories.jpg",
+        "images/heroine/pictures/memories_1.jpg",   // 夕日を眺める四人の後ろ姿
+        "images/heroine/pictures/memories_2.jpg",   // 四人で自撮り
+        "images/heroine/pictures/memories_3.jpg",   // おしゃべりする二人
+        "images/heroine/pictures/memories_4.jpg",   // 振り返る二人
+        "images/heroine/pictures/memories_5.jpg",   // 四人で笑い合う
+        "images/heroine/pictures/memories_6.jpg",   // 夕日の前の四人
         "images/heroine/pictures/sunset_deck.jpg",
     ];
 
     public static string Pick(IReadOnlyList<string> pictures) => pictures[Random.Shared.Next(pictures.Count)];
+
+    /// <summary>ランダムに 1 枚選ぶ。<paramref name="previous"/>(前に出した絵)は、ほかに絵があれば選ばない。</summary>
+    public static string Pick(IReadOnlyList<string> pictures, string? previous, Random? random = null)
+    {
+        var candidates = pictures.Where(p => p != previous).ToArray();
+        if (candidates.Length == 0) candidates = [.. pictures];
+        return candidates[(random ?? Random.Shared).Next(candidates.Length)];
+    }
 }

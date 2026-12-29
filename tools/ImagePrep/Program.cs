@@ -89,11 +89,32 @@ foreach (var group in specials.GroupBy(s => s.File))
     }
 }
 
-// ───── ご褒美の絵(好感度が上がったときに 1 枚ランダムに出す): 横 1000 に縮める ─────
-// Nichijou のシートは告白でもらえる特別画像にしたので、ここには入れない
+// ───── ご褒美の絵(好感度が上がったときに 1 枚ランダムに出す) ─────
+// 「桜灯りの四人、夕暮れの思い出」は 2×3 の 6 コマなので、コマごとに分割して 1 枚ずつご褒美の絵にする。
+// 分割した原寸(623×414)の PNG を HerionImage/Hatsuhinode/split_memories_{番号}.png に保存し、アプリ用には JPEG にする。
+// 区切りの白い線(横 624〜629・縦 415〜418 と 834〜838)は画像を調べて決めた。線のきわの色が混ざらないよう 1 ドット内側で切る
+string hatsuhinode = Path.Combine(src, "Hatsuhinode");
+using (var sheet = new Bitmap(Path.Combine(hatsuhinode, "桜灯りの四人、夕暮れの思い出.png")))
+{
+    int[] xs = [0, 631], ys = [0, 420, 840];
+    int n = 0;
+    foreach (int y in ys)
+        foreach (int x in xs)
+        {
+            n++;   // 左上から右へ、上から下へ 1〜6
+            string split = Path.Combine(hatsuhinode, $"split_memories_{n}.png");
+            using (var piece = Crop(sheet, new Rectangle(x, y, 623, 414), 623, 414))
+                piece.Save(split, ImageFormat.Png);
+            Console.WriteLine($"{split} (6 分割)");
+
+            using var part = new Bitmap(split);
+            Save(Resize(part, part.Width), Path.Combine(dst, "pictures", $"memories_{n}.jpg"));
+        }
+}
+
+// ほかのご褒美の絵: 横 1000 に縮める。Nichijou のシートは告白でもらえる特別画像にしたので、ここには入れない
 (string Source, string Name)[] pictures =
 [
-    (Path.Combine("Hatsuhinode", "桜灯りの四人、夕暮れの思い出.png"), "sunset_memories"),
     (Path.Combine("Hatsuhinode", "桜と灯籠の夕映えデッキ.png"), "sunset_deck"),
 ];
 foreach (var (source, name) in pictures)

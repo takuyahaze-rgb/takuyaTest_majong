@@ -58,3 +58,29 @@ public class HeroineAssetsTests
             Assert.NotEmpty(h.Traits);
         });
 }
+
+/// <summary>ご褒美の絵の選び方。</summary>
+public class HeroineRewardPickTests
+{
+    [Fact]
+    public void 前と同じ絵は続けて出さない()
+    {
+        var random = new Random(1);
+        string? previous = null;
+        for (int i = 0; i < 200; i++)
+        {
+            var next = HeroinePictures.Pick(HeroinePictures.Rewards, previous, random);
+            Assert.NotEqual(previous, next);
+            Assert.Contains(next, HeroinePictures.Rewards);
+            previous = next;
+        }
+    }
+
+    [Fact]
+    public void 絵が1枚だけなら同じ絵でも出す() =>
+        Assert.Equal("a.jpg", HeroinePictures.Pick(["a.jpg"], "a.jpg"));
+
+    [Fact]
+    public void 思い出の6コマがすべてご褒美に入っている() =>
+        Assert.Equal(6, HeroinePictures.Rewards.Count(p => p.Contains("/memories_")));
+}

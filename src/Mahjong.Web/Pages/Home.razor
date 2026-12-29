@@ -669,7 +669,7 @@ else
     private async Task GainHeartAsync(Heroine h)
     {
         heartGained = await Affection.AddHeartAsync(h.Id);
-        if (heartGained) rewardPicture = HeroinePictures.Pick(HeroinePictures.Rewards);
+        if (heartGained) rewardPicture = HeroinePictures.Pick(HeroinePictures.Rewards, rewardPicture);   // 前と同じ絵は続けない
         // ハートが 5 個になったら(まだなら)告白される
         pendingConfession = Affection.ShouldConfess(h.Id);
         await InvokeAsync(StateHasChanged);
