@@ -191,6 +191,7 @@ public sealed class BattleRoom
         {
             var m = _members.FirstOrDefault(x => x.PlayerId == playerId);
             if (m is null) return;
+            if (!IsPlaying) _members.Remove(m);   // 確かめている間に対局が終わった: 待機中の切断と同じく部屋を出たことにする
             m.IsConnected = false;
             m.Agent?.TakeOverByCpu();
             PassHostIfNeeded();
