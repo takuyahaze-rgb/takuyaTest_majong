@@ -1248,3 +1248,49 @@ button.bgm.off { opacity: 0.75; }
 /* 告白の場面の右上(BGM の ON/OFF ボタン)。告白の画面の上に出す */
 .confession-corner { position: absolute; top: 0; right: 0; z-index: 3; }
 .confession-corner button.bgm-corner { position: absolute; }
+
+/* ───── 管理者画面: 番号付きのカードに分け、項目名と選ぶボタンを揃えて並べる ───── */
+.admin-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; margin-bottom: 4px; }
+.admin-head h1 { margin: 0; }
+.admin-step h2 { display: flex; align-items: center; gap: 10px; margin: 0 0 8px; }
+.admin-step .step-no {
+    display: inline-grid; place-items: center; flex: none;
+    width: 1.7em; height: 1.7em; border-radius: 50%;
+    background: var(--accent); color: #2b2310; font-size: 0.85rem; font-weight: bold;
+}
+.admin-step p.lead { font-size: 0.9rem; opacity: 0.85; margin: 0 0 10px; }
+.admin-step p.note { font-size: 0.78rem; opacity: 0.7; margin: 10px 0 0; }
+.admin-step .mode-pick { margin-bottom: 0; }
+.admin-step .table-pick { margin-bottom: 0; }
+
+/* 項目の行: 左に項目名、右に選ぶボタン、その下に小さな説明 */
+.setting-list { display: flex; flex-direction: column; }
+.setting-row {
+    display: grid; grid-template-columns: 7em 1fr; column-gap: 12px; row-gap: 3px; align-items: center;
+    padding: 9px 0; border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+.setting-row:first-child { border-top: none; padding-top: 2px; }
+.setting-row .setting-label { font-weight: bold; font-size: 0.95rem; }
+.setting-row .choices { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.setting-row .choices button { padding: 6px 10px; }
+.setting-row .choices button.small { padding: 3px 8px; }
+.setting-row p.hint { grid-column: 2; margin: 0; font-size: 0.78rem; opacity: 0.7; }
+.setting-row audio { display: none; }
+.admin .setting-row input.seed-input { width: 12em; }
+
+/* くわしい説明(開いたときだけ読む) */
+details.admin-help { margin-top: 6px; font-size: 0.85rem; }
+details.admin-help > summary { cursor: pointer; opacity: 0.8; }
+details.admin-help ul { margin: 6px 0 0; padding-left: 1.2em; opacity: 0.9; }
+details.admin-help li { margin: 3px 0; }
+
+/* URL を発行するカードは目立たせる。テスト用・参考のカードは控えめに */
+.mode-card.issue-card { border: 2px solid var(--accent); }
+.mode-card.admin-extra { background: rgba(0, 0, 0, 0.1); }
+.mode-card.admin-extra h2 { font-size: 1.05rem; }
+
+/* 狭い画面(スマホ)では、項目名を上、ボタンを下に */
+@media (max-width: 520px) {
+    .setting-row { grid-template-columns: 1fr; }
+    .setting-row p.hint { grid-column: 1; }
+}
