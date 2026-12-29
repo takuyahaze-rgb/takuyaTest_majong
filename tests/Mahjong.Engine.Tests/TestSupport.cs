@@ -9,32 +9,38 @@ namespace Mahjong.Engine.Tests;
 /// </summary>
 public static class WallBuilder
 {
-    /// <param name="hands">席ごとの配牌 13 枚(null なら自動)。</param>
+    /// <param name="hands">席ごとの配牌 13 枚(null なら自動)。3 席分なら 3 人打ちの 108 枚の牌山にする。</param>
     /// <param name="draws">配牌後のツモ順(親から順に 1 枚ずつ)。</param>
     /// <param name="doraIndicator">ドラ表示牌(null なら自動)。</param>
-    public static Wall Build(string?[] hands, string draws = "", string? doraIndicator = null, int dealer = 0)
+    /// <param name="rinshan">嶺上牌の並び(槓・北抜きのあとにツモる順)。</param>
+    public static Wall Build(string?[] hands, string draws = "", string? doraIndicator = null, int dealer = 0, string rinshan = "")
     {
+        int players = hands.Length;
+        bool sanma = players == 3;
+        int total = sanma ? Wall.SanmaTotalTiles : Wall.TotalTiles;
         var used = new HashSet<int>();
         var handTiles = hands.Select(h => h is null ? null : TileParser.Parse(h, used)).ToArray();
         var drawTiles = TileParser.Parse(draws, used);
+        var rinshanTiles = TileParser.Parse(rinshan, used);
         Tile? dora = doraIndicator is null ? null : TileParser.ParseOne(doraIndicator, used);
 
-        var order = new Tile?[Wall.TotalTiles];
+        var order = new Tile?[total];
         int pos = 0;
         for (int round = 0; round < 4; round++)
         {
             int count = round < 3 ? 4 : 1;
-            for (int i = 0; i < 4; i++)
+            for (int i = 0; i < players; i++)
             {
-                var hand = handTiles[(dealer + i) % 4];
+                var hand = handTiles[(dealer + i) % players];
                 for (int j = 0; j < count; j++, pos++)
                     if (hand is not null) order[pos] = hand[round * 4 + j];
             }
         }
         foreach (var t in drawTiles) order[pos++] = t;
-        if (dora is Tile d) order[Wall.TotalTiles - Wall.DeadWallSize + 4] = d;
+        for (int i = 0; i < rinshanTiles.Count; i++) order[total - Wall.DeadWallSize + i] = rinshanTiles[i];
+        if (dora is Tile d) order[total - Wall.DeadWallSize + 4] = d;
 
-        var unused = new Queue<Tile>(Wall.CreateAllTiles().Where(t => !used.Contains(t.Id)));
+        var unused = new Queue<Tile>(Wall.CreateAllTiles(3, sanma).Where(t => !used.Contains(t.Id)));
         for (int i = 0; i < order.Length; i++) order[i] ??= unused.Dequeue();
         return new Wall(order.Select(t => t!.Value).ToList());
     }

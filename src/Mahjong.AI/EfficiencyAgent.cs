@@ -12,6 +12,7 @@ public class EfficiencyAgent : IPlayerAgent
     public virtual Task<TurnAction> ChooseTurnActionAsync(PlayerView view, TurnOptions o)
     {
         if (o.CanTsumo) return Task.FromResult(TurnAction.Tsumo());
+        if (AiUtil.ShouldKita(view, o)) return Task.FromResult(TurnAction.Kita());
 
         var counts = view.ClosedCounts();
         int melds = view.Melds.Count;

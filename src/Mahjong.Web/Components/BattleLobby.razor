@@ -105,9 +105,18 @@
                 </li>
             }
         </ul>
-        <p class="help">席は入った順です(東家が親から始まります)。空席に入る CPU の強さは、部屋主が席ごとに選びます。</p>
+        <p class="help">席は入った順です(東家が親から始まります)。空席に入る CPU の強さは、部屋主が席ごとに選びます。3人打ちは雀魂ルール(萬子は 1m・9m だけ・チーなし・北抜きドラ・持ち点 35000 点)です。</p>
 
         <div class="settings">
+            <div class="setting">
+                @* 3 人打ちは雀魂準拠。4 人そろっているときは 3 人打ちにできない *@
+                <span class="label">人数</span>
+                @foreach (int count in new[] { 4, 3 })
+                {
+                    <button class="toggle @(settings.PlayerCount == count ? "on" : "")" disabled="@(!host || (count == 3 && room.HumanCount > 3))"
+                            @onclick="() => UpdateAsync(settings with { PlayerCount = count })">@(count)人打ち</button>
+                }
+            </div>
             <div class="setting">
                 <span class="label">長さ</span>
                 @foreach (var len in new[] { GameLength.Tonpuu, GameLength.Hanchan })
@@ -150,7 +159,7 @@
         }
         else if (host)
         {
-            <button class="primary big" disabled="@busy" @onclick="StartAsync">対局開始(@(room.HumanCount)人 + CPU @(4 - room.HumanCount)人)</button>
+            <button class="primary big" disabled="@busy" @onclick="StartAsync">対局開始(@(room.HumanCount)人 + CPU @(settings.PlayerCount - room.HumanCount)人)</button>
         }
         else
         {

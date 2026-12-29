@@ -23,6 +23,12 @@ public sealed record BattleSettings(GameLength Length = GameLength.Tonpuu, int T
     public BattleSettings WithCpuLevel(int seat, AiLevel level) =>
         this with { CpuLevels = Enumerable.Range(0, 4).Select(s => s == seat ? level : CpuLevelOf(s)).ToArray() };
 
+    /// <summary>人数(4 人打ち・3 人打ち)。3 人打ちは雀魂準拠のルールで、部屋の席も 3 つになる。</summary>
+    public int PlayerCount { get; init; } = 4;
+
+    /// <summary>この設定で使うルール。</summary>
+    public RuleSet CreateRules() => (PlayerCount == 3 ? RuleSet.Sanma : RuleSet.Default) with { Length = Length };
+
     /// <summary>待機画面で選べる制限時間(秒)。0 は制限なし。</summary>
     public static readonly int[] TimeLimitChoices = [10, 15, 20, 30, 0];
 
@@ -36,6 +42,7 @@ public sealed record BattleSettings(GameLength Length = GameLength.Tonpuu, int T
         BankSeconds = BankChoices.Contains(BankSeconds) ? BankSeconds : 60,
         CpuLevels = Enumerable.Range(0, 4).Select(s => Enum.IsDefined(CpuLevelOf(s)) ? CpuLevelOf(s) : AiLevel.Efficiency).ToArray(),
         Length = Enum.IsDefined(Length) ? Length : GameLength.Tonpuu,
+        PlayerCount = PlayerCount == 3 ? 3 : 4,
     };
 }
 
@@ -94,7 +101,7 @@ public sealed record BattleSnapshot
     /// <summary>手番の席(席 0 が自分)。</summary>
     public int CurrentSeat { get; init; }
 
-    /// <summary>席 0〜3 の名前(席 0 が自分)。</summary>
+    /// <summary>席 0〜3 の名前(席 0 が自分。3 人打ちは 3 人分)。</summary>
     public IReadOnlyList<string> SeatNames { get; init; } = [];
 
     public RoundResult? RoundResult { get; init; }

@@ -68,12 +68,12 @@ public sealed class WebHumanAgent(Gate gate, Func<int>? autoDiscardDelayMs = nul
     }
 
     /// <summary>
-    /// リーチ中に自動で行うツモ切り。ツモ和了・暗槓・加槓のどれかができるときは、
+    /// リーチ中に自動で行うツモ切り。ツモ和了・暗槓・加槓・北抜きのどれかができるときは、
     /// 人に選ばせるため null を返す(画面に「ツモ」「暗槓」「ツモ切り」のボタンが出る)。
     /// </summary>
     public static TurnAction? AutoTsumogiri(PlayerView view, TurnOptions options)
     {
-        if (!view.IsRiichi || options.CanTsumo || options.AnkanKinds.Count > 0 || options.KakanKinds.Count > 0) return null;
+        if (!view.IsRiichi || options.CanTsumo || options.CanKita || options.AnkanKinds.Count > 0 || options.KakanKinds.Count > 0) return null;
         if (options.DrawnTile is not Tile drawn || !options.Discards.Any(t => t.Id == drawn.Id)) return null;
         return TurnAction.Discard(drawn);
     }

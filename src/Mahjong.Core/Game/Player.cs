@@ -35,6 +35,9 @@ public sealed class Player
     public Hand Hand { get; private set; } = new();
     public River River { get; private set; } = new();
 
+    /// <summary>抜いた北(3 人打ちの抜きドラ)。</summary>
+    public List<Tile> Kita { get; private set; } = new();
+
     /// <summary>直前にツモった牌(鳴いた直後は null)。</summary>
     public Tile? DrawnTile { get; set; }
 
@@ -53,6 +56,7 @@ public sealed class Player
     {
         Hand = new Hand();
         River = new River();
+        Kita = new List<Tile>();
         DrawnTile = null;
         IsRiichi = IsDoubleRiichi = IsIppatsu = false;
         IsTemporaryFuriten = IsRiichiFuriten = false;

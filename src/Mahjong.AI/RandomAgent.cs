@@ -12,6 +12,7 @@ public sealed class RandomAgent(int seed) : IPlayerAgent
     public Task<TurnAction> ChooseTurnActionAsync(PlayerView view, TurnOptions o)
     {
         if (o.CanTsumo) return Task.FromResult(TurnAction.Tsumo());
+        if (AiUtil.ShouldKita(view, o)) return Task.FromResult(TurnAction.Kita());
 
         if (o.CanRiichi && _random.Next(2) == 0)
         {

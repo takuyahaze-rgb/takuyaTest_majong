@@ -1,6 +1,7 @@
 namespace Mahjong.Core;
 
 /// <summary>他家も含め、誰からでも見える 1 人分の情報。</summary>
+/// <param name="KitaCount">抜いた北の枚数(3 人打ち)。</param>
 public sealed record PublicPlayerInfo(
     int Seat,
     int Score,
@@ -8,7 +9,8 @@ public sealed record PublicPlayerInfo(
     IReadOnlyList<Meld> Melds,
     IReadOnlyList<RiverTile> River,
     bool IsRiichi,
-    int ClosedTileCount);
+    int ClosedTileCount,
+    int KitaCount = 0);
 
 /// <summary>
 /// そのプレイヤーから見える情報だけをまとめたもの。他家の手牌は含まない。
@@ -44,7 +46,7 @@ public sealed record PlayerView(
         var me = s.Players[seat];
         var players = s.Players.Select(p => new PublicPlayerInfo(
             p.Seat, p.Score, s.SeatWindOf(p.Seat), p.Hand.Melds.ToList(), p.River.Discards.ToList(),
-            p.IsRiichi, p.Hand.Closed.Count)).ToList();
+            p.IsRiichi, p.Hand.Closed.Count, p.Kita.Count)).ToList();
 
         return new PlayerView(
             seat, me.Hand.Closed.ToList(), me.Hand.Melds.ToList(), me.DrawnTile, me.IsRiichi, players,

@@ -255,7 +255,7 @@ public sealed class BattleClient(IKeyValueStorage storage) : IGameSession, IAsyn
     public bool SoundOn { get; set; } = true;
     public string? Error => _snapshot?.Error;
     public int Seed => _snapshot?.Seed ?? 0;
-    public IReadOnlyList<string> SeatNames => _snapshot?.SeatNames is { Count: 4 } names ? names : GameSession.DefaultSeatNames;
+    public IReadOnlyList<string> SeatNames => _snapshot?.SeatNames is { Count: >= 3 } names ? names : GameSession.DefaultSeatNames;
     public DateTime? Deadline { get; private set; }
     public int TimeLimitSeconds => _snapshot?.TimeLimitSeconds ?? Room?.Settings.TimeLimitSeconds ?? 0;
     public bool WaitingForOthers => _sentReady || (_snapshot?.WaitingForOthers ?? false);

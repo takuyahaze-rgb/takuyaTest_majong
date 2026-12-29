@@ -5,7 +5,7 @@ namespace Mahjong.AI;
 /// <summary>AI で共通に使う計算。</summary>
 public static class AiUtil
 {
-    /// <summary>自分から見えていない牌の残り枚数(34 種)。自分の手牌・全員の河と副露・ドラ表示牌を除く。</summary>
+    /// <summary>自分から見えていない牌の残り枚数(34 種)。自分の手牌・全員の河と副露・抜いた北・ドラ表示牌を除く(3 人打ちで抜いた萬子の 2〜8 は 0)。</summary>
     public static int[] UnseenCounts(PlayerView view)
     {
         var seen = new int[TileKinds.Count];
@@ -15,11 +15,20 @@ public static class AiUtil
             // 鳴かれた牌は副露の側で数えるので、河では数えない
             foreach (var d in p.River) if (!d.IsCalled) seen[d.Tile.Kind]++;
             foreach (var m in p.Melds) foreach (var t in m.Tiles) seen[t.Kind]++;
+            seen[(int)TileKind.North] += p.KitaCount;
         }
         foreach (var t in view.DoraIndicators) seen[t.Kind]++;
-        return seen.Select(s => Math.Max(0, 4 - s)).ToArray();
+        bool sanma = view.Rules.IsSanma;
+        return seen.Select((s, k) => sanma && Wall.IsSanmaRemoved(k) ? 0 : Math.Max(0, 4 - s)).ToArray();
     }
 
+
+    /// <summary>
+    /// 北を抜くか(3 人打ち)。北は抜けば 1 翻になり、手に残しても役にならないので基本は抜く。
+    /// 国士無双に近いときだけは北を残す。
+    /// </summary>
+    public static bool ShouldKita(PlayerView view, TurnOptions o) =>
+        o.CanKita && (view.IsRiichi || Shanten.Kokushi(view.ClosedCounts()) > 2);
     /// <summary>
     /// 受け入れ枚数: 引くと向聴数が下がる牌の、見えていない残り枚数の合計。
     /// </summary>

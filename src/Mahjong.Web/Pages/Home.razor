@@ -127,6 +127,12 @@
 
         <div class="settings">
             <div class="setting">
+                @* 3 人打ちは雀魂準拠(萬子の 2〜8 なし・チーなし・北抜きドラ・持ち点 35000) *@
+                <span class="label">人数</span>
+                <button class="toggle @(players == 4 ? "on" : "")" @onclick="() => players = 4">4人打ち</button>
+                <button class="toggle @(players == 3 ? "on" : "")" @onclick="() => players = 3">3人打ち</button>
+            </div>
+            <div class="setting">
                 <span class="label">長さ</span>
                 <button class="toggle @(length == GameLength.Tonpuu ? "on" : "")" @onclick="() => length = GameLength.Tonpuu">東風戦</button>
                 <button class="toggle @(length == GameLength.Hanchan ? "on" : "")" @onclick="() => length = GameLength.Hanchan">東南戦</button>
@@ -135,7 +141,7 @@
                 @* CPU の強さは管理者が URL(?cpu=…)で決めるので、ここでは表示だけする *@
                 <span class="label">CPU</span>
                 <span class="cpu-levels">
-                    @for (int i = 0; i < CpuSettings.Count; i++)
+                    @for (int i = 0; i < players - 1; i++)
                     {
                         <span>@Play.SeatNames[i + 1] @CpuSettings.ShortName(cpuLevels[i])</span>
                     }
@@ -143,6 +149,10 @@
             </div>
         </div>
 
+        @if (players == 3)
+        {
+            <p class="help">3人打ち(雀魂ルール): 萬子は 1m・9m だけ。チーはできません。北は「北抜き」で横に出すと 1 枚 1 翻のドラになります。持ち点 35000 点、ツモ損あり。</p>
+        }
         <button class="primary big" @onclick="Start" disabled="@(mode == GameMode.Heroine && heroine is null)">対局開始</button>
         <p class="help">捨てたい牌をタップすると持ち上がり、もう一度タップすると捨てます。</p>
         <p class="help fullscreen-guide">対局開始で全画面・横向きになります。iPhone の Safari は上のバー(タブ・URL)を消せないため、共有ボタン →「ホーム画面に追加」から開くと、バーなしの横画面いっぱいで遊べます。</p>
@@ -176,6 +186,7 @@ else
     var call = Play.Call;
     // ドラ(光らせる)と、手牌で選んでいる牌の種類(河・副露・ドラ表示牌で同じ牌を目立たせる)
     var marks = TileMarks.From(view, view.Closed.Where(t => t.Id == selectedId).Select(t => (int?)t.Kind).FirstOrDefault());
+    int n = view.Players.Count;   // 人数(3 人打ちは奥の席を空ける。SeatLayout)
     EnsureAdvice(view, turn, call);
 
     @* ゲーム画面全体(卓・結果・告白)。縦向きのときは CSS で 90° 回して、端末の向きに関係なく横画面で表示する *@
@@ -221,21 +232,22 @@ else
             }
 
             @* ───── 他家の手牌(裏向き)と副露。席ごとに回転させ、画面の上下の真ん中を中心に置く ───── *@
-            @foreach (int seat in new[] { 1, 2, 3 })
+            @for (int seat = 1; seat < n; seat++)
             {
                 var p = view.Players[seat];
                 bool active = Play.CurrentSeat == seat && Play.IsRunning && Play.RoundResult is null;
-                <div class="table-layer hand-layer pos-@seat">
+                <div class="table-layer hand-layer pos-@SeatLayout.Position(seat, n)">
                     <div class="opp-hand">
                         @for (int i = 0; i < p.ClosedTileCount; i++)
                         {
                             <TileImage CssClass="back-tile" />
                         }
                         @foreach (var m in p.Melds) { <MeldView Meld="m" TileClass="opp-meld-tile" Marks="marks" /> }
+                        @for (int k = 0; k < p.KitaCount; k++) { <TileImage Tile="@KitaTile(k)" CssClass="@("opp-meld-tile kita" + marks.SameClass(KitaTile(k)))" Sparkle="true" /> }
                     </div>
                 </div>
                 @* 名札(名前と CPU の強さ)。回さずに読める向きで、手牌の外側に置く。手番の人は光らせる *@
-                <div class="opp-plate pos-@seat @(active ? "active" : "")" title="@(mode == GameMode.Battle ? Play.SeatNames[seat] : $"{Play.SeatNames[seat]}({CpuSettings.ShortName(cpuLevels[seat - 1])})")">
+                <div class="opp-plate pos-@SeatLayout.Position(seat, n) @(active ? "active" : "")" title="@(mode == GameMode.Battle ? Play.SeatNames[seat] : $"{Play.SeatNames[seat]}({CpuSettings.ShortName(cpuLevels[seat - 1])})")">
                     <span class="opp-plate-name">@Play.SeatNames[seat]</span>
                     @if (mode != GameMode.Battle)
                     {
@@ -244,11 +256,11 @@ else
                 </div>
             }
 
-            @* ───── 4 人の河 ───── *@
-            @for (int seat = 0; seat < 4; seat++)
+            @* ───── みんなの河 ───── *@
+            @for (int seat = 0; seat < n; seat++)
             {
                 var p = view.Players[seat];
-                <div class="table-layer pos-@seat">
+                <div class="table-layer pos-@SeatLayout.Position(seat, n)">
                     <div class="river">
                         @foreach (var d in p.River)
                         {
@@ -260,11 +272,11 @@ else
 
             @* ───── 中央: 局・残り枚数・各家の風と点数 ───── *@
             <div class="center-panel">
-                @for (int seat = 0; seat < 4; seat++)
+                @for (int seat = 0; seat < n; seat++)
                 {
                     var p = view.Players[seat];
                     bool active = Play.CurrentSeat == seat && Play.IsRunning && Play.RoundResult is null;
-                    <div class="seat-info pos-@seat">
+                    <div class="seat-info pos-@SeatLayout.Position(seat, n)">
                         <div class="seat-line @(active ? "active" : "")">
                             @if (p.IsRiichi) { <span class="stick"></span> }
                             <span class="wind @(p.SeatWind == TileKind.East ? "dealer" : "")">@Wind(p.SeatWind)</span>
@@ -285,7 +297,7 @@ else
                 <div class="call-popup" @key="@($"call-{call.FromSeat}-{call.Tile.Id}")">
                     <CountdownBar Deadline="Play.Deadline" Seconds="Play.TimeLimitSeconds" BankMs="Play.BankMs" BankSeconds="Play.BankSeconds" SoundOn="Play.SoundOn" />
                     <div class="call-ask">
-                        <span>@Play.SeatNames[call.FromSeat] の@(call.IsChankan ? "加槓" : "打牌")</span>
+                        <span>@Play.SeatNames[call.FromSeat] の@(call.IsChankan ? "加槓" : call.IsKita ? "北抜き" : "打牌")</span>
                         <TileImage Tile="call.Tile" CssClass="ask-tile" />
                     </div>
                     <div class="call-buttons">
@@ -306,9 +318,9 @@ else
                     </div>
                 </div>
             }
-            else if (turn is not null && !riichiMode && (turn.CanTsumo || turn.CanKyuushu || turn.KakanKinds.Count > 0 || turn.AnkanKinds.Count > 0))
+            else if (turn is not null && !riichiMode && (turn.CanTsumo || turn.CanKyuushu || turn.CanKita || turn.KakanKinds.Count > 0 || turn.AnkanKinds.Count > 0))
             {
-                @* 自分の番の槓・ツモ・九種九牌。手牌は隠さないので、牌を捨てれば見送れる *@
+                @* 自分の番の槓・北抜き・ツモ・九種九牌。手牌は隠さないので、牌を捨てれば見送れる *@
                 <div class="call-popup turn" @key="@($"turn-{turn.DrawnTile?.Id}")">
                     <div class="call-buttons">
                         @foreach (int k in turn.AnkanKinds)
@@ -318,6 +330,10 @@ else
                         @foreach (int k in turn.KakanKinds)
                         {
                             <button class="call-btn kan@(Adv(IsAdvised(TurnAction.Kakan(k))))" @onclick="() => Play.Submit(TurnAction.Kakan(k))"><span>加槓</span> <TileImage Tile="@(new Tile(k * 4 + 3))" CssClass="btn-tile" /></button>
+                        }
+                        @if (turn.CanKita)
+                        {
+                            <button class="call-btn kan@(Adv(IsAdvised(TurnAction.Kita())))" @onclick="() => Play.Submit(TurnAction.Kita())"><span>北抜き</span> <TileImage Tile="@KitaTile(0)" CssClass="btn-tile" /></button>
                         }
                         @if (turn.CanKyuushu)
                         {
@@ -364,7 +380,7 @@ else
             </div>
 
             @* ───── 演出(リーチ・鳴き・和了・流局) ───── *@
-            <EffectView Effect="Play.Effect" SoundOn="Play.SoundOn" Voice="voice" />
+            <EffectView Effect="Play.Effect" SoundOn="Play.SoundOn" Voice="voice" PlayerCount="n" />
 
             @* ───── 局が変わったときの演出(牌を積み直して「東2局」) ───── *@
             <RoundIntro @key="@(mode == GameMode.Battle ? $"battle{Battle.GameCount}" : $"local{gameNumber}")" Active="@(Play.RoundResult is null && Play.FinalResult is null)" RoundWind="view.RoundWind" RoundNumber="view.RoundNumber"
@@ -394,10 +410,11 @@ else
                     <TileImage Tile="dt" CssClass="@HandClass(turn, dt)" Sparkle="@marks.IsDora(dt)" OnClick="() => TileTapped(dt)" />
                 }
             </div>
-            @if (view.Melds.Count > 0)
+            @if (view.Melds.Count > 0 || view.Players[0].KitaCount > 0)
             {
                 <div class="my-melds">
                     @foreach (var m in view.Melds) { <MeldView Meld="m" TileClass="my-meld-tile" Marks="marks" /> }
+                    @for (int k = 0; k < view.Players[0].KitaCount; k++) { <TileImage Tile="@KitaTile(k)" CssClass="@("my-meld-tile kita" + marks.SameClass(KitaTile(k)))" Sparkle="true" /> }
                 </div>
             }
         </div>
@@ -440,7 +457,7 @@ else
                     <p>聴牌: @(r.TenpaiSeats.Count == 0 ? "なし" : string.Join("、", r.TenpaiSeats.Select(s => Play.SeatNames[s])))</p>
                 }
                 <table class="scores">
-                    @for (int i = 0; i < 4; i++)
+                    @for (int i = 0; i < r.ScoreDeltas.Count; i++)
                     {
                         int before = Play.ScoresBeforeRound[i];
                         int delta = r.ScoreDeltas[i];
@@ -475,7 +492,7 @@ else
             <div class="dialog">
                 <h2>終局</h2>
                 <table class="scores">
-                    @for (int rank = 0; rank < 4; rank++)
+                    @for (int rank = 0; rank < g.Ranking.Count; rank++)
                     {
                         int seat = g.Ranking[rank];
                         <tr class="@(seat == 0 ? "me" : "")">
@@ -510,6 +527,7 @@ else
 
 @code {
     private GameLength length = GameLength.Tonpuu;
+    private int players = 4;   // 4 人打ち・3 人打ち(開始画面でユーザーが選ぶ)
     private IReadOnlyList<AiLevel> cpuLevels = CpuSettings.Default;   // URL の ?cpu=… で決まる(管理者画面で発行する)
     private int? seed;   // URL の ?seed=… で決まる(管理者画面で決める。無ければ毎回ランダム)
 
@@ -785,6 +803,7 @@ else
             if (t.Type == TurnActionType.Tsumo) return "AI: ツモ!";
             if (t.Type is TurnActionType.Ankan or TurnActionType.Kakan) return "AI: カン";
             if (t.Type == TurnActionType.KyuushuKyuuhai) return "AI: 九種九牌で流す";
+            if (t.Type == TurnActionType.Kita) return "AI: 北を抜く";
             if (t.Tile is Tile tile)
                 return "AI: " + (tile.IsRed ? "赤" : "") + TileKinds.ToDisplay(tile.Kind) + " を切る" + (t.Riichi ? "(リーチ)" : "");
         }
@@ -966,7 +985,7 @@ else
         // ボタンを押したときだけ全画面を試す(ブラウザは操作の直後にしか全画面を許さない)
         if (fromUser) _ = EnterFullscreenAsync(showNotice: false);
         gameNumber++;   // 局の切り替わりの演出を作り直す(「もう一度」で前の対局の局を覚えたままにしない)
-        _ = Session.StartAsync(length, cpuLevels, seed);
+        _ = Session.StartAsync(length, cpuLevels, seed, players);
     }
 
     [Inject] private IJSRuntime JS { get; set; } = default!;
@@ -1053,7 +1072,10 @@ else
         return "";
     }
 
-    private static string SeatPosition(int seat) => seat switch { 1 => "下家", 2 => "対面", 3 => "上家", _ => "" };
+    private string SeatPosition(int seat) => SeatLayout.Name(seat, Play.View?.Players.Count ?? 4);
+
+    /// <summary>抜いた北の絵(何枚目かで ID を変えるだけで、どれも北)。</summary>
+    private static Tile KitaTile(int index) => new((int)TileKind.North * 4 + index % 4);
 
     private string ResultTitle(RoundResult r) => r.Type switch
     {

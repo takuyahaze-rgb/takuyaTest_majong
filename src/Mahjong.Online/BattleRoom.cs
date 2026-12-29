@@ -50,7 +50,8 @@ public sealed class BattleMember(string playerId, string name, int seat)
 {
     public string PlayerId { get; } = playerId;
     public string Name { get; set; } = name;
-    public int Seat { get; } = seat;
+    /// <summary>席(3 人打ちに変えたとき、席 3 の人は空いている席へ移る)。</summary>
+    public int Seat { get; set; } = seat;
     public bool IsHost { get; set; }
     public bool IsConnected { get; set; } = true;
 
@@ -70,7 +71,7 @@ public sealed class BattleMember(string playerId, string name, int seat)
 }
 
 /// <summary>
-/// 対戦の部屋 1 つ。最大 4 人が入り、部屋を作った人が設定を決めて対局を始める。空いた席は CPU が打つ。
+/// 対戦の部屋 1 つ。最大 4 人(3 人打ちは 3 人)が入り、部屋を作った人が設定を決めて対局を始める。空いた席は CPU が打つ。
 /// 対局はサーバー上のエンジンで進め、状態が変わるたびに、人ごとに席を回した画面(BattleSnapshot)を送る。
 /// </summary>
 public sealed class BattleRoom
@@ -142,8 +143,8 @@ public sealed class BattleRoom
             else
             {
                 if (IsPlaying) return new JoinResult(null, "対局中のため入れません。対局が終わるまでお待ちください。");
-                var free = Enumerable.Range(0, 4).Where(s => _members.All(m => m.Seat != s)).ToList();
-                if (free.Count == 0) return new JoinResult(null, "満席です(最大4人)。");
+                var free = Enumerable.Range(0, Settings.PlayerCount).Where(s => _members.All(m => m.Seat != s)).ToList();
+                if (free.Count == 0) return new JoinResult(null, $"満席です(最大{Settings.PlayerCount}人)。");
                 existing = new BattleMember(playerId, name, free[0]) { IsHost = asHost || _members.Count == 0 };
                 _members.Add(existing);
             }
@@ -204,7 +205,16 @@ public sealed class BattleRoom
         {
             Touch();
             if (IsPlaying || !IsHostLocked(playerId)) return false;
-            Settings = settings.Normalize();
+            var next = settings.Normalize();
+            if (next.PlayerCount == 3)
+            {
+                // 3 人打ちにするときは、席 3 の人を空いている席へ移す(4 人そろっていたら 3 人打ちにはできない)
+                var present = _members.Where(m => !m.HasLeft).ToList();
+                if (present.Count > 3) return false;
+                foreach (var m in present.Where(m => m.Seat >= 3))
+                    m.Seat = Enumerable.Range(0, 3).First(s => present.All(x => x.Seat != s));
+            }
+            Settings = next;
         }
         BroadcastRoom();
         return true;
@@ -219,6 +229,10 @@ public sealed class BattleRoom
             if (IsPlaying || !IsHostLocked(playerId)) return false;
             // 前の対局で部屋を出た人の席を空ける
             _members.RemoveAll(m => m.HasLeft || !m.IsConnected);
+            // 3 人打ちで席 3 にいる人(設定を変えたあとに戻ってきた人)は、空いている席へ移す。席が足りなければ始めない
+            if (_members.Count > Settings.PlayerCount) return false;
+            foreach (var m in _members.Where(m => m.Seat >= Settings.PlayerCount).ToList())
+                m.Seat = Enumerable.Range(0, Settings.PlayerCount).First(s => _members.All(x => x.Seat != s));
             IsPlaying = true;
             _cts = new CancellationTokenSource();
             _seed = seed ?? Random.Shared.Next(1, 1_000_000);
@@ -229,9 +243,13 @@ public sealed class BattleRoom
             _finalResult = null;
             _error = null;
             _log.Clear();
+            int n = Settings.PlayerCount;
+            _seatNames = new string[n];
+            _scores = new int[n];
+            _scoresBeforeRound = new int[n];
             int cpuNumber = 0;
-            var agents = new IPlayerAgent[4];
-            for (int seat = 0; seat < 4; seat++)
+            var agents = new IPlayerAgent[n];
+            for (int seat = 0; seat < n; seat++)
             {
                 var member = _members.FirstOrDefault(m => m.Seat == seat);
                 if (member is not null)
@@ -248,7 +266,7 @@ public sealed class BattleRoom
                     _seatNames[seat] = $"CPU{++cpuNumber}";
                 }
             }
-            _engine = new GameEngine(agents, _seed, new RuleSet { Length = Settings.Length }, _calculator);
+            _engine = new GameEngine(agents, _seed, Settings.CreateRules(), _calculator);
             _engine.AddObserver(new RoomObserver(this));
             ShowEffect("battle_start", -1, big: true);
         }
@@ -313,7 +331,7 @@ public sealed class BattleRoom
         {
             var me = _members.FirstOrDefault(m => m.PlayerId == playerId);
             if (me is null) return null;
-            var seats = Enumerable.Range(0, 4).Select(s =>
+            var seats = Enumerable.Range(0, Settings.PlayerCount).Select(s =>
             {
                 var m = _members.FirstOrDefault(x => x.Seat == s && !x.HasLeft);
                 return new SeatInfo(s, m?.Name, m?.IsHost ?? false, m?.IsConnected ?? false, m?.AiSupport ?? false);
@@ -379,13 +397,16 @@ public sealed class BattleRoom
                     AddLog($"{_seatNames[m.Seat]} が{MeldName(m.Meld.Type)}");
                     ShowEffect(m.Meld.Type switch { MeldType.Chi => "chi", MeldType.Pon => "pon", _ => "kan" }, m.Seat);
                     break;
+                case KitaDeclared k:
+                    AddLog($"{_seatNames[k.Seat]} が北抜き");
+                    break;
                 case DoraRevealed:
                     AddLog("新しいドラ");
                     break;
                 case RoundEnded end:
-                    for (int s = 0; s < 4; s++) _endOfRoundViews[s] = PlayerView.Create(_engine!.State, s);
+                    for (int s = 0; s < _engine!.State.PlayerCount; s++) _endOfRoundViews[s] = PlayerView.Create(_engine.State, s);
                     _scoresBeforeRound = _scores.ToArray();
-                    for (int i = 0; i < 4; i++) _scores[i] += end.Result.ScoreDeltas[i];
+                    for (int i = 0; i < end.Result.ScoreDeltas.Count; i++) _scores[i] += end.Result.ScoreDeltas[i];
                     _roundResult = end.Result;
                     _resultReady = false;
                     foreach (var m in _members) m.IsReady = false;
@@ -454,7 +475,7 @@ public sealed class BattleRoom
     private void CaptureViewsLocked()
     {
         if (_engine is null) return;
-        for (int s = 0; s < 4; s++) _views[s] = PlayerView.Create(_engine.State, s);
+        for (int s = 0; s < _engine.State.PlayerCount; s++) _views[s] = PlayerView.Create(_engine.State, s);
         _currentSeat = _engine.State.CurrentSeat;
     }
 
@@ -494,7 +515,7 @@ public sealed class BattleRoom
 
     private BattleSnapshot SnapshotLocked(BattleMember m)
     {
-        var rot = new SeatRotation(m.Seat);
+        var rot = new SeatRotation(m.Seat, _engine?.State.PlayerCount ?? Settings.PlayerCount);
         var view = _roundResult is not null && _endOfRoundViews[m.Seat] is { } end ? end : _views[m.Seat];
         var agent = m.Agent;
         var deadline = agent?.Deadline;

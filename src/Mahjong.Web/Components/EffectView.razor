@@ -8,7 +8,7 @@
 @if (Effect is { } e && fresh)
 {
     <div class="effect-layer" @key="e.Id">
-        <img class="effect @(e.IsBig ? "big" : "") at-@(e.IsBig ? "center" : Position(e.Seat))" src="images/effects/@(e.Name).png" alt="" draggable="false" />
+        <img class="effect @(e.IsBig ? "big" : "") at-@(e.IsBig ? "center" : Position(e.Seat < 0 ? e.Seat : SeatLayout.Position(e.Seat, PlayerCount)))" src="images/effects/@(e.Name).png" alt="" draggable="false" />
     </div>
 }
 
@@ -16,6 +16,9 @@
     [Parameter] public EffectInfo? Effect { get; set; }
 
     [Parameter] public bool SoundOn { get; set; } = true;
+
+    /// <summary>人数(3 人打ちは席 2 を左に出す)。</summary>
+    [Parameter] public int PlayerCount { get; set; } = 4;
 
     /// <summary>掛け声の声の種類(管理者が URL の設定 voice= で決める)。</summary>
     [Parameter] public VoiceStyle Voice { get; set; } = VoiceSettings.Default;
@@ -33,7 +36,7 @@
         if (fresh && SoundOn) Sounds.Play(VoiceSettings.SoundOf(Voice, e.Name));
     }
 
-    /// <summary>鳴き・リーチを出す位置(自分=下、下家=右、対面=上、上家=左)。和了・流局は常に中央。</summary>
+    /// <summary>鳴き・リーチを出す位置(SeatLayout の位置番号。自分=下、下家=右、対面=上、上家=左)。和了・流局は常に中央。</summary>
     private static string Position(int seat) => seat switch
     {
         0 => "bottom",

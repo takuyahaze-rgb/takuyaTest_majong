@@ -81,6 +81,7 @@ public sealed class StrongAgent(StrongAgent.Options options) : IPlayerAgent
     private TurnAction ChooseTurn(PlayerView view, TurnOptions o)
     {
         if (o.CanTsumo) return TurnAction.Tsumo();
+        if (AiUtil.ShouldKita(view, o)) return TurnAction.Kita();
 
         var counts = view.ClosedCounts();
         int melds = view.Melds.Count;
@@ -192,9 +193,10 @@ public sealed class StrongAgent(StrongAgent.Options options) : IPlayerAgent
     /// <summary>手の打点の目安: 手牌と副露のドラ・赤ドラの枚数と、役牌の刻子・対子の数。</summary>
     private static int HandValue(PlayerView view)
     {
-        var doraKinds = view.DoraIndicators.Select(t => TileKinds.DoraFromIndicator(t.Kind)).ToList();
+        var doraKinds = view.DoraIndicators.Select(t => TileKinds.DoraFromIndicator(t.Kind, view.Rules.IsSanma)).ToList();
         var tiles = view.Closed.Concat(view.Melds.SelectMany(m => m.Tiles)).ToList();
         int value = tiles.Sum(t => doraKinds.Count(d => d == t.Kind) + (t.IsRed ? 1 : 0));
+        value += view.Players[view.Seat].KitaCount;   // 抜いた北(3 人打ち)も 1 枚 1 翻
         var counts = view.ClosedCounts();
         for (int k = 27; k < TileKinds.Count; k++)
             if (AiUtil.IsYakuhai(view, k) && (counts[k] >= 2 || view.Melds.Any(m => m.Kind == k && m.Type != MeldType.Chi))) value++;
@@ -299,7 +301,7 @@ public sealed class StrongAgent(StrongAgent.Options options) : IPlayerAgent
     /// <summary>打牌候補を良い順に並べる(向聴数が小さい → 点が高い → 孤立した牌)。</summary>
     public List<Candidate> Evaluate(PlayerView view, IReadOnlyList<Tile> discards, int[] counts, int melds, int[] unseen)
     {
-        var doraKinds = view.DoraIndicators.Select(t => TileKinds.DoraFromIndicator(t.Kind)).ToList();
+        var doraKinds = view.DoraIndicators.Select(t => TileKinds.DoraFromIndicator(t.Kind, view.Rules.IsSanma)).ToList();
         var list = new List<Candidate>();
         // 同じ種類の牌は 1 回だけ評価する(赤ドラは残したいので、通常の牌を優先して候補にする)
         foreach (var tile in discards.OrderBy(t => t.IsRed).GroupBy(t => t.Kind).Select(g => g.First()))

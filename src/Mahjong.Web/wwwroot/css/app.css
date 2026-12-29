@@ -161,6 +161,8 @@ img.tile.back-tile { width: 3.6cqh; }
 img.tile.opp-meld-tile { width: 3.4cqh; }
 .opp-hand .meld { margin-left: 0.8cqh; }
 .meld { display: inline-flex; gap: 0.1cqh; }
+/* 抜いた北(3 人打ち)。副露の右に、少しあけて並べる */
+img.tile.kita { margin-left: 0.4cqh; }
 
 /* 他家の名札(名前と CPU の強さ)。回さずに読める向きで、手牌の外側に置く */
 .opp-plate {

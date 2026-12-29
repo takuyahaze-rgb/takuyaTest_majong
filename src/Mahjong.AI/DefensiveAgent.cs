@@ -22,7 +22,7 @@ public sealed class DefensiveAgent(int foldShanten = 2, int pushLimit = Defensiv
     public override Task<TurnAction> ChooseTurnActionAsync(PlayerView view, TurnOptions o)
     {
         var threats = Threats(view);
-        if (o.CanTsumo || view.IsRiichi || threats.Count == 0) return base.ChooseTurnActionAsync(view, o);
+        if (o.CanTsumo || view.IsRiichi || threats.Count == 0 || AiUtil.ShouldKita(view, o)) return base.ChooseTurnActionAsync(view, o);
 
         var counts = view.ClosedCounts();
         int melds = view.Melds.Count;

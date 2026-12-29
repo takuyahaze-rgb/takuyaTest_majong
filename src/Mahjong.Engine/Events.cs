@@ -23,6 +23,9 @@ public record RiichiAccepted(int Seat) : GameEvent;
 
 public record MeldDeclared(int Seat, Meld Meld) : GameEvent;
 
+/// <summary>北を抜いた(3 人打ちの抜きドラ)。このあと嶺上牌をツモる。</summary>
+public record KitaDeclared(int Seat, Tile Tile) : GameEvent;
+
 public record DoraRevealed(Tile Indicator) : GameEvent;
 
 public record RoundEnded(RoundResult Result) : GameEvent;

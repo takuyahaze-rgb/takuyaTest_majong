@@ -8,19 +8,20 @@ namespace Mahjong.Online;
 /// ブラウザの対局画面は「自分は席 0」として作ってあるので、サーバーは人ごとに回してから送る。
 /// 送る前に、通信に要らない和了形の分解(ScoreResult.Decomposition)も外す。
 /// </summary>
-public readonly struct SeatRotation(int mySeat)
+/// <param name="playerCount">人数(3 人打ちは 3)。</param>
+public readonly struct SeatRotation(int mySeat, int playerCount = 4)
 {
     /// <summary>実際の席 → 受け取る人から見た席。</summary>
-    public int Rel(int seat) => (seat - mySeat + 4) % 4;
+    public int Rel(int seat) => (seat - mySeat + playerCount) % playerCount;
 
     /// <summary>受け取る人から見た席 → 実際の席。</summary>
-    public int Abs(int relSeat) => (relSeat + mySeat) % 4;
+    public int Abs(int relSeat) => (relSeat + mySeat) % playerCount;
 
-    /// <summary>席順の並び(席 0〜3)を、受け取る人から見た順に並べ替える。</summary>
+    /// <summary>席順の並び(席 0〜3。3 人打ちは 0〜2)を、受け取る人から見た順に並べ替える。</summary>
     public IReadOnlyList<T> List<T>(IReadOnlyList<T> bySeat)
     {
         var self = this;
-        return bySeat.Count == 4 ? Enumerable.Range(0, 4).Select(rel => bySeat[self.Abs(rel)]).ToArray() : bySeat;
+        return bySeat.Count == playerCount ? Enumerable.Range(0, playerCount).Select(rel => bySeat[self.Abs(rel)]).ToArray() : bySeat;
     }
 
     public Meld Meld(Meld m) => m with { FromSeat = Rel(m.FromSeat) };

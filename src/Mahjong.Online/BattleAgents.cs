@@ -201,7 +201,7 @@ public sealed class RemotePlayerAgent(BattleRoom room, BattleMember member, IPla
     /// <summary>リーチ中にツモ切りしかできないときの自動ツモ切り(できなければ null)。</summary>
     public static TurnAction? AutoTsumogiri(PlayerView view, TurnOptions options)
     {
-        if (!view.IsRiichi || options.CanTsumo || options.AnkanKinds.Count > 0 || options.KakanKinds.Count > 0) return null;
+        if (!view.IsRiichi || options.CanTsumo || options.CanKita || options.AnkanKinds.Count > 0 || options.KakanKinds.Count > 0) return null;
         if (options.DrawnTile is not Tile drawn || !options.Discards.Any(t => t.Id == drawn.Id)) return null;
         return TurnAction.Discard(drawn);
     }

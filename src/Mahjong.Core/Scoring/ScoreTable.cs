@@ -7,26 +7,27 @@ namespace Mahjong.Core;
 public static class ScoreTable
 {
     /// <param name="yakumanCount">役満の倍数(0 なら通常役)。</param>
-    public static ScoreResult From(int han, int fu, bool isTsumo, bool isDealer, int honba = 0, int yakumanCount = 0)
+    /// <param name="playerCount">人数。3 人打ちはツモ損(北家の分は払われない)で、ロンの本場は 1 本 200 点。</param>
+    public static ScoreResult From(int han, int fu, bool isTsumo, bool isDealer, int honba = 0, int yakumanCount = 0, int playerCount = 4)
     {
         var (basePoints, limitName) = BasePoints(han, fu, yakumanCount);
 
         int ron = 0, fromDealer = 0, fromNonDealer = 0, total;
         if (!isTsumo)
         {
-            ron = RoundUp100(basePoints * (isDealer ? 6 : 4)) + 300 * honba;
+            ron = RoundUp100(basePoints * (isDealer ? 6 : 4)) + 100 * (playerCount - 1) * honba;
             total = ron;
         }
         else if (isDealer)
         {
             fromNonDealer = RoundUp100(basePoints * 2) + 100 * honba;
-            total = fromNonDealer * 3;
+            total = fromNonDealer * (playerCount - 1);
         }
         else
         {
             fromDealer = RoundUp100(basePoints * 2) + 100 * honba;
             fromNonDealer = RoundUp100(basePoints) + 100 * honba;
-            total = fromDealer + fromNonDealer * 2;
+            total = fromDealer + fromNonDealer * (playerCount - 2);
         }
 
         return new ScoreResult

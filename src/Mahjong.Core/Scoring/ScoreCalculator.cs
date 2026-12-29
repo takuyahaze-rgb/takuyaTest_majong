@@ -33,7 +33,7 @@ public sealed class ScoreCalculator
         if (yakuman.Count > 0)
         {
             int count = yakuman.Sum(y => y.Han) / 13;
-            return ScoreTable.From(yakuman.Sum(y => y.Han), 0, ctx.IsTsumo, ctx.IsDealer, ctx.Honba, count)
+            return ScoreTable.From(yakuman.Sum(y => y.Han), 0, ctx.IsTsumo, ctx.IsDealer, ctx.Honba, count, ctx.Rules.PlayerCount)
                 with { Yaku = yakuman, Decomposition = d };
         }
 
@@ -44,10 +44,11 @@ public sealed class ScoreCalculator
         if (dora.Dora > 0) list.Add(new YakuHan("ドラ", dora.Dora));
         if (dora.Red > 0) list.Add(new YakuHan("赤ドラ", dora.Red));
         if (dora.Ura > 0) list.Add(new YakuHan("裏ドラ", dora.Ura));
+        if (dora.Kita > 0) list.Add(new YakuHan("抜きドラ", dora.Kita));
 
         int han = list.Sum(y => y.Han);
         int fu = FuCalculator.Calculate(ctx, d);
-        return ScoreTable.From(han, fu, ctx.IsTsumo, ctx.IsDealer, ctx.Honba)
+        return ScoreTable.From(han, fu, ctx.IsTsumo, ctx.IsDealer, ctx.Honba, 0, ctx.Rules.PlayerCount)
             with { Yaku = list, Decomposition = d };
     }
 

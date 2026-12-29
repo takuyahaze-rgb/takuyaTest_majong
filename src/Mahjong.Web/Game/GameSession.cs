@@ -87,11 +87,11 @@ public sealed class GameSession(AgentFactory factory, ScoreCalculator calculator
     private PlayerView? _endOfRoundView;
 
     /// <summary>全員同じ強さの CPU で対局を始める。</summary>
-    public Task StartAsync(GameLength length, AiLevel cpuLevel, int? seed) =>
-        StartAsync(length, [cpuLevel, cpuLevel, cpuLevel], seed);
+    public Task StartAsync(GameLength length, AiLevel cpuLevel, int? seed, int playerCount = 4) =>
+        StartAsync(length, [cpuLevel, cpuLevel, cpuLevel], seed, playerCount);
 
-    /// <summary>対局を始める。<paramref name="cpuLevels"/> は CPU1〜CPU3(席 1〜3)の強さ。</summary>
-    public async Task StartAsync(GameLength length, IReadOnlyList<AiLevel> cpuLevels, int? seed)
+    /// <summary>対局を始める。<paramref name="cpuLevels"/> は CPU1〜CPU3(席 1〜3)の強さ。<paramref name="playerCount"/> が 3 なら 3 人打ち(CPU1・CPU2 だけ)。</summary>
+    public async Task StartAsync(GameLength length, IReadOnlyList<AiLevel> cpuLevels, int? seed, int playerCount = 4)
     {
         Seed = seed ?? Random.Shared.Next(1, 1_000_000);
         Error = null;
@@ -110,11 +110,12 @@ public sealed class GameSession(AgentFactory factory, ScoreCalculator calculator
         IPlayerAgent[] agents =
         [
             Human,
-            .. Enumerable.Range(1, 3).Select(i => (IPlayerAgent)new CpuAgent(
+            .. Enumerable.Range(1, playerCount - 1).Select(i => (IPlayerAgent)new CpuAgent(
                 factory.Create(cpuLevels[i - 1], Seed + i), _gate, () => CpuDelayMs, _cts.Token)),
         ];
 
-        Engine = new GameEngine(agents, Seed, new RuleSet { Length = length }, calculator);
+        var rules = (playerCount == 3 ? RuleSet.Sanma : RuleSet.Default) with { Length = length };
+        Engine = new GameEngine(agents, Seed, rules, calculator);
         Engine.AddObserver(new DelegateObserver(ev => { if (runId == _runId) OnEvent(ev); }), seat: 0);
         IsRunning = true;
         var token = _cts.Token;
@@ -198,13 +199,16 @@ public sealed class GameSession(AgentFactory factory, ScoreCalculator calculator
                 AddLog($"{SeatNames[m.Seat]} が{MeldName(m.Meld.Type)}");
                 ShowEffect(m.Meld.Type switch { MeldType.Chi => "chi", MeldType.Pon => "pon", _ => "kan" }, m.Seat);
                 break;
+            case KitaDeclared k:
+                AddLog($"{SeatNames[k.Seat]} が北抜き");
+                break;
             case DoraRevealed:
                 AddLog("新しいドラ");
                 break;
             case RoundEnded end:
                 _endOfRoundView = PlayerView.Create(Engine!.State, 0);
                 ScoresBeforeRound = _scores.ToArray();
-                for (int i = 0; i < 4; i++) _scores[i] += end.Result.ScoreDeltas[i];
+                for (int i = 0; i < end.Result.ScoreDeltas.Count; i++) _scores[i] += end.Result.ScoreDeltas[i];
                 RoundResult = end.Result;
                 _gate.Close();   // 「次へ」を押すまで止める
                 ShowRoundEndEffect(end.Result);

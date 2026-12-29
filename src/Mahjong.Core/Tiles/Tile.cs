@@ -76,4 +76,8 @@ public static class TileKinds
         if (indicatorKind <= 30) return 27 + (indicatorKind - 27 + 1) % 4;   // 東→南→西→北→東
         return 31 + (indicatorKind - 31 + 1) % 3;                            // 白→發→中→白
     }
+
+    /// <summary>ドラ表示牌からドラを求める。3 人打ちは萬子が 1m と 9m だけなので、1m の次を 9m とする。</summary>
+    public static int DoraFromIndicator(int indicatorKind, bool sanma) =>
+        sanma && indicatorKind == 0 ? 8 : DoraFromIndicator(indicatorKind);
 }

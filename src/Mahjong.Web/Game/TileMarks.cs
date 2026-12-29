@@ -10,7 +10,7 @@ namespace Mahjong.Web.Game;
 public sealed record TileMarks(IReadOnlySet<int> DoraKinds, int? FocusKind)
 {
     public static TileMarks From(PlayerView view, int? focusKind) =>
-        new(view.DoraIndicators.Select(t => TileKinds.DoraFromIndicator(t.Kind)).ToHashSet(), focusKind);
+        new(view.DoraIndicators.Select(t => TileKinds.DoraFromIndicator(t.Kind, view.Rules.IsSanma)).ToHashSet(), focusKind);
 
     /// <summary>ドラか(表ドラと赤ドラ)。</summary>
     public bool IsDora(Tile t) => t.IsRed || DoraKinds.Contains(t.Kind);

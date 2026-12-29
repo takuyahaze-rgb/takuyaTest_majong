@@ -28,6 +28,9 @@ public sealed record WinContext(
 
     public int Honba { get; init; }
 
+    /// <summary>抜いた北の枚数(3 人打ち)。1 枚 1 翻で、北がドラ・裏ドラならさらに乗る。</summary>
+    public int KitaCount { get; init; }
+
     public RuleSet Rules { get; init; } = RuleSet.Default;
 
     public bool IsDealer => SeatWind == TileKind.East;

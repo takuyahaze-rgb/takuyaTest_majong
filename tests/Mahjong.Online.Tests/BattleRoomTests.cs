@@ -239,6 +239,81 @@ public class BattleRoomTests
         Assert.True(withResult > 0, "和了の結果を含む画面がありませんでした");
     }
 
+
+    // ───── 3 人打ち ─────
+
+    [Fact]
+    public void 三人打ちの部屋は席が3つで_4人目は入れない()
+    {
+        var (room, _) = NewRoom();
+        room.Join("a", "A");
+        Assert.True(room.UpdateSettings("a", new BattleSettings() with { PlayerCount = 3 }));
+        room.Join("b", "B");
+        var c = room.Join("c", "C");
+        Assert.Equal(3, c.Room!.Seats.Count);
+        var d = room.Join("d", "D");
+        Assert.Null(d.Room);
+        Assert.Contains("最大3人", d.Error);
+    }
+
+    [Fact]
+    public void 三人打ちに変えると席3の人は空いた席へ移り_4人いると変えられない()
+    {
+        var (room, _) = NewRoom();
+        foreach (var id in new[] { "a", "b", "c", "d" }) room.Join(id, id);
+        Assert.False(room.UpdateSettings("a", new BattleSettings() with { PlayerCount = 3 }));
+
+        room.Leave("b");   // 席 1 が空く
+        Assert.True(room.UpdateSettings("a", new BattleSettings() with { PlayerCount = 3 }));
+        var d = room.StateFor("d")!;
+        Assert.Equal(1, d.YourSeat);
+        Assert.Equal(["a", "d", "c"], d.Seats.Select(s => s.Name));
+    }
+
+    [Fact]
+    public async Task 三人打ちで最後まで対局でき_JSONにして戻しても同じ内容になる()
+    {
+        var (room, sender) = NewRoom();
+        sender.RecordJson = true;
+        sender.AutoPlay.Add("a");
+        sender.AutoPlay.Add("b");
+        room.Join("a", "A");
+        room.Join("b", "B");
+        room.UpdateSettings("a", new BattleSettings(GameLength.Tonpuu, 0) with { PlayerCount = 3 });
+        Assert.True(room.Start("a", seed: 42));
+        await WaitUntilAsync(() => !room.IsPlaying);
+
+        var final = sender.Snapshots["a"].FinalResult;
+        Assert.NotNull(final);
+        Assert.Equal(105_000, final!.FinalScores.Sum());
+        Assert.Equal(3, final.Ranking.Count);
+        Assert.Equal(["B", "CPU1", "A"], sender.Snapshots["b"].SeatNames);
+        Assert.Null(sender.Snapshots["a"].Error);
+
+        bool sawKita = false;
+        foreach (var json in sender.Json)
+        {
+            var back = JsonSerializer.Deserialize<BattleSnapshot>(json, BattleJson.Options)!;
+            Assert.Equal(json, JsonSerializer.Serialize(back, BattleJson.Options));
+            if (back.View is { } v)
+            {
+                Assert.Equal(3, v.Players.Count);
+                Assert.Equal(3, v.Rules.PlayerCount);
+                sawKita |= v.Players.Any(p => p.KitaCount > 0);
+            }
+        }
+        Assert.True(sawKita, "CPU が北を抜いた画面がありませんでした");
+    }
+
+    [Fact]
+    public void 三人打ちの席の回し方()
+    {
+        var r = new SeatRotation(2, 3);
+        Assert.Equal(0, r.Rel(2));
+        Assert.Equal(1, r.Rel(0));
+        Assert.Equal(2, r.Rel(1));
+        Assert.Equal(["c", "a", "b"], r.List(["a", "b", "c"]));
+    }
     [Fact]
     public void 席の回し方()
     {
