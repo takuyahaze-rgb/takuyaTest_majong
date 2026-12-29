@@ -22,7 +22,7 @@ public static class VoiceSettings
     /// <summary>「ヤクハイ」と読む役(白・發・中・自風牌・場風牌)。</summary>
     private static readonly HashSet<string> YakuhaiIds = ["haku", "hatsu", "chun", "jikaze", "bakaze"];
 
-    /// <summary>ずんだもんで用意してある役の掛け声(ドラ・赤ドラ・裏ドラと、満貫〜トリプル役満の区切りは無い)。</summary>
+    /// <summary>ずんだもんで用意してある役の掛け声(すべての役・ドラ・満貫〜トリプル役満の区切り。ここに無い役は標準の声で読む)。</summary>
     private static readonly HashSet<string> ZundamonYaku =
     [
         "riichi", "ippatsu", "menzen_tsumo", "yakuhai", "tanyao", "pinfu", "iipeikou", "rinshan", "chankan", "haitei", "houtei",
@@ -30,6 +30,9 @@ public static class VoiceSettings
         "honroutou", "shousangen", "honitsu", "ryanpeikou", "junchan", "chinitsu",
         "kokushi", "suuankou", "daisangen", "tsuuiisou", "ryuuiisou", "chinroutou", "chuuren", "shousuushii", "daisuushii",
         "suukantsu", "tenhou", "chiihou", "nagashi_mangan",
+        // ドラと点数の区切りは元の声に無かったので、同じずんだもん(あまあま)で作った(tools/VoiceGen -- --voicevox-make)
+        "dora", "akadora", "uradora",
+        "mangan", "haneman", "baiman", "sanbaiman", "kazoe_yakuman", "yakuman", "double_yakuman", "triple_yakuman",
     ];
 
     /// <summary>選べる声(管理者画面に並べる順)。</summary>

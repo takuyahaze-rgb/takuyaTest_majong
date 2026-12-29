@@ -29,6 +29,10 @@ static class Voicevox
         ("ダイサンゲン", "daisangen"), ("ツーイーソー", "tsuuiisou"), ("リューイーソー", "ryuuiisou"), ("チンロウトウ", "chinroutou"),
         ("チューレンポウトウ", "chuuren"), ("ショウスーシー", "shousuushii"), ("ダイスーシー", "daisuushii"), ("スーカンツ", "suukantsu"),
         ("テンホウ", "tenhou"), ("チーホウ", "chiihou"), ("ナガシマンガン", "nagashi_mangan"),
+        // ドラと点数の区切りは、元の声に無かったので -- --voicevox-make で作った(VoicevoxMake.cs)
+        ("ドラ", "dora"), ("アカドラ", "akadora"), ("ウラドラ", "uradora"),
+        ("マンガン", "mangan"), ("ハネマン", "haneman"), ("バイマン", "baiman"), ("サンバイマン", "sanbaiman"),
+        ("カゾエヤクマン", "kazoe_yakuman"), ("ヤクマン", "yakuman"), ("ダブルヤクマン", "double_yakuman"), ("トリプルヤクマン", "triple_yakuman"),
     ];
 
     public static void Copy(string repoRoot, string soundsDir)

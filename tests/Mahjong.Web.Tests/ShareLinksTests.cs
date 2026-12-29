@@ -243,14 +243,17 @@ public class VoiceSettingsTests
     }
 
     [Fact]
-    public void ずんだもんの役の掛け声は役牌をまとめて読み無い役は標準にする()
+    public void ずんだもんの役の掛け声は役牌をまとめて読みドラや満貫もずんだもんで読む()
     {
         var zundamon = VoiceSettings.Parse("zundamon");
         Assert.Equal("sounds/voices/zundamon/yaku/tanyao.wav", VoiceSettings.YakuSoundOf(zundamon, YakuEffects.Find("断么九")!));
         Assert.Equal("sounds/voices/zundamon/yaku/yakuhai.wav", VoiceSettings.YakuSoundOf(zundamon, YakuEffects.Find("役牌 白")!));
         Assert.Equal("sounds/voices/zundamon/yaku/yakuhai.wav", VoiceSettings.YakuSoundOf(zundamon, YakuEffects.Find("場風牌")!));
-        Assert.Equal("sounds/yaku/dora.wav", VoiceSettings.YakuSoundOf(zundamon, YakuEffects.Find("ドラ")!));
-        Assert.Equal("sounds/yaku/mangan.wav", VoiceSettings.YakuSoundOf(zundamon, YakuEffects.Find("満貫")!));
+        Assert.Equal("sounds/voices/zundamon/yaku/dora.wav", VoiceSettings.YakuSoundOf(zundamon, YakuEffects.Find("ドラ")!));
+        Assert.Equal("sounds/voices/zundamon/yaku/uradora.wav", VoiceSettings.YakuSoundOf(zundamon, YakuEffects.Find("裏ドラ")!));
+        Assert.Equal("sounds/voices/zundamon/yaku/mangan.wav", VoiceSettings.YakuSoundOf(zundamon, YakuEffects.Find("満貫")!));
+        // ずんだもんの声はすべての役・ドラ・区切りにある(標準の声に戻るものが無い)
+        Assert.All(YakuEffects.All, y => Assert.StartsWith("sounds/voices/zundamon/yaku/", VoiceSettings.YakuSoundOf(zundamon, y)));
         Assert.Equal("sounds/yaku/tanyao.wav", VoiceSettings.YakuSoundOf(VoiceSettings.Standard, YakuEffects.Find("断么九")!));
     }
 

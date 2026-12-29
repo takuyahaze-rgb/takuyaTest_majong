@@ -89,7 +89,7 @@
                 var vv = v;   // ラムダ式で使うため写しておく
                 <button class="toggle @(yakuVoice.Id == vv.Id ? "on" : "")" @onclick="() => SetYakuVoice(vv)">@vv.Name</button>
             }
-            <span class="hint">和了したときの役の読み上げの声です(掛け声とは別に選べます)。押すと「タンヤオ」の声で試聴できます。ずんだもんの声が無いドラ・満貫などは、標準の声で読みます。</span>
+            <span class="hint">和了したときの役の読み上げの声です(掛け声とは別に選べます)。押すと「タンヤオ」の声で試聴できます。</span>
             @if (yakuPreviewCount > 0)
             {
                 <audio @key="yakuPreviewCount" src="@YakuPreview" autoplay></audio>

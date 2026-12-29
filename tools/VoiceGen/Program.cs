@@ -19,6 +19,13 @@ string outDir = args.FirstOrDefault(a => !a.StartsWith("--"))
     ?? Path.Combine(FindRepoRoot(), "src", "Mahjong.Web", "wwwroot", "sounds");
 Directory.CreateDirectory(outDir);
 
+// --voicevox-make を付けると、起動している VOICEVOX で足りない役の声(ドラ・満貫など)を作って素材フォルダに置く(VoicevoxMake.cs)
+if (args.Contains("--voicevox-make"))
+{
+    await VoicevoxMake.MakeAsync(FindRepoRoot());
+    return;
+}
+
 // --voicevox を付けると、VOICEVOX で作った声(ずんだもん・四国めたん。素材フォルダ)を、前後の無音を削ってアプリに写すだけにする(Voicevox.cs)
 if (args.Contains("--voicevox"))
 {
