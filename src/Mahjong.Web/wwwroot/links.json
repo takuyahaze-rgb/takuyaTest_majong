@@ -53,6 +53,12 @@
       "createdAt": "2026-12-30T03:12:45.423+09:00",
       "enabled": true,
       "query": "modes=normal,battle"
+    },
+    {
+      "id": "dsmfz8pa6j",
+      "createdAt": "2026-12-30T03:49:10.367+09:00",
+      "enabled": true,
+      "query": "modes=normal,battle"
     }
   ]
 }
