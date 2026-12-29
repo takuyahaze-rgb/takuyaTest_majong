@@ -31,6 +31,14 @@ public sealed record ShareLinkList(IReadOnlyList<ShareLink> Links)
     /// <summary>その URL の有効・無効を変える。</summary>
     public ShareLinkList SetEnabled(string id, bool enabled) =>
         new(Links.Select(l => l.Id == id ? l with { Enabled = enabled } : l).ToArray());
+
+    /// <summary>その URL で告白済みにする女の子を変える(ほかの設定はそのまま)。</summary>
+    public ShareLinkList SetConfessed(string id, IEnumerable<string> heroineIds) =>
+        new(Links.Select(l => l.Id == id ? ShareLinks.WithConfessed(l, heroineIds) : l).ToArray());
+
+    /// <summary>その URL で決める好感度を変える(ほかの設定はそのまま)。</summary>
+    public ShareLinkList SetHearts(string id, IReadOnlyDictionary<string, int> hearts) =>
+        new(Links.Select(l => l.Id == id ? ShareLinks.WithHearts(l, hearts) : l).ToArray());
 }
 
 /// <summary>開いた URL を確かめた結果。</summary>
@@ -142,6 +150,32 @@ public static class ShareLinks
     /// <summary>設定の中のシード(無ければ null)。</summary>
     public static int? SeedOf(ShareLink link) =>
         int.TryParse(HttpUtility.ParseQueryString(link.Query)["seed"], out int s) ? s : null;
+
+    /// <summary>設定の中の、告白済みにする女の子。</summary>
+    public static IReadOnlyList<string> ConfessedOf(ShareLink link) =>
+        GameModes.ParseConfessed(HttpUtility.ParseQueryString(link.Query)["confessed"]);
+
+    /// <summary>告白済みにする女の子だけを変えた URL(ほかの設定は並びも含めてそのまま)。</summary>
+    public static ShareLink WithConfessed(ShareLink link, IEnumerable<string> heroineIds) =>
+        WithSetting(link, "confessed", GameModes.ToConfessedQuery(heroineIds));
+
+    /// <summary>設定の中の、女の子ごとの好感度(決めていない子は入らない)。</summary>
+    public static IReadOnlyDictionary<string, int> HeartsOf(ShareLink link) =>
+        GameModes.ParseHearts(HttpUtility.ParseQueryString(link.Query)["hearts"]);
+
+    /// <summary>好感度だけを変えた URL。</summary>
+    public static ShareLink WithHearts(ShareLink link, IReadOnlyDictionary<string, int> hearts) =>
+        WithSetting(link, "hearts", GameModes.ToHeartsQuery(hearts));
+
+    /// <summary>設定の 1 つ(key=…)だけを置き換える。値が空なら外す。ほかの設定は並びも含めてそのまま。</summary>
+    private static ShareLink WithSetting(ShareLink link, string key, string value)
+    {
+        var parts = link.Query.Split('&', StringSplitOptions.RemoveEmptyEntries)
+            .Where(p => !p.StartsWith(key + "=", StringComparison.OrdinalIgnoreCase))
+            .ToList();
+        if (value.Length > 0) parts.Add($"{key}={value}");
+        return link with { Query = string.Join("&", parts) };
+    }
 
     public static string ToJson(ShareLinkList list) => JsonSerializer.Serialize(list, JsonOptions) + "\n";
 

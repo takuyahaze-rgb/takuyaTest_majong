@@ -93,8 +93,43 @@ public sealed class AffectionStore(IKeyValueStorage storage)
         else await storage.SetAsync(KeyPrefix + heroineId, hearts.ToString());
     }
 
-    /// <summary>もう告白されたか(告白されると特別な画像が見られる)。</summary>
-    public bool IsConfessed(string heroineId) => _confessed.Contains(heroineId);
+    /// <summary>
+    /// 告白済みか。この端末で告白された子と、管理者が URL の設定(confessed=…)で告白済みにした子。
+    /// </summary>
+    public bool IsConfessed(string heroineId) => _confessed.Contains(heroineId) || _granted.Contains(heroineId);
+
+    /// <summary>この端末で告白されたか(管理者画面の「この端末の好感度」に出す)。</summary>
+    public bool IsConfessedOnDevice(string heroineId) => _confessed.Contains(heroineId);
+
+    /// <summary>管理者が URL の設定で告白済みにした子(端末には保存しない。URL から外せば告白前に戻る)。</summary>
+    private readonly HashSet<string> _granted = new();
+
+    private const string UrlHeartsPrefix = "mahjong.affection.url.";
+
+    /// <summary>
+    /// 管理者が URL の設定(hearts=…)で決めた好感度を、この端末に入れる。
+    /// 管理者が値を変えたとき(と、初めて開いたとき)だけ 1 回入れ、そのあとは遊んだ分だけ増える
+    /// (毎回入れ直すと、和了して増えた分が開き直すたびに戻ってしまうため)。
+    /// どの値を入れたかは、URL の ID と一緒に覚えておく(<paramref name="linkKey"/>)。
+    /// </summary>
+    public async Task ApplyUrlHeartsAsync(string linkKey, IReadOnlyDictionary<string, int> hearts)
+    {
+        foreach (var (id, n) in hearts)
+        {
+            if (HeroineCatalog.Find(id) is not { } h) continue;
+            string marker = $"{linkKey}:{n}";
+            if (await storage.GetAsync(UrlHeartsPrefix + h.Id) == marker) continue;
+            await SetHeartsAsync(h.Id, n);
+            await storage.SetAsync(UrlHeartsPrefix + h.Id, marker);
+        }
+    }
+
+    /// <summary>開いた URL の設定で告白済みにする子を決める。</summary>
+    public void SetGranted(IEnumerable<string> heroineIds)
+    {
+        _granted.Clear();
+        foreach (var id in heroineIds) if (HeroineCatalog.Find(id) is { } h) _granted.Add(h.Id);
+    }
 
     /// <summary>
     /// 自分が和了した局で、告白の場面を出すべきか。
@@ -123,6 +158,7 @@ public sealed class AffectionStore(IKeyValueStorage storage)
         {
             await SetHeartsAsync(h.Id, 0);
             await ResetConfessionAsync(h.Id);
+            await storage.RemoveAsync(UrlHeartsPrefix + h.Id);   // 次に開いたとき、URL の好感度をもう一度入れる
         }
     }
 

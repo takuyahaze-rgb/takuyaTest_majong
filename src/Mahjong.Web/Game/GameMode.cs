@@ -80,7 +80,8 @@ public static class GameModes
     /// 2 つ以上なら ?modes=normal,heroine,battle(開くとモード選択画面が出る)にする。
     /// </summary>
     public static string ShareUrl(string baseUri, IEnumerable<GameMode> modes, IReadOnlyList<Mahjong.AI.AiLevel>? cpuLevels = null, TableStyle? table = null,
-        Mahjong.AI.AiLevel? autoLevel = null, int? seed = null)
+        Mahjong.AI.AiLevel? autoLevel = null, int? seed = null, IEnumerable<string>? confessed = null,
+        IReadOnlyDictionary<string, int>? hearts = null)
     {
         var set = modes.ToHashSet();
         var list = All.Where(set.Contains).ToList();
@@ -94,6 +95,10 @@ public static class GameModes
         if (table is not null && !TableSettings.IsDefault(table)) query.Add($"table={table.Id}");
         if (autoLevel is { } lv && lv != DefaultAutoLevel) query.Add($"autolv={(int)lv}");
         if (seed is { } s) query.Add($"seed={s}");
+        // 告白済みにする女の子(ヒロインモードがあるときだけ)
+        if (list.Contains(GameMode.Heroine) && ToConfessedQuery(confessed) is { Length: > 0 } c) query.Add($"confessed={c}");
+        // 好感度(ハートの数)を決める女の子(ヒロインモードがあるときだけ)
+        if (list.Contains(GameMode.Heroine) && ToHeartsQuery(hearts) is { Length: > 0 } hq) query.Add($"hearts={hq}");
         return query.Count == 0 ? baseUri : $"{baseUri}?{string.Join("&", query)}";
     }
 
@@ -137,6 +142,41 @@ public static class GameModes
             .ToList();
         if (mode is { } m) parts.Add($"mode={ToQuery(m)}");
         return u.GetLeftPart(UriPartial.Path) + (parts.Count > 0 ? "?" + string.Join("&", parts) : "");
+    }
+
+
+    /// <summary>告白済みにする女の子を URL の confessed= の値にする(知っている子だけ、紹介の順に並べる)。</summary>
+    public static string ToConfessedQuery(IEnumerable<string>? heroineIds)
+    {
+        var set = (heroineIds ?? []).ToHashSet();
+        return string.Join(",", HeroineCatalog.All.Where(h => set.Contains(h.Id)).Select(h => h.Id));
+    }
+
+    /// <summary>URL の confessed= の値から、告白済みにする女の子を読む(知らない ID は無視)。</summary>
+    public static IReadOnlyList<string> ParseConfessed(string? value)
+    {
+        var set = (value ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToHashSet();
+        return HeroineCatalog.All.Where(h => set.Contains(h.Id)).Select(h => h.Id).ToArray();
+    }
+
+
+    /// <summary>好感度を決める女の子を URL の hearts= の値にする(例: rena:3,miu:5。知っている子だけ、紹介の順。0〜5 に収める)。</summary>
+    public static string ToHeartsQuery(IReadOnlyDictionary<string, int>? hearts) =>
+        hearts is null ? "" : string.Join(",", HeroineCatalog.All
+            .Where(h => hearts.ContainsKey(h.Id))
+            .Select(h => $"{h.Id}:{Math.Clamp(hearts[h.Id], 0, Heroine.MaxHearts)}"));
+
+    /// <summary>URL の hearts= の値から、女の子ごとの好感度を読む(知らない ID・数でないものは無視)。</summary>
+    public static IReadOnlyDictionary<string, int> ParseHearts(string? value)
+    {
+        var result = new Dictionary<string, int>();
+        foreach (var part in (value ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            var kv = part.Split(':');
+            if (kv.Length == 2 && HeroineCatalog.Find(kv[0].Trim()) is { } h && int.TryParse(kv[1], out int n))
+                result[h.Id] = Math.Clamp(n, 0, Heroine.MaxHearts);
+        }
+        return result;
     }
 
     /// <summary>オート(AI が代わりに打つ)の強さの既定値。</summary>

@@ -542,6 +542,8 @@ else
         // 対戦の招待 URL(&room=…)で開いた人は、対戦モードだけ遊ぶ
         if (query["room"] is not null && allowedModes.Contains(GameMode.Battle)) allowedModes = [GameMode.Battle];
         cpuLevels = CpuSettings.Parse(query["cpu"]);
+        // 管理者が URL の設定で告白済みにした女の子(どの端末で開いても告白済みとして扱う。端末には保存しない)
+        Affection.SetGranted(GameModes.ParseConfessed(query["confessed"]));
         table = TableSettings.Parse(query["table"]);
         // オート(AI が代わりに打つ)の強さ。管理者画面で決めて URL の ?autolv=1〜5 に入れる(既定は Lv5)
         autoLevel = GameModes.ParseAutoLevel(query["autolv"]);
@@ -598,6 +600,8 @@ else
         if (mode == GameMode.Heroine)
         {
             await Affection.LoadAsync();
+            // 管理者が URL の設定で決めた好感度を入れる(値が変わったときだけ。そのあとは遊んだ分増える)
+            await Affection.ApplyUrlHeartsAsync(query["t"] ?? "", GameModes.ParseHearts(query["hearts"]));
             // 前回選んだ子を選んでおく(&heroine=ID でも指定できる)
             heroine = HeroineCatalog.Find(query["heroine"]) ?? HeroineCatalog.Find(Affection.SelectedId);
             startBackground = HeroinePictures.Pick(HeroinePictures.Backgrounds);

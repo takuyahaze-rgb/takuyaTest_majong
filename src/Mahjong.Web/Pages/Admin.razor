@@ -18,7 +18,7 @@
     <p class="sub">遊べるモード・CPU の強さ・雀卓・オート(AI が代わりに打つ)の強さ・シードを選び、URL を発行して送ってください。遊ぶ人はこれらを変えられません。</p>
 
     @{
-        string settingsUrl = GameModes.ShareUrl(Nav.BaseUri, modes, cpuLevels, table, autoLevel, Seed);
+        string settingsUrl = GameModes.ShareUrl(Nav.BaseUri, modes, cpuLevels, table, autoLevel, Seed, confessed, hearts);
         bool hasCpu = modes.Any(m => m != GameMode.Battle);
     }
     <section class="mode-card">
@@ -77,6 +77,15 @@
                         @onclick="() => SetAutoLevel(level)">@CpuSettings.ShortName(level)</button>
             }
         </div>
+        @if (modes.Contains(GameMode.Heroine))
+        {
+            <div class="cpu-row">
+                <span class="cpu-name" title="この URL を開いた人は、どの端末でもこの設定になる">ヒロイン</span>
+                <span class="hint">女の子ごとに、この URL を開いた人の好感度(ハートの数)と告白済み(アルバムで特別な画像を見られる)を決められます。どの端末で開いても同じになります。好感度は、開いたときに一度だけ入り、そのあとは遊んだ分だけ増えます(あとで URL 管理で数を変えると、次に開いたときにその数になります)。告白済みは、外すと告白前に戻ります(その端末で実際に告白されていれば、告白済みのまま)。</span>
+            </div>
+            <HeroineUrlSettings Confessed="confessed" Hearts="hearts"
+                                OnToggleConfessed="ToggleConfessed" OnSetHearts="SetUrlHearts" />
+        }
         <div class="cpu-row">
             <span class="cpu-name" title="牌山の並びを決める数。同じシードなら同じ配牌・ツモになる">シード</span>
             <input class="seed-input" type="number" placeholder="空欄ならランダム" @bind="seedText" @bind:event="oninput" @bind:after="() => copied = false" />
@@ -110,7 +119,8 @@
     <section class="mode-card">
         <h2>この端末の好感度</h2>
         <p>好感度は遊んだ端末(ブラウザ)ごとに保存されます。ここで変えられるのは、この端末の分だけです。
-           ハートを5個にして和了すると告白の場面が出ます(告白済みなら出ません。「告白を戻す」で未告白に戻せます)。</p>
+           ハートを5個にして和了すると告白の場面が出ます(告白済みなら出ません。「告白を戻す」で未告白に戻せます)。
+           ほかの端末(スマホや、URL を送った人)の好感度・告白済みを決めたいときは、上の「ヒロイン」の設定で URL に入れてください。</p>
         <ul class="affection-list">
             @foreach (var h in HeroineCatalog.All)
             {
@@ -120,7 +130,7 @@
                     <button class="step" disabled="@(hearts <= 0)" @onclick="() => SetHeartsAsync(h, hearts - 1)">−</button>
                     <HeartMeter Hearts="hearts" />
                     <button class="step" disabled="@(hearts >= Heroine.MaxHearts)" @onclick="() => SetHeartsAsync(h, hearts + 1)">+</button>
-                    @if (Affection.IsConfessed(h.Id))
+                    @if (Affection.IsConfessedOnDevice(h.Id))
                     {
                         <span class="confessed">💌 告白済み</span>
                         <button @onclick="() => ResetConfessionAsync(h)">告白を戻す</button>
@@ -177,7 +187,28 @@
         copied = false;   // URL が変わったので「コピーしました」を消す
     }
 
-    private void SetAutoLevel(Mahjong.AI.AiLevel level)
+    // URL を開いた人を告白済みにする女の子(最初はなし)
+    private readonly HashSet<string> confessed = [];
+
+    // URL を開いた人の好感度を決める女の子と、そのハートの数(最初はどの子も決めない)
+    private readonly Dictionary<string, int> hearts = new();
+
+    private void SetUrlHearts((string Id, int? Hearts) value)
+    {
+        if (value.Hearts is { } n) hearts[value.Id] = n;
+        else hearts.Remove(value.Id);
+        copied = false;
+    }
+
+    private void ToggleConfessed(
+string heroineId)
+    {
+        if (!confessed.Remove(heroineId)) confessed.Add(heroineId);
+        copied = false;
+    }
+
+    private void SetAutoLevel(
+Mahjong.AI.AiLevel level)
     {
         autoLevel = level;
         copied = false;

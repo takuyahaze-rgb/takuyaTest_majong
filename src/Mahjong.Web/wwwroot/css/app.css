@@ -1140,3 +1140,10 @@ a.admin-nav { color: var(--accent); font-weight: bold; }
 .link-list input.memo, .admin textarea.memo-import { font: inherit; padding: 6px 8px; border-radius: 6px; border: none; width: 100%; box-sizing: border-box; }
 .admin textarea.memo-import { display: block; margin: 8px 0; }
 .token-steps { font-size: 0.9rem; line-height: 1.6; padding-left: 1.4em; }
+
+/* ───── URL で決めるヒロインの好感度・告白済み ───── */
+.heroine-url-settings { display: flex; flex-direction: column; gap: 6px; margin: 6px 0 12px; }
+.heroine-url-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.heroine-url-row .name { width: 7em; font-weight: bold; }
+.heroine-url-row select { font: inherit; padding: 4px 6px; border-radius: 6px; }
+.link-list details.link-heroines summary { cursor: pointer; font-size: 0.85rem; opacity: 0.9; }

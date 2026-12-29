@@ -1,0 +1,41 @@
+@* 発行する URL で、女の子ごとに好感度(ハートの数)と告白済みを決める(管理者画面・URL 管理画面で使う)。
+   この URL を開いた人は、どの端末でもこの設定になる。 *@
+@using Mahjong.Web.Game
+
+<div class="heroine-url-settings">
+    @foreach (var h in HeroineCatalog.All)
+    {
+        var hh = h;   // ラムダ式で使うため写しておく
+        int? hearts = Hearts.TryGetValue(hh.Id, out int n) ? n : null;
+        <div class="heroine-url-row">
+            <span class="name" style="color:@hh.Color">@hh.Name</span>
+            <select disabled="@Disabled" @onchange="e => OnSetHearts.InvokeAsync((hh.Id, ParseHearts(e.Value)))">
+                <option value="" selected="@(hearts is null)">ハート: 変えない</option>
+                @for (int i = 0; i <= Heroine.MaxHearts; i++)
+                {
+                    <option value="@i" selected="@(hearts == i)">ハート @i 個</option>
+                }
+            </select>
+            <button class="toggle @(Confessed.Contains(hh.Id) ? "on" : "")" disabled="@Disabled"
+                    @onclick="() => OnToggleConfessed.InvokeAsync(hh.Id)">💌 告白済み</button>
+        </div>
+    }
+</div>
+
+@code {
+    /// <summary>告白済みにする女の子。</summary>
+    [Parameter] public IReadOnlyCollection<string> Confessed { get; set; } = [];
+
+    /// <summary>好感度を決める女の子と、そのハートの数(決めない子は入らない)。</summary>
+    [Parameter] public IReadOnlyDictionary<string, int> Hearts { get; set; } = new Dictionary<string, int>();
+
+    [Parameter] public bool Disabled { get; set; }
+
+    /// <summary>告白済みを付け外しした(女の子の ID)。</summary>
+    [Parameter] public EventCallback<string> OnToggleConfessed { get; set; }
+
+    /// <summary>好感度を選んだ(女の子の ID と、ハートの数。null は「変えない」)。</summary>
+    [Parameter] public EventCallback<(string Id, int? Hearts)> OnSetHearts { get; set; }
+
+    private static int? ParseHearts(object? value) => int.TryParse(value?.ToString(), out int n) ? n : null;
+}

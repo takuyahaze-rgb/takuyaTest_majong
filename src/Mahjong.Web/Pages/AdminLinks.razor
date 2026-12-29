@@ -1,5 +1,6 @@
 @page "/admin/links"
 @using Mahjong.Web.Game
+@using Mahjong.Web.Components
 @inject NavigationManager Nav
 @inject IJSRuntime JS
 @inject HttpClient Http
@@ -48,6 +49,14 @@
                         <input class="memo" placeholder="メモ(誰に送ったか)" maxlength="100" value="@Memos.Get(l.Id)"
                                @onchange="e => SaveMemoAsync(l, e.Value?.ToString() ?? string.Empty)" />
                         <div class="link-settings">@Summary(l)</div>
+                        @if (ShareLinks.ModesOf(l).Contains(GameMode.Heroine))
+                        {
+                            <details class="link-heroines">
+                                <summary>ヒロインの好感度・告白済み(この URL を開いた人)</summary>
+                                <HeroineUrlSettings Confessed="ShareLinks.ConfessedOf(l)" Hearts="ShareLinks.HeartsOf(l)" Disabled="@(busy || !Repo.HasToken)"
+                                                    OnToggleConfessed="id => ToggleConfessedAsync(l, id)" OnSetHearts="v => SetHeartsAsync(l, v)" />
+                            </details>
+                        }
                         <div class="url-row">
                             <input readonly value="@url" />
                             <button @onclick="() => CopyAsync(l.Id, url)">@(copiedId == l.Id ? "コピーしました" : "コピー")</button>
@@ -163,7 +172,46 @@
         }
     }
 
-    private async Task SaveMemoAsync(ShareLink link, string memo)
+    /// <summary>その URL で告白済みにする女の子を付け外しする。</summary>
+    private Task ToggleConfessedAsync(ShareLink link, string heroineId)
+    {
+        var ids = ShareLinks.ConfessedOf(link).ToHashSet();
+        if (!ids.Remove(heroineId)) ids.Add(heroineId);
+        return ChangeAsync(list => list.SetConfessed(link.Id, ids), $"URL の告白済みを変える({link.Id})");
+    }
+
+    /// <summary>その URL で決める好感度を変える(null は「変えない」)。</summary>
+    private Task SetHeartsAsync(ShareLink link, (string Id, int? Hearts) value)
+    {
+        var hearts = ShareLinks.HeartsOf(link).ToDictionary(kv => kv.Key, kv => kv.Value);
+        if (value.Hearts is { } n) hearts[value.Id] = n;
+        else hearts.Remove(value.Id);
+        return ChangeAsync(list => list.SetHearts(link.Id, hearts), $"URL の好感度を変える({link.Id})");
+    }
+
+    /// <summary>一覧を書き換えて GitHub に保存する。</summary>
+    private async Task ChangeAsync(Func<ShareLinkList, ShareLinkList> change, string commitMessage)
+    {
+        busy = true;
+        message = null;
+        try
+        {
+            links = await Repo.UpdateAsync(change, commitMessage);
+            message = "保存しました。数分で反映されます。";
+            messageIsError = false;
+        }
+        catch (Exception ex) when (ex is GitHubException or HttpRequestException)
+        {
+            ShowError(ex);
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private async Task SaveMemoAsync(
+ShareLink link, string memo)
     {
         await Memos.SetAsync(link.Id, memo);
         message = "メモを保存しました(この端末だけ)。";
@@ -183,11 +231,16 @@
         messageIsError = true;
     }
 
-    /// <summary>その URL の設定(遊べるモード・シード)を短く。</summary>
+    /// <summary>その URL の設定(遊べるモード・シード・好感度・告白済み)を短く。</summary>
     private static string Summary(ShareLink link)
     {
-        string modes = string.Join("・", ShareLinks.ModesOf(link).Select(GameModes.DisplayName));
-        return ShareLinks.SeedOf(link) is { } seed ? $"{modes} / シード {seed}" : modes;
+        var parts = new List<string> { string.Join("・", ShareLinks.ModesOf(link).Select(GameModes.DisplayName)) };
+        if (ShareLinks.SeedOf(link) is { } seed) parts.Add($"シード {seed}");
+        var hearts = ShareLinks.HeartsOf(link);
+        if (hearts.Count > 0) parts.Add("ハート " + string.Join("・", hearts.Select(kv => $"{HeroineCatalog.Find(kv.Key)?.Name} {kv.Value}")));
+        var confessed = ShareLinks.ConfessedOf(link);
+        if (confessed.Count > 0) parts.Add("告白済み " + string.Join("・", confessed.Select(id => HeroineCatalog.Find(id)?.Name)));
+        return string.Join(" / ", parts);
     }
 
     private async Task CopyAsync(string id, string url)
