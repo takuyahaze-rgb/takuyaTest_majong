@@ -1,6 +1,7 @@
 // 麻雀 Web 版の掛け声 WAV を作るツール。
 // Windows の日本語音声合成(Haruka)で掛け声を読み上げ、短い効果音と重ねて
 // src/Mahjong.Web/wwwroot/sounds/*.wav に書き出す。
+// すべての役の掛け声も sounds/yaku/ に書き出す。
 // ヒロインの告白セリフ・自己紹介・選んだときのセリフも書き出す(Confession.cs)。
 //
 // 使い方(麻雀フォルダで): dotnet run --project tools/VoiceGen
@@ -8,6 +9,7 @@
 
 using System.Speech.AudioFormat;
 using System.Speech.Synthesis;
+using Mahjong.Web.Game;
 
 const int SampleRate = 22050;
 
@@ -17,7 +19,7 @@ string outDir = args.Length > 0
 Directory.CreateDirectory(outDir);
 
 // (ファイル名, 読み上げる文字, 効果音の種類)
-(string Name, string Text, Sfx Sfx)[] voices =
+(string Name, string Text, Sfx Sfx)[] calls =
 [
     ("riichi", "リーチ", Sfx.Riichi),
     ("chi", "チー", Sfx.Call),
@@ -37,7 +39,18 @@ var japanese = synth.GetInstalledVoices()
 synth.SelectVoice(japanese.Name);
 Console.WriteLine($"ボイス: {japanese.Name}");
 
-foreach (var (name, text, sfx) in voices)
+// 役の掛け声(sounds/yaku/{ID}.wav)。役の一覧と読み方は Mahjong.Web の YakuEffects.cs。効果音は役の格で変える
+var voices = calls.Select(c => (Path: Path.Combine(outDir, c.Name + ".wav"), c.Text, c.Sfx))
+    .Concat(YakuEffects.All.Select(e => (Path: Path.Combine(outDir, "yaku", e.Id + ".wav"), Text: e.Reading, Sfx: e.Tier switch
+    {
+        YakuTier.High => Sfx.Riichi,
+        YakuTier.Yakuman => Sfx.Start,
+        YakuTier.Limit => Sfx.Win,
+        _ => Sfx.Yaku,
+    })));
+Directory.CreateDirectory(Path.Combine(outDir, "yaku"));
+
+foreach (var (path, text, sfx) in voices)
 {
     float[] voice = Speak(synth, text, sfx);
     float[] effect = MakeSfx(sfx);
@@ -46,7 +59,6 @@ foreach (var (name, text, sfx) in voices)
     float[] mixed = Mix(effect, 0.55f, voice, 1.0f, voiceStart);
     Normalize(mixed, 0.9f);
 
-    string path = Path.Combine(outDir, name + ".wav");
     WriteWav(path, mixed);
     Console.WriteLine($"{path} ({mixed.Length / (double)SampleRate:0.00} 秒)");
 }
@@ -149,6 +161,14 @@ static float[] MakeSfx(Sfx sfx)
             return 0.8 * gong + hit + rise;
         }),
 
+        // 役: 明るい 2 音の「キラン」
+        Sfx.Yaku => Render(0.5, t =>
+        {
+            double v = Math.Exp(-t * 9) * Math.Sin(2 * Math.PI * 1318.5 * t) * 0.45;   // ミ
+            if (t > 0.07) v += Math.Exp(-(t - 0.07) * 7) * Math.Sin(2 * Math.PI * 1975.5 * (t - 0.07)) * 0.4;   // シ
+            return v + 0.1 * (rng.NextDouble() * 2 - 1) * Math.Exp(-t * 60);
+        }),
+
         // 流局: ゆっくり下がる音
         _ => Render(0.9, t =>
         {
@@ -217,4 +237,4 @@ static string FindRepoRoot()
     return dir?.FullName ?? throw new InvalidOperationException("Mahjong.sln が見つかりません。出力先フォルダを引数で指定してください。");
 }
 
-enum Sfx { Call, Riichi, Win, Draw, Start }
+enum Sfx { Call, Riichi, Win, Draw, Start, Yaku }

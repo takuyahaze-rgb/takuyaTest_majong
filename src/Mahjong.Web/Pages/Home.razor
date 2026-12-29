@@ -323,32 +323,11 @@ else
         <div class="overlay">
             <div class="dialog">
                 <h2>@ResultTitle(r)</h2>
-                @foreach (var w in r.Wins)
+                @* 役を 1 つずつ演出しながら点数を計算して見せる。終わるまで下の表示とボタンは出さない *@
+                <ResultReveal @key="r" Result="r" SoundOn="Session.SoundOn" OnDone="() => revealedFor = r" />
+                @if (ReferenceEquals(revealedFor, r))
                 {
-                    <div class="win-block">
-                        <div class="win-head">
-                            @GameSession.SeatNames[w.Winner] の@(w.Loser is int l ? $"ロン({GameSession.SeatNames[l]}から)" : "ツモ")
-                        </div>
-                        <div class="win-hand">
-                            @foreach (var t in w.Hand.Where(t => t.Id != w.WinTile.Id).OrderBy(t => t.Kind))
-                            {
-                                <TileImage Tile="t" CssClass="result" />
-                            }
-                            <span class="gap"></span>
-                            <TileImage Tile="w.WinTile" CssClass="result" />
-                        </div>
-                        <ul class="yaku">
-                            @foreach (var y in w.Score.Yaku)
-                            {
-                                <li><span>@y.Name</span>@if (!w.Score.IsYakuman) { <span>@(y.Han)翻</span> }</li>
-                            }
-                        </ul>
-                        <div class="points">
-                            @(w.Score.IsYakuman ? w.Score.LimitName : $"{w.Score.Fu}符 {w.Score.Han}翻 {w.Score.LimitName}")
-                            <strong>@(w.Score.Payment)点</strong>
-                        </div>
-                    </div>
-                }
+                <div class="after-reveal">
                 @if (mode == GameMode.Heroine && heroine is not null && AffectionStore.IsHumanWin(r))
                 {
                     int hearts = Affection.GetHearts(heroine.Id);
@@ -387,6 +366,8 @@ else
                     }
                 </table>
                 <button class="primary" @onclick="NextFromResult">次へ</button>
+                </div>
+                }
             </div>
         </div>
         @if (confessing is not null)
@@ -433,6 +414,7 @@ else
     private GameMode mode;         // URL の ?mode=… で決まる(管理者画面で発行する)
     private Heroine? heroine;      // ヒロインモードで攻略中の女の子
     private RoundResult? heartCheckedFor;   // 好感度の判定を済ませた局の結果
+    private RoundResult? revealedFor;       // 点数計算の演出を見せ終わった局の結果
     private bool heartGained;      // 表示中の局でハートが増えたか
     private string? rewardPicture;   // ハートが増えたときに出すご褒美の絵(ランダム)
     private string? startBackground; // ヒロインモードの開始画面の背景(ランダム)

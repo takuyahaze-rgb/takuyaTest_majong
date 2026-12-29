@@ -16,6 +16,7 @@
   <!-- 告白セリフはアプリと同じファイルから読む(二重管理にしない) -->
   <ItemGroup>
     <Compile Include="..\..\src\Mahjong.Web\Game\Heroine.cs" Link="Heroine.cs" />
+    <Compile Include="..\..\src\Mahjong.Web\Game\YakuEffects.cs" Link="YakuEffects.cs" />
   </ItemGroup>
 
 </Project>

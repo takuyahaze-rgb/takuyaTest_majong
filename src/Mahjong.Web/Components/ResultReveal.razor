@@ -1,0 +1,187 @@
+@* 局の結果の点数計算を、役を 1 つずつ演出しながら見せる。
+   役ごとに演出画像と掛け声を出して翻数を足していき、最後に符・翻・満貫などの区切りと点数を出す。
+   ダブロンは 1 人ずつ順に見せる。「スキップ」で全部をすぐ表示する。終わったら OnDone を呼ぶ。 *@
+@using Mahjong.Core
+@using Mahjong.Engine
+@using Mahjong.Web.Game
+@implements IDisposable
+
+@for (int wi = 0; wi < Result.Wins.Count && wi <= winIndex; wi++)
+{
+    var w = Result.Wins[wi];
+    bool current = wi == winIndex && !finished;
+    int shownYaku = current ? yakuShown : w.Score.Yaku.Count;
+    <div class="win-block">
+        <div class="win-head">
+            @GameSession.SeatNames[w.Winner] の@(w.Loser is int l ? $"ロン({GameSession.SeatNames[l]}から)" : "ツモ")
+        </div>
+        <div class="win-hand">
+            @foreach (var t in w.Hand.Where(t => t.Id != w.WinTile.Id).OrderBy(t => t.Kind))
+            {
+                <TileImage Tile="t" CssClass="result" />
+            }
+            <span class="gap"></span>
+            <TileImage Tile="w.WinTile" CssClass="result" />
+        </div>
+        <ul class="yaku">
+            @for (int yi = 0; yi < shownYaku; yi++)
+            {
+                var y = w.Score.Yaku[yi];
+                <li class="@(current && yi == shownYaku - 1 ? "new" : "")">
+                    <span>@y.Name</span>
+                    @if (!w.Score.IsYakuman) { <span>@(y.Han)翻</span> }
+                </li>
+            }
+        </ul>
+        @if (!current || phase == Phase.Points)
+        {
+            <div class="points @(current ? "new" : "")">
+                @(w.Score.IsYakuman ? w.Score.LimitName : $"{w.Score.Fu}符 {w.Score.Han}翻 {w.Score.LimitName}")
+                <strong>@(current ? countedPoints : w.Score.Payment)点</strong>
+            </div>
+        }
+        else
+        {
+            @* 数え上げ中の合計翻数 *@
+            <div class="han-counter">
+                @if (w.Score.IsYakuman) { <span>役満 × @(w.Score.Yaku.Take(shownYaku).Sum(y => y.Han) / 13)</span> }
+                else { <span>合計 <strong>@(w.Score.Yaku.Take(shownYaku).Sum(y => y.Han))</strong> 翻</span> }
+            </div>
+        }
+    </div>
+}
+
+@if (!finished)
+{
+    <button class="skip-reveal" @onclick="Skip">スキップ ▶▶</button>
+}
+
+@* 役の演出(画面中央に大きく)。@key を変えるたびにアニメーションと掛け声が最初から流れる *@
+@if (effect is { } e && !finished)
+{
+    <div class="yaku-effect-layer" @key="effectKey">
+        @if (e.Effect is { } fx)
+        {
+            <img class="yaku-effect @(fx.Tier == YakuTier.Yakuman || fx.Tier == YakuTier.Limit ? "big" : "")" src="@fx.Image" alt="" draggable="false" />
+            @if (SoundOn) { <audio src="@fx.Voice" autoplay></audio> }
+        }
+        else
+        {
+            @* 一覧に無い役は文字だけで出す *@
+            <div class="yaku-effect text">@e.Name</div>
+        }
+        @if (e.Han is int han) { <div class="yaku-han">+@(han)翻</div> }
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public RoundResult Result { get; set; } = default!;
+
+    [Parameter] public bool SoundOn { get; set; } = true;
+
+    [Parameter] public EventCallback OnDone { get; set; }
+
+    /// <summary>役 1 つを見せる時間(ミリ秒)。</summary>
+    public const int YakuMs = 1150;
+
+    /// <summary>役満・満貫などを見せる時間(ミリ秒)。</summary>
+    public const int BigMs = 1700;
+
+    private enum Phase { Yaku, Points }
+
+    private record ShownEffect(string Name, YakuEffect? Effect, int? Han);
+
+    private readonly CancellationTokenSource cts = new();
+    private int winIndex;
+    private int yakuShown;
+    private Phase phase;
+    private int countedPoints;
+    private ShownEffect? effect;
+    private int effectKey;
+    private bool finished;
+
+    protected override void OnInitialized() => _ = RunAsync(cts.Token);
+
+    private async Task RunAsync(CancellationToken ct)
+    {
+        try
+        {
+            await Task.Delay(300, ct);
+            // 流し満貫(和了者がいない)は、演出を 1 回だけ出す
+            if (Result.Wins.Count == 0 && Result.NagashiManganSeats.Count > 0)
+            {
+                await ShowAsync("流し満貫", null, BigMs, ct);
+            }
+            for (winIndex = 0; winIndex < Result.Wins.Count; winIndex++)
+            {
+                var w = Result.Wins[winIndex];
+                yakuShown = 0;
+                phase = Phase.Yaku;
+                countedPoints = 0;
+                for (int i = 0; i < w.Score.Yaku.Count; i++)
+                {
+                    var y = w.Score.Yaku[i];
+                    yakuShown = i + 1;
+                    await ShowAsync(y.Name, w.Score.IsYakuman ? null : y.Han, w.Score.IsYakuman ? BigMs : YakuMs, ct);
+                }
+                phase = Phase.Points;
+                // 満貫・跳満・役満などの区切り(役満は役の演出で見せたので、ダブル役満以上と数え役満だけ)
+                string? limit = w.Score.LimitName;
+                bool showLimit = limit is not null && (!w.Score.IsYakuman || limit != "役満");
+                if (showLimit) _ = ShowAsync(limit!, null, 0, ct);
+                await CountUpAsync(w.Score.Payment, ct);
+                await Task.Delay(showLimit ? BigMs : 500, ct);
+                effect = null;
+            }
+        }
+        catch (TaskCanceledException)
+        {
+            return;   // スキップした・画面を閉じた
+        }
+        await FinishAsync();
+    }
+
+    /// <summary>役の演出を出して、<paramref name="ms"/> だけ待つ。</summary>
+    private async Task ShowAsync(string name, int? han, int ms, CancellationToken ct)
+    {
+        effect = new ShownEffect(name, YakuEffects.Find(name), han);
+        effectKey++;
+        await InvokeAsync(StateHasChanged);
+        if (ms > 0) await Task.Delay(ms, ct);
+    }
+
+    /// <summary>点数を 0 から数え上げる。</summary>
+    private async Task CountUpAsync(int points, CancellationToken ct)
+    {
+        const int steps = 15;
+        for (int i = 1; i <= steps; i++)
+        {
+            countedPoints = (int)Math.Round(points * (double)i / steps / 100) * 100;
+            if (i == steps) countedPoints = points;
+            await InvokeAsync(StateHasChanged);
+            await Task.Delay(40, ct);
+        }
+    }
+
+    private async Task Skip()
+    {
+        cts.Cancel();
+        await FinishAsync();
+    }
+
+    private async Task FinishAsync()
+    {
+        if (finished) return;
+        finished = true;
+        effect = null;
+        winIndex = Result.Wins.Count;
+        await InvokeAsync(StateHasChanged);
+        await OnDone.InvokeAsync();
+    }
+
+    public void Dispose()
+    {
+        cts.Cancel();
+        cts.Dispose();
+    }
+}
