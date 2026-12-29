@@ -76,6 +76,17 @@ public class FuzzTests
                     bool win = end.Result.Type is RoundEndType.Tsumo or RoundEndType.Ron;
                     Assert.Equal(win ? _sticks * 1000 : 0, end.Result.ScoreDeltas.Sum());
                     Assert.Equal(state.Players.Length, end.Result.ScoreDeltas.Count);
+                    foreach (var w in end.Result.Wins)
+                    {
+                        var sc = w.Score;
+                        Assert.True(sc.IsValid);
+                        if (!sc.IsYakuman)
+                        {
+                            Assert.True(sc.Han >= 1, $"翻が {sc.Han}");
+                            Assert.True(sc.Fu == 25 || (sc.Fu >= 20 && sc.Fu % 10 == 0), $"符が {sc.Fu}");
+                        }
+                        if (w.Loser is not null) Assert.True(sc.RonPayment >= 1000, $"ロンの点が {sc.RonPayment}");
+                    }
                     // 牌の枚数: 場に出た牌(手牌・副露・鳴かれていない河・抜いた北)は、牌山の全枚数 − 王牌 − ツモれる残り と同じで、重複しない
                     var inPlay = state.Players.SelectMany(x => x.Hand.Closed
                         .Concat(x.Hand.Melds.SelectMany(m => m.Tiles))
