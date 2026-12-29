@@ -29,6 +29,12 @@
       "createdAt": "2026-12-30T01:07:47.81+09:00",
       "enabled": true,
       "query": "modes=normal,heroine,battle&hvoice=rena:metan"
+    },
+    {
+      "id": "snkm4nckj2",
+      "createdAt": "2026-12-30T01:08:46.973+09:00",
+      "enabled": true,
+      "query": "modes=normal,heroine,battle&voice=zundamon&hvoice=rena:metan"
     }
   ]
 }
