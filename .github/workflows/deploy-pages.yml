@@ -27,7 +27,9 @@ jobs:
           dotnet-version: 9.0.x
 
       - name: テスト
-        run: dotnet test -c Release
+        # テストが止まったときに、何時間も待たずに失敗させる(ふだんは 2 分ほどで終わる)
+        timeout-minutes: 10
+        run: dotnet test -c Release --blame-hang-timeout 3m
 
       - name: ブラウザ版をビルド
         run: dotnet publish src/Mahjong.Web -c Release -o publish

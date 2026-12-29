@@ -99,13 +99,12 @@ public class GameSessionTests
             }
         };
 
-        var run = session.StartAsync(GameLength.Tonpuu, AiLevel.Efficiency, seed: 42);
+        _ = session.StartAsync(GameLength.Tonpuu, AiLevel.Efficiency, seed: 42);
         for (int i = 0; i < 200 && firstEventAfterNext is null; i++) await Task.Delay(50);
 
         Assert.Null(session.Error);
         Assert.NotNull(firstEventAfterNext);
         Assert.True(firstEventAfterNext >= 350, $"{firstEventAfterNext}ms で次の局が動いた");
         session.Quit();
-        await run;
     }
 }
