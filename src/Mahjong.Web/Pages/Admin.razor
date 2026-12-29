@@ -130,10 +130,10 @@
     </section>
 
     <section class="mode-card">
-        <h2>この端末の好感度</h2>
+        <h2>この端末の好感度(ほかの端末には届きません)</h2>
         <p>好感度は遊んだ端末(ブラウザ)ごとに保存されます。ここで変えられるのは、この端末の分だけです。
-           ハートを5個にして和了すると告白の場面が出ます(告白済みなら出ません。「告白を戻す」で未告白に戻せます)。
-           ほかの端末(スマホや、URL を送った人)の好感度・告白済みを決めたいときは、上の「ヒロイン」の設定で URL に入れてください。</p>
+           ハートを5個にして和了すると告白の場面が出ます(告白済みなら出ません。「告白を戻す」で未告白に戻せます)。</p>
+        <p class="hint"><strong>スマホや、URL を送った人を告白済みにしたいときは、ここではなく、上の「ヒロイン」の設定の「💌 告白済み」を押してから URL を発行してください</strong>(発行済みの URL は、URL 管理画面で付けられます)。</p>
         <ul class="affection-list">
             @foreach (var h in HeroineCatalog.All)
             {
@@ -151,7 +151,7 @@
                     else
                     {
                         <span class="confessed none">未告白</span>
-                        <button @onclick="() => ConfessAsync(h)">告白済みにする</button>
+                        <button @onclick="() => ConfessAsync(h)">この端末だけ告白済みにする</button>
                     }
                 </li>
             }
