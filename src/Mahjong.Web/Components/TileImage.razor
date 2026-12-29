@@ -12,6 +12,9 @@
 
     [Parameter] public EventCallback OnClick { get; set; }
 
+    /// <summary>牌画像のフォルダ(images/ からの相対)。画面全体で CascadingValue により渡す。未指定なら通常の牌。</summary>
+    [CascadingParameter(Name = "TileFolder")] public string? TileFolder { get; set; }
+
     private string Label => Tile is Tile t ? (t.IsRed ? "赤" : "") + TileKinds.ToDisplay(t.Kind) : "裏";
 
     /// <summary>
@@ -19,7 +22,7 @@
     /// 赤ドラの 5 は数字を 0 にする(0m / 0p / 0s)。
     /// GitHub Pages のサブパスでも動くよう、先頭に / を付けない相対パスにする。
     /// </summary>
-    private string Src => $"images/tiles/{FileName}.svg";
+    private string Src => $"images/{TileFolder ?? "tiles"}/{FileName}.svg";
 
     private string FileName => Tile switch
     {

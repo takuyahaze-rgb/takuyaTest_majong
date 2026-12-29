@@ -16,4 +16,8 @@ builder.Services.AddSingleton(sp => new ScoreCalculator(sp.GetServices<IYaku>())
 builder.Services.AddSingleton<AgentFactory>();
 builder.Services.AddSingleton<GameSession>();
 
+// ヒロインモードの好感度(ブラウザの localStorage に保存)
+builder.Services.AddSingleton<IKeyValueStorage, BrowserStorage>();
+builder.Services.AddSingleton<AffectionStore>();
+
 await builder.Build().RunAsync();

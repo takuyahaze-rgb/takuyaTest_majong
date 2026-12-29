@@ -1,0 +1,54 @@
+namespace Mahjong.Web.Game;
+
+/// <summary>遊び方の種類。URL の ?mode=… で選ぶ(管理者画面でそれぞれの URL を発行する)。</summary>
+public enum GameMode
+{
+    /// <summary>通常モード(普通の麻雀)。</summary>
+    Normal,
+
+    /// <summary>ヒロインモード(専用の牌で、女の子を選んで好感度を上げる)。</summary>
+    Heroine,
+}
+
+public static class GameModes
+{
+    /// <summary>管理者画面に並べる順。</summary>
+    public static readonly GameMode[] All = [GameMode.Normal, GameMode.Heroine];
+
+    /// <summary>URL の mode= に書く値。</summary>
+    public static string ToQuery(GameMode mode) => mode switch
+    {
+        GameMode.Heroine => "heroine",
+        _ => "normal",
+    };
+
+    /// <summary>URL の mode= の値からモードを決める。無い・知らない値なら通常モード。</summary>
+    public static GameMode Parse(string? value) =>
+        string.Equals(value, "heroine", StringComparison.OrdinalIgnoreCase) ? GameMode.Heroine : GameMode.Normal;
+
+    public static string DisplayName(GameMode mode) => mode switch
+    {
+        GameMode.Heroine => "ヒロインモード",
+        _ => "通常モード",
+    };
+
+    public static string Description(GameMode mode) => mode switch
+    {
+        GameMode.Heroine => "専用の牌で遊ぶ。対局前に攻略する女の子を選び、和了するたびに好感度(ハート最大5個)が1つ増える。",
+        _ => "標準のリーチ麻雀。",
+    };
+
+    /// <summary>牌画像のフォルダ(wwwroot/images/ からの相対パス)。</summary>
+    public static string TileFolder(GameMode mode) => mode switch
+    {
+        GameMode.Heroine => "heroine/tiles",
+        _ => "tiles",
+    };
+
+    /// <summary>
+    /// そのモードで遊ぶ URL。<paramref name="baseUri"/> はアプリの基準 URL(NavigationManager.BaseUri、末尾は /)。
+    /// 通常モードは mode を付けない(今までの URL のままで遊べるようにする)。
+    /// </summary>
+    public static string PlayUrl(string baseUri, GameMode mode) =>
+        mode == GameMode.Normal ? baseUri : $"{baseUri}?mode={ToQuery(mode)}";
+}

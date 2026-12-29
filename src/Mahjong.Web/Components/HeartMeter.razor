@@ -1,0 +1,16 @@
+@* 好感度のハート(最大 5 個)。増えたばかりのハートは Highlight で光らせる。 *@
+@using Mahjong.Web.Game
+
+<span class="hearts" role="img" aria-label="好感度 @Hearts / @Heroine.MaxHearts">
+    @for (int i = 1; i <= Heroine.MaxHearts; i++)
+    {
+        <span class="heart @(i <= Hearts ? "on" : "") @(i == Highlight ? "new" : "")">@(i <= Hearts ? "♥" : "♡")</span>
+    }
+</span>
+
+@code {
+    [Parameter] public int Hearts { get; set; }
+
+    /// <summary>光らせるハートの番号(1〜5)。0 なら光らせない。</summary>
+    [Parameter] public int Highlight { get; set; }
+}

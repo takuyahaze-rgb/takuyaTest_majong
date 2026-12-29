@@ -5,15 +5,22 @@
 @using Mahjong.Web.Game
 @using Mahjong.Web.Components
 @inject GameSession Session
+@inject AffectionStore Affection
 @implements IDisposable
 
-<PageTitle>麻雀</PageTitle>
+<PageTitle>@(mode == GameMode.Heroine ? "麻雀 ヒロインモード" : "麻雀")</PageTitle>
 
+@* 牌画像のフォルダをモードに合わせて、画面内のすべての TileImage に渡す *@
+<CascadingValue Name="TileFolder" Value="@GameModes.TileFolder(mode)">
 @if (Session.Engine is null || Session.View is not PlayerView view)
 {
     @* ───── 開始画面 ───── *@
-    <div class="start">
+    <div class="start @(mode == GameMode.Heroine ? "heroine-mode" : "")">
         <h1>麻雀</h1>
+        @if (mode == GameMode.Heroine)
+        {
+            <p class="mode-badge">ヒロインモード</p>
+        }
         <p class="sub">リーチ麻雀・四人打ち(あなた + CPU 3人)</p>
         <div class="demo">
             @foreach (var t in TileParser.Parse("1m0p9s東中"))
@@ -21,6 +28,22 @@
                 <TileImage Tile="t" CssClass="demo-tile" />
             }
         </div>
+
+        @if (mode == GameMode.Heroine)
+        {
+            <p class="pick-title">攻略する女の子を選んでください</p>
+            <div class="heroine-pick">
+                @foreach (var h in HeroineCatalog.All)
+                {
+                    <button class="heroine-card @(heroine?.Id == h.Id ? "on" : "")" style="--heroine-color:@h.Color" @onclick="() => SelectHeroine(h)">
+                        <img src="@h.Image" alt="" draggable="false" />
+                        <span class="name">@h.Name</span>
+                        <span class="profile">@h.Profile</span>
+                        <HeartMeter Hearts="Affection.GetHearts(h.Id)" />
+                    </button>
+                }
+            </div>
+        }
 
         <div class="settings">
             <div class="setting">
@@ -39,7 +62,7 @@
             </div>
         </div>
 
-        <button class="primary big" @onclick="Start">対局開始</button>
+        <button class="primary big" @onclick="Start" disabled="@(mode == GameMode.Heroine && heroine is null)">対局開始</button>
         <p class="help">捨てたい牌をタップすると持ち上がり、もう一度タップすると捨てます。</p>
     </div>
 }
@@ -66,6 +89,15 @@ else
                     @foreach (var msg in Session.Log) { <div>@msg</div> }
                 </div>
             </div>
+            @if (mode == GameMode.Heroine && heroine is not null)
+            {
+                @* ───── 左: 攻略中の女の子と好感度 ───── *@
+                <div class="heroine-panel" style="--heroine-color:@heroine.Color">
+                    <img src="@heroine.Image" alt="" draggable="false" />
+                    <div class="name">@heroine.Name</div>
+                    <HeartMeter Hearts="Affection.GetHearts(heroine.Id)" />
+                </div>
+            }
             <button class="quit" @onclick="Session.Quit">やめる</button>
             <button class="quit fullscreen" @onclick="() => EnterFullscreenAsync(showNotice: true)">全画面</button>
             <button class="quit sound" @onclick="() => Session.SoundOn = !Session.SoundOn">@(Session.SoundOn ? "音 ON" : "音 OFF")</button>
@@ -253,6 +285,18 @@ else
                         </div>
                     </div>
                 }
+                @if (mode == GameMode.Heroine && heroine is not null && AffectionStore.IsHumanWin(r))
+                {
+                    int hearts = Affection.GetHearts(heroine.Id);
+                    <div class="heroine-reaction" style="--heroine-color:@heroine.Color">
+                        <img src="@heroine.Image" alt="" draggable="false" />
+                        <div>
+                            <div class="up">@(heartGained ? "好感度アップ!" : hearts >= Heroine.MaxHearts ? "好感度MAX!" : "")</div>
+                            <HeartMeter Hearts="hearts" Highlight="@(heartGained ? hearts : 0)" />
+                            <div class="line">@heroine.Name「@heroine.Reaction(hearts)」</div>
+                        </div>
+                    </div>
+                }
                 @if (r.Type == RoundEndType.ExhaustiveDraw && r.NagashiManganSeats.Count == 0)
                 {
                     <p>聴牌: @(r.TenpaiSeats.Count == 0 ? "なし" : string.Join("、", r.TenpaiSeats.Select(s => GameSession.SeatNames[s])))</p>
@@ -296,6 +340,7 @@ else
         </div>
     }
 }
+</CascadingValue>
 
 @code {
     private GameLength length = GameLength.Tonpuu;
@@ -307,16 +352,53 @@ else
 
     [Inject] private NavigationManager Nav { get; set; } = default!;
 
-    protected override void OnInitialized()
+    private GameMode mode;         // URL の ?mode=… で決まる(管理者画面で発行する)
+    private Heroine? heroine;      // ヒロインモードで攻略中の女の子
+    private RoundResult? heartCheckedFor;   // 好感度の判定を済ませた局の結果
+    private bool heartGained;      // 表示中の局でハートが増えたか
+
+    protected override async Task OnInitializedAsync()
     {
         Session.Changed += OnSessionChanged;
 
         // URL で ?seed=N を指定すると、そのシードを入れておく。&start=1 で自動的に対局を始める
         var query = System.Web.HttpUtility.ParseQueryString(new Uri(Nav.Uri).Query);
+        mode = GameModes.Parse(query["mode"]);
         if (int.TryParse(query["seed"], out int seed)) seedText = seed.ToString();
         // 画面確認用: &auto=N で最初の N 回の打牌を自動でツモ切りし、鳴きはパスする
         if (int.TryParse(query["auto"], out int auto)) autoDiscards = auto;
+
+        if (mode == GameMode.Heroine)
+        {
+            await Affection.LoadAsync();
+            // 前回選んだ子を選んでおく(&heroine=ID でも指定できる)
+            heroine = HeroineCatalog.Find(query["heroine"]) ?? HeroineCatalog.Find(Affection.SelectedId);
+            if (query["start"] == "1") heroine ??= HeroineCatalog.All[0];
+        }
+
         if (query["start"] == "1" && Session.Engine is null) StartGame(fromUser: false);
+    }
+
+    private void SelectHeroine(Heroine h)
+    {
+        heroine = h;
+        _ = Affection.SelectAsync(h.Id);
+    }
+
+    /// <summary>ヒロインモードで自分が和了したら、局ごとに 1 回だけハートを増やす。</summary>
+    private void CheckHeart()
+    {
+        if (mode != GameMode.Heroine || heroine is null) return;
+        if (Session.RoundResult is not RoundResult r || ReferenceEquals(r, heartCheckedFor)) return;
+        heartCheckedFor = r;
+        heartGained = false;
+        if (AffectionStore.IsHumanWin(r)) _ = GainHeartAsync(heroine);
+    }
+
+    private async Task GainHeartAsync(Heroine h)
+    {
+        heartGained = await Affection.AddHeartAsync(h.Id);
+        await InvokeAsync(StateHasChanged);
     }
 
     private int autoDiscards;
@@ -343,6 +425,7 @@ else
             selectedId = null;
             riichiMode = false;
         }
+        CheckHeart();
         AutoPlayIfRequested();
         InvokeAsync(StateHasChanged);
     }

@@ -493,3 +493,95 @@ img.tile.btn-tile { width: 2.6cqh; }
 }
 .loading-progress-text:after { content: var(--blazor-load-percentage-text, "読み込み中"); }
 .loading-note { text-align: center; opacity: 0.7; font-size: 0.9rem; }
+
+/* ───── ヒロインモード ───── */
+.start.heroine-mode { max-width: 640px; }
+.mode-badge {
+    display: inline-block;
+    margin: 0 0 8px;
+    padding: 2px 14px;
+    border-radius: 999px;
+    background: #e8799f;
+    color: #fff;
+    font-weight: bold;
+}
+.pick-title { margin: 0 0 10px; font-weight: bold; }
+.heroine-pick { display: flex; gap: 10px; justify-content: center; margin-bottom: 20px; }
+button.heroine-card {
+    flex: 1 1 0;
+    max-width: 190px;
+    flex-direction: column;
+    gap: 4px;
+    padding: 8px;
+    background: rgba(255, 255, 255, 0.92);
+    border: 3px solid transparent;
+    border-radius: 14px;
+    color: #333;
+}
+button.heroine-card.on { border-color: var(--heroine-color); background: #fff; box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.4); }
+button.heroine-card img { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; border-radius: 10px; }
+button.heroine-card .name { font-weight: bold; color: var(--heroine-color); }
+button.heroine-card .profile { font-size: 0.8rem; line-height: 1.35; min-height: 3.2em; }
+button:disabled { opacity: 0.5; cursor: default; }
+
+/* ハート(好感度) */
+.hearts { display: inline-flex; gap: 0.1em; color: #e8799f; letter-spacing: 0; }
+.heart { opacity: 0.55; }
+.heart.on { opacity: 1; }
+.heart.new { display: inline-block; animation: heart-pop 0.9s ease-out 0.2s both; }
+@keyframes heart-pop {
+    0%   { scale: 0.2; opacity: 0; }
+    40%  { scale: 1.8; opacity: 1; }
+    70%  { scale: 0.9; }
+    100% { scale: 1; }
+}
+
+/* 対局中: 左側の女の子 */
+.heroine-panel {
+    position: absolute;
+    left: 2cqh;
+    top: 20cqh;
+    width: 24cqh;
+    padding: 1cqh;
+    border-radius: 1.6cqh;
+    background: rgba(255, 255, 255, 0.85);
+    color: #333;
+    text-align: center;
+    font-size: 2.2cqh;
+    box-shadow: 0 0 0 0.4cqh var(--heroine-color);
+}
+.heroine-panel img { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; border-radius: 1cqh; display: block; }
+.heroine-panel .name { font-weight: bold; color: var(--heroine-color); margin-top: 0.5cqh; }
+.heroine-panel .hearts { font-size: 2.6cqh; }
+
+/* 結果ダイアログ: 和了したときの女の子の反応 */
+.heroine-reaction {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    text-align: left;
+    margin: 0 0 10px;
+    padding: 8px;
+    border-radius: 10px;
+    background: #fff0f5;
+    border: 2px solid var(--heroine-color);
+}
+.heroine-reaction img { width: 64px; aspect-ratio: 3 / 4; object-fit: cover; border-radius: 8px; flex: none; }
+.heroine-reaction .up { font-weight: bold; color: var(--heroine-color); min-height: 1.2em; }
+.heroine-reaction .hearts { font-size: 1.5rem; }
+.heroine-reaction .line { font-size: 0.95rem; }
+
+/* ───── 管理者画面 ───── */
+.admin { max-width: 720px; margin: 0 auto; padding: 32px 16px; }
+.admin h1 { margin: 0 0 4px; }
+.admin .sub { margin: 0 0 20px; opacity: 0.85; }
+.mode-card { background: var(--panel); border-radius: 12px; padding: 14px 16px; margin-bottom: 14px; }
+.mode-card h2 { margin: 0 0 4px; font-size: 1.2rem; }
+.mode-card p { margin: 0 0 10px; opacity: 0.9; }
+.url-row { display: flex; gap: 8px; align-items: center; }
+.url-row input { flex: 1; min-width: 0; font: inherit; padding: 8px; border-radius: 8px; border: none; }
+.url-row button.primary { background: var(--accent); }
+.url-row a.open { color: var(--text); }
+.affection-list { list-style: none; padding: 0; margin: 0 0 10px; }
+.affection-list li { display: flex; gap: 10px; align-items: center; padding: 2px 0; }
+.affection-list li .name { width: 8em; font-weight: bold; }

@@ -1,0 +1,70 @@
+@page "/admin"
+@using Mahjong.Web.Game
+@using Mahjong.Web.Components
+@inject NavigationManager Nav
+@inject IJSRuntime JS
+@inject AffectionStore Affection
+
+@* 管理者画面。モードごとに遊ぶ URL を発行する。
+   リンクはどこにも置かない隠し URL(/admin)で、パスワードは無い。 *@
+
+<PageTitle>麻雀 管理者画面</PageTitle>
+
+<div class="admin">
+    <h1>管理者画面</h1>
+    <p class="sub">遊んでもらうモードの URL をコピーして送ってください。</p>
+
+    @foreach (var mode in GameModes.All)
+    {
+        string url = GameModes.PlayUrl(Nav.BaseUri, mode);
+        <section class="mode-card">
+            <h2>@GameModes.DisplayName(mode)</h2>
+            <p>@GameModes.Description(mode)</p>
+            <div class="url-row">
+                <input readonly value="@url" />
+                <button class="primary" @onclick="() => CopyAsync(mode, url)">@(copied == mode ? "コピーしました" : "コピー")</button>
+                <a class="open" href="@url" target="_blank" rel="noopener">開く</a>
+            </div>
+        </section>
+    }
+
+    <section class="mode-card">
+        <h2>この端末の好感度</h2>
+        <p>好感度は遊んだ端末(ブラウザ)ごとに保存されます。ここで消せるのは、この端末の分だけです。</p>
+        <ul class="affection-list">
+            @foreach (var h in HeroineCatalog.All)
+            {
+                <li><span class="name" style="color:@h.Color">@h.Name</span> <HeartMeter Hearts="Affection.GetHearts(h.Id)" /></li>
+            }
+        </ul>
+        <button @onclick="ResetAsync">@(resetDone ? "リセットしました" : "この端末の好感度をリセット")</button>
+    </section>
+</div>
+
+@code {
+    private GameMode? copied;
+    private bool resetDone;
+
+    protected override async Task OnInitializedAsync() => await Affection.LoadAsync();
+
+    /// <summary>クリップボードにコピーする(ブラウザ標準の関数を C# から直接呼ぶ)。</summary>
+    private async Task CopyAsync(GameMode mode, string url)
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("navigator.clipboard.writeText", url);
+            copied = mode;
+        }
+        catch (JSException)
+        {
+            // http で開いているなどでコピーできないときは、URL 欄から手で選んでもらう
+            copied = null;
+        }
+    }
+
+    private async Task ResetAsync()
+    {
+        await Affection.ResetAsync();
+        resetDone = true;
+    }
+}
