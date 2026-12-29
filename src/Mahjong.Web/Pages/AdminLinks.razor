@@ -38,7 +38,8 @@
                 {
                     var l = link;   // ラムダ式で使うため写しておく
                     string url = ShareLinks.Url(Nav.BaseUri, l.Id);
-                    <li class="@(l.Enabled ? "" : "off")">
+                    @* @key: URL が増えたり消えたりしても、行の中の部品(女の子ごとの設定の「全曲から選ぶ」・開いた説明など)が隣の URL にずれないように *@
+                    <li @key="l.Id" class="@(l.Enabled ? "" : "off")">
                         <div class="link-head">
                             <span class="status @(l.Enabled ? "on" : "off")">@(l.Enabled ? "有効" : "無効")</span>
                             <span class="created">@l.CreatedAt.ToLocalTime().ToString("yyyy/MM/dd HH:mm") 作成</span>
