@@ -1,0 +1,106 @@
+using Mahjong.Core;
+using Mahjong.Engine;
+
+namespace Mahjong.Engine.Tests;
+
+/// <summary>
+/// 合法手の中から乱数で選ぶエージェントで大量に対局し、例外が出ないこと・点数の合計が保たれることを確かめる
+/// (槓・北抜き・鳴き・九種九牌などのめったに通らない分岐も通す)。
+/// </summary>
+public class FuzzTests
+{
+    private sealed class RandomLegalAgent(int seed) : IPlayerAgent
+    {
+        private readonly Random _r = new(seed);
+
+        public Task<TurnAction> ChooseTurnActionAsync(PlayerView view, TurnOptions o)
+        {
+            var actions = new List<TurnAction>();
+            if (o.CanTsumo && _r.Next(4) > 0) return Task.FromResult(TurnAction.Tsumo());
+            if (o.CanKita && _r.Next(3) > 0) actions.Add(TurnAction.Kita());
+            foreach (int k in o.AnkanKinds) if (_r.Next(2) == 0) actions.Add(TurnAction.Ankan(k));
+            foreach (int k in o.KakanKinds) if (_r.Next(2) == 0) actions.Add(TurnAction.Kakan(k));
+            if (o.CanKyuushu && _r.Next(10) == 0) actions.Add(TurnAction.Kyuushu());
+            if (o.CanRiichi && _r.Next(2) == 0)
+            {
+                var r = o.Discards.Where(t => o.RiichiDiscards.Any(x => x.Kind == t.Kind)).ToList();
+                if (r.Count > 0) actions.Add(TurnAction.Discard(r[_r.Next(r.Count)], riichi: true));
+            }
+            if (actions.Count > 0 && _r.Next(3) > 0) return Task.FromResult(actions[_r.Next(actions.Count)]);
+            return Task.FromResult(TurnAction.Discard(o.Discards[_r.Next(o.Discards.Count)]));
+        }
+
+        public Task<CallDecision> ChooseCallAsync(PlayerView view, CallOptions o)
+        {
+            if (o.CanRon && _r.Next(4) > 0) return Task.FromResult(CallDecision.Ron);
+            var calls = new List<CallDecision> { CallDecision.Pass };
+            if (o.CanPon) calls.Add(CallDecision.Pon());
+            if (o.CanDaiminkan) calls.Add(CallDecision.Daiminkan());
+            foreach (var c in o.ChiCandidates) calls.Add(CallDecision.Chi(c));
+            return Task.FromResult(calls[_r.Next(calls.Count)]);
+        }
+    }
+
+    /// <summary>局の途中の状態が正しいかを毎回確かめる観測者。</summary>
+    private sealed class Checker(GameState state, int total) : IGameObserver
+    {
+        public int Kitas { get; private set; }
+        public int Kans { get; private set; }
+        private int _sticks;
+
+        public void OnEvent(GameEvent e)
+        {
+            switch (e)
+            {
+                case RoundStarted r:
+                    Assert.Equal(total, r.Scores.Sum() + r.RiichiSticks * 1000);
+                    _sticks = r.RiichiSticks;
+                    break;
+                case RiichiAccepted:
+                    _sticks++;
+                    break;
+                case KitaDeclared k:
+                    Kitas++;
+                    Assert.Equal(TileKind.North, (TileKind)k.Tile.Kind);
+                    Assert.Equal(3, state.Players.Length);
+                    break;
+                case MeldDeclared { Meld.Type: MeldType.Ankan or MeldType.Kakan or MeldType.Daiminkan }:
+                    Kans++;
+                    break;
+                case TileDiscarded d:
+                    var p = state.Players[d.Seat];
+                    Assert.Equal(13 - p.Hand.Melds.Count * 3, p.Hand.Closed.Count);
+                    break;
+                case RoundEnded end:
+                    // 点の移動の合計は、和了なら受け取った供託の分、流局なら 0
+                    bool win = end.Result.Type is RoundEndType.Tsumo or RoundEndType.Ron;
+                    Assert.Equal(win ? _sticks * 1000 : 0, end.Result.ScoreDeltas.Sum());
+                    Assert.Equal(state.Players.Length, end.Result.ScoreDeltas.Count);
+                    break;
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData(4)]
+    [InlineData(3)]
+    public async Task 乱数で合法手を選んで何局打っても壊れない(int players)
+    {
+        int kitas = 0, kans = 0;
+        var rules = players == 3 ? RuleSet.Sanma : RuleSet.Default;
+        int total = rules.StartingPoints * players;
+        for (int seed = 1; seed <= 150; seed++)
+        {
+            var agents = Enumerable.Range(0, players).Select(i => (IPlayerAgent)new RandomLegalAgent(seed * 10 + i)).ToArray();
+            var game = new GameEngine(agents, seed, rules with { Length = GameLength.Tonpuu });
+            var checker = new Checker(game.State, total);
+            game.AddObserver(checker);
+            var result = await game.PlayAsync();
+            Assert.Equal(total, result.FinalScores.Sum());
+            kitas += checker.Kitas;
+            kans += checker.Kans;
+        }
+        Assert.True(kans > 0, "槓が一度も出ませんでした");
+        if (players == 3) Assert.True(kitas > 0, "北抜きが一度も出ませんでした");
+    }
+}
