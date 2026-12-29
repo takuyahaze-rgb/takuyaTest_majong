@@ -487,10 +487,10 @@ else
     }
     </div>
 }
-@if (VoiceCredits() is { Length: > 0 } credit && linkChecked && linkError is null && !Play.HasGame)
+@if (linkChecked && linkError is null && !Play.HasGame)
 {
-    @* 掛け声・女の子の声の音声ソフトのクレジット(VOICEVOX の利用規約で表記が要る)。開始画面・モード選択・待機画面の右下に薄く出し、対局中は出さない *@
-    <div class="voice-credit">@credit</div>
+    @* 音声ソフトのクレジット(VOICEVOX の利用規約で表記が要る)。開始画面・モード選択・待機画面の右下の小さなボタンから一覧を開く。対局中は出さない *@
+    <CreditsButton />
 }
 </CascadingValue>
 
@@ -527,17 +527,6 @@ else
 
     /// <summary>その女の子の声(標準なら null)。</summary>
     private HeroineVoice? VoiceOf(Heroine h) => heroineVoices.GetValueOrDefault(h.Id);
-
-    /// <summary>
-    /// 使っている声のクレジット(掛け声と、ヒロインモードを遊べるときは女の子の声)。要らなければ空。
-    /// </summary>
-    private string VoiceCredits()
-    {
-        var credits = new List<string>();
-        if (voice.Credit is { } c) credits.Add(c);
-        if (allowedModes.Contains(GameMode.Heroine)) credits.AddRange(heroineVoices.Values.Select(v => v.Credit));
-        return string.Join("、", credits.Distinct());
-    }
 
     protected override async Task OnInitializedAsync()
     {

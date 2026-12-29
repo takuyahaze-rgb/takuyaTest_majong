@@ -1,0 +1,34 @@
+@* 右下の小さな「クレジット」ボタンと、押すと開くクレジットの一覧。
+   VOICEVOX の音声の利用規約で表記が要る「VOICEVOX:ずんだもん」などをここに書く(開始画面などに出し、対局中は出さない)。
+   一覧は、アプリで選べる声すべて(VoiceSettings・HeroineVoices の Credit)から作る。 *@
+@using Mahjong.Web.Game
+
+<button class="credits-button" @onclick="() => open = true">クレジット</button>
+
+@if (open)
+{
+    <div class="overlay" @onclick="() => open = false">
+        <div class="dialog credits" @onclick:stopPropagation="true">
+            <h2>クレジット</h2>
+            <h3>音声</h3>
+            <ul>
+                @foreach (var (credit, usage) in Entries)
+                {
+                    <li><strong>@credit</strong><span>@usage</span></li>
+                }
+            </ul>
+            <button class="primary" @onclick="() => open = false">閉じる</button>
+        </div>
+    </div>
+}
+
+@code {
+    private bool open;
+
+    /// <summary>クレジットと、その声を使っているところ(同じクレジットはまとめる)。</summary>
+    private static IEnumerable<(string Credit, string Usage)> Entries =>
+        VoiceSettings.All.Where(v => v.Credit is not null).Select(v => (v.Credit!, "掛け声・役の読み上げ"))
+            .Concat(HeroineVoices.All.Select(v => (v.Credit, $"{HeroineCatalog.Find(v.HeroineId)?.Name}の声")))
+            .GroupBy(e => e.Item1)
+            .Select(g => (g.Key, string.Join("・", g.Select(e => e.Item2).Distinct())));
+}
