@@ -74,6 +74,12 @@ public sealed record BattleEffect(int Id, string Name, int Seat, bool IsBig);
 /// </summary>
 public sealed record BattleSnapshot
 {
+    /// <summary>
+    /// 画面を作った順の番号(部屋ごとに 1 から増える。0 は番号なし)。別々のスレッドから送った画面は届く順が入れ替わることがあるので、
+    /// ブラウザは手元の画面より古い番号の画面を捨てる(古い画面で手番の入力待ちが消え、制限時間なしの対局が止まるのを防ぐ)。
+    /// </summary>
+    public long Version { get; init; }
+
     /// <summary>受け取る人から見た場の状況(席 0 が自分)。</summary>
     public PlayerView? View { get; init; }
 

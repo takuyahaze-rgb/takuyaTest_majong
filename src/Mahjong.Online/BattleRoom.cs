@@ -529,6 +529,8 @@ public sealed class BattleRoom
         }
     }
 
+    private long _snapshotVersion;   // 最後に作った画面の番号(_lock の中で増やす)
+
     private BattleSnapshot SnapshotLocked(BattleMember m)
     {
         var rot = new SeatRotation(m.Seat, _engine?.State.PlayerCount ?? Settings.PlayerCount);
@@ -537,6 +539,7 @@ public sealed class BattleRoom
         var deadline = agent?.Deadline;
         return new BattleSnapshot
         {
+            Version = ++_snapshotVersion,
             View = view is null ? null : rot.View(view),
             Turn = agent?.PendingTurn is { } t ? rot.Turn(t) : null,
             Call = agent?.PendingCall is { } c ? rot.Call(c) : null,

@@ -19,4 +19,9 @@
     <ProjectReference Include="..\Mahjong.Online\Mahjong.Online.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- テストから、サーバーから届いた画面を受け取る処理(BattleClient.OnSnapshot など)を直接呼ぶため -->
+    <InternalsVisibleTo Include="Mahjong.Web.Tests" />
+  </ItemGroup>
+
 </Project>

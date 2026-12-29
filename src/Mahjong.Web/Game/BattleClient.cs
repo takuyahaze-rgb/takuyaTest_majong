@@ -143,6 +143,7 @@ public sealed class BattleClient(IKeyValueStorage storage) : IGameSession, IAsyn
     {
         if (_hub is null) return false;
         await SaveNameAsync();
+        _lastVersion = 0;   // 新しい部屋の画面の番号は 1 から
         return await HandleJoinAsync(await TryJoinAsync(() => _hub.InvokeAsync<JoinResult>(BattleHubNames.CreateRoom, PlayerId, Name)));
     }
 
@@ -150,6 +151,7 @@ public sealed class BattleClient(IKeyValueStorage storage) : IGameSession, IAsyn
     {
         if (_hub is null) return false;
         await SaveNameAsync();
+        if (Room?.Code != code.Trim()) _lastVersion = 0;   // ほかの部屋に入るときは、画面の番号は 1 から(同じ部屋に入り直すときは続きの番号)
         return await HandleJoinAsync(await TryJoinAsync(() => _hub.InvokeAsync<JoinResult>(BattleHubNames.JoinRoom, code.Trim(), PlayerId, Name)));
     }
 
@@ -218,22 +220,27 @@ public sealed class BattleClient(IKeyValueStorage storage) : IGameSession, IAsyn
         Notify();
     }
 
+    private long _lastVersion;   // 最後に使った画面の番号(部屋ごとに 1 から増える)
+
     private void ClearGame()
     {
-        _snapshot = null;
+        _snapshot = null;   // 画面の番号(_lastVersion)は同じ部屋の中では増え続けるので戻さない(ほかの部屋に入るときに戻す)
         _showGame = false;
         _sentTurn = _sentCall = _sentReady = false;
     }
 
-    private void OnRoom(RoomState room)
+    internal void OnRoom(RoomState room)
     {
         Room = room;
         Notify();
     }
 
-    private void OnSnapshot(BattleSnapshot snapshot)
+    internal void OnSnapshot(BattleSnapshot snapshot)
     {
         if (Room is null) return;   // 部屋を出たあとに届いたもの
+        // 後から作られた画面より遅れて届いた古い画面は捨てる(番号 0 は番号を付けない古いサーバーなので、そのまま使う)
+        if (snapshot.Version != 0 && snapshot.Version <= _lastVersion) return;
+        if (snapshot.Version != 0) _lastVersion = snapshot.Version;
         // 対局が始まったら数える(画面の局の切り替わりの演出を、対局ごとに作り直すため)
         if (snapshot.IsRunning && _snapshot?.IsRunning != true) GameCount++;
         // 新しい対局が始まったら(終局の結果を見ていても)対局画面に切り替える
