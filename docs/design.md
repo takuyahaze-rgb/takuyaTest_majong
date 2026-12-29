@@ -8,7 +8,7 @@ Nov 11, 2026 · @がわとね
 
 - **対象**: 四人打ち、東風戦/東南戦、1人+CPU3人でのオフライン対戦(ブラウザ上で動作)。対戦モードでは最大4人のオンライン対戦(足りない席は CPU)
 - **スコープ外(初期版)**: 三麻、牌譜再生、成績保存
-- **前提**: .NET 8以降、C# 12。ゲームロジックは外部ライブラリに依存しない。ブラウザ版は静的ファイルで、GitHub Pagesなど無料のホスティングに置く。対戦モードだけは対戦サーバー(Render の無料プラン)を使う
+- **前提**: .NET 9、C# 13。ゲームロジックは外部ライブラリに依存しない。ブラウザ版は静的ファイルで、GitHub Pagesなど無料のホスティングに置く。対戦モードだけは対戦サーバー(Render の無料プラン)を使う
 
 | 用語 | 意味 |
 | --- | --- |
@@ -52,7 +52,7 @@ Nov 11, 2026 · @がわとね
 
 | 項目 | 採用 | 理由 |
 | --- | --- | --- |
-| 言語/ランタイム | C# 12 / .NET 8 | ブラウザ版・コンソール版で最新の構文を使える |
+| 言語/ランタイム | C# 13 / .NET 9 | ブラウザ版・コンソール版で最新の構文を使える |
 | ブラウザ対応 | Blazor WebAssembly | C#のままブラウザで動かせ、Core/Engine/AIを無改造で再利用できる |
 | 公開先 | GitHub Pages(無料) | サーバー処理が不要で、静的ファイルを置くだけで公開できる。Cloudflare Pagesでも可 |
 | 対戦サーバー | ASP.NET Core + SignalR を Render(無料プラン・Docker)で動かす | 対戦モードだけが使う。通常モード・ヒロインモードはサーバーにつながず、今までどおりブラウザの中だけで動く。ブラウザ側も C# の SignalR クライアントで、JavaScript は書かない |
@@ -344,7 +344,7 @@ public interface IGameObserver
 
 - モードは URL の `?mode=` で決める(`GameMode`・`GameModes`)。指定なし・`normal` は通常モード、`heroine` はヒロインモード、`battle` は対戦モード
 - 遊べるモード: 管理者画面で、URL を送る人が遊べるモードを通常・ヒロイン・対戦から選ぶ(1 つ以上)。設定の形は、1 つだけなら `mode=…`(通常モードだけなら何も付けない)、2 つ以上なら `modes=normal,heroine,battle` のように並べる(`GameModes.ShareUrl`)。この設定は発行した URL の一覧(下の「URL 管理」)に入り、遊ぶ人に送る URL は `?t=ID` だけになる。遊べるモードが 1 つなら、開くとそのモードの開始画面が出る。2 つ以上なら、開くとモード選択画面が出る。モード選択画面には遊べるモードだけをカードで並べ、「遊ぶ」で選ぶ。選ぶと、読み込み直しても同じモードで開くよう URL に `&mode=…` を足す(`GameModes.WithMode`。履歴は増やさない)。開始画面・対戦の最初の画面(部屋に入る前)の左上の「‹ モード選択へ」でモード選択画面に戻る(遊べるモードが 1 つなら出さない)。遊べるモードに無いモードを `&mode=` で指定しても開かず、モード選択画面を出す(`GameModes.ParseAllowed`・`InitialMode`)。対戦の招待 URL は部屋主の URL の ID を付けた `?t=ID&mode=battle&room=…` で、招待された人は対戦モードだけを遊ぶ(部屋主の URL を無効にすると、招待 URL も使えなくなる)
-- URL 管理: 発行した URL の一覧は `wwwroot/links.json`(`ShareLinkList`。ID・発行日時・有効か・設定)。遊ぶ人が `?t=ID` を開くと、ゲームと同じ GitHub Pages からこのファイルを読み(GitHub Pages は 10 分ほど覚えておくので、毎回読み直させる)、有効な ID なら一覧の設定で遊べる。一覧に無い・無効にした・ID の付いていない URL(前の形の `?mode=…` など)は「この URL は使えません」などと出して遊べない(`ShareLinks.Check`)。設定(モード・CPU の強さ・雀卓・オート・シード・ヒロインの好感度と告白済み)は一覧の値を使い、開いた URL に書き足しても変えられない(部屋番号などは開いた URL の値を使う。`ShareLinks.Merge`)。サーバーを使わないので、通常・ヒロインモードは今までどおりサーバーなしで開ける。手元の開発サーバー(localhost)では、確かめやすいよう前の形の URL でも遊べる(`ShareLinks.RequiresLink`)
+- URL 管理: 発行した URL の一覧は `wwwroot/links.json`(`ShareLinkList`。ID・発行日時・有効か・設定)。遊ぶ人が `?t=ID` を開くと、ゲームと同じ GitHub Pages からこのファイルを読み(GitHub Pages は 10 分ほど覚えておくので、毎回読み直させる)、有効な ID なら一覧の設定で遊べる。一覧に無い・無効にした・ID の付いていない URL(前の形の `?mode=…` など)は「この URL は使えません」などと出して遊べない(`ShareLinks.Check`)。設定(モード・CPU の強さ・雀卓・掛け声と役の声・女の子の声・BGM・オート・シード・ヒロインの好感度と告白済み。下の「URL の設定の一覧」)は一覧の値を使い、開いた URL に書き足しても変えられない(部屋番号などは開いた URL の値を使う。`ShareLinks.Merge`)。サーバーを使わないので、通常・ヒロインモードは今までどおりサーバーなしで開ける。手元の開発サーバー(localhost)では、確かめやすいよう前の形の URL でも遊べる(`ShareLinks.RequiresLink`)
   - 管理者画面の「URL を発行する」で、メモ(誰に送るか)を書いて発行すると、ID(英小文字と数字 10 文字。暗号用の乱数)を作って一覧に足す。管理者画面の上の「URL 管理」から URL 管理画面(`/admin/links`)を開くと、発行した URL を新しい順に並べ、有効・無効・発行日時・メモ・遊べるモード・シード・URL のコピーを出す。「無効にする」「有効にする」で切り替える。発行したあとに管理者画面の設定(告白済みなど)を変えると、発行した URL の下に「変えた設定は、上の URL にはまだ入っていません」と出し、「今の設定をこの URL に反映する」で、その URL の設定を今の設定に置き換える(`ShareLinkList.SetQuery`。発行した URL が画面に出たままなので、入ったと取り違えないように)
   - 一覧の書き換え: ブラウザから GitHub の API(contents)で `links.json` を直接書き換えてコミットする(`GitHubLinkRepository`。ほかの端末の変更を消さないよう、毎回読み直してから書く)。コミットで GitHub Actions が GitHub Pages に公開し直すので、発行・無効化が遊ぶ人に効くまで数分かかる。リポジトリは `wwwroot/appsettings.json` の `GitHubRepo`・`GitHubBranch`。書き換えには GitHub の鍵(fine-grained personal access token。このリポジトリだけ・Contents の Read and write)が要り、URL 管理画面で一度入れると、その端末の `localStorage`(`mahjong.links.githubToken`)に保存する。入力欄はブラウザのパスワード保存に対応させ(ユーザー名「麻雀 URL 管理(GitHub の鍵)」と鍵)、ブラウザの設定で localStorage が消えても自動入力で戻せるようにする。保存できなかったとき(プライベートブラウズなど)は画面で知らせる。鍵が無い端末では公開中の一覧を見るだけ。`links.json` はリポジトリに必ずあるので、読もうとして見つからない(404)ときは、鍵でこのリポジトリを読めないとみなして「この鍵では書き換えられません」と出す(空の一覧として扱わない)。Render は `render.yaml` の `buildFilter` でサーバーに関係するファイルが変わったときだけ作り直すので、一覧を書き換えても対局中の部屋は止まらない
   - メモ: リポジトリは公開なので `links.json` には書かず、管理者の端末の `localStorage`(`mahjong.links.memo`。ID → メモ)にだけ保存する(`LinkMemoStore`)。ブラウザのデータを消すと消えるので、書き出し(コピー)・読み込み(貼り付け)で残したり別の端末に移したりできる
@@ -354,7 +354,25 @@ public interface IGameObserver
     - 女の子の声: 標準の声(Windows の音声合成)の代わりに使える声を、管理者画面・URL 管理画面で女の子ごとに選べる(`HeroineVoices`。いまは月城玲奈の「四国めたん」だけ)。設定の `hvoice=` に入る(ヒロインモードがあるときだけ)。オリジナルの声がある子はその声が既定(`HeroineVoices.DefaultFor`。玲奈は四国めたん)で、既定と同じなら付けず、標準の声にした子は `rena:standard` と付ける(`hvoice=` の無い発行済みの URL も、玲奈は四国めたんになる)。選んだ声では、自己紹介・選んだときのセリフ・告白のセリフをその声で流し、標準の声には無い「ハートが増えたとき(和了したとき)の一言」も声で流す。ファイルは `sounds/voices/metan/rena/` の `intro`・`select`・`reaction_{1〜5}`・`confession_{1〜4}`.wav。元のファイルは `HerionImage/RenaVoice/`(VOICEVOX の四国めたん あまあま)で、`tools/VoiceGen -- --voicevox` が、VOICEVOX がファイル名に入れるセリフの書き出し(「001_四国めたん(あまあま)_「はじめまして、月….wav」)を `Heroine.cs` のセリフと照らし合わせ、書き出しがいちばん長く(5 文字以上)一致するセリフの声とみなして、前後の無音を削って写す(読み方をかなで入れ直した「はじめまして、つ…」も自己紹介になる。同じセリフが 2 つあれば番号の大きい方。声の無いセリフは、前に写した声がそのまま残る)。「VOICEVOX:四国めたん」の表記は、掛け声と同じクレジットの一覧に載せる
   - 開いた日時・開いた人の IP アドレスは記録しない(サーバーとデータベースが要るため)
   - 鍵の仕組みは画面の中で確かめるだけなので、作りを知っている人ならすり抜けられる(普通に使う人を止める程度のもの)
-- 管理者画面は `/admin`(画面上のどこにもリンクを置かない隠し URL。パスワードなし。URL の発行・無効化には GitHub の鍵が要る)。遊べるモードと対局の設定(CPU の強さ・雀卓・オートの強さ・シード・ヒロインの好感度と告白済み)を選び、URL を発行する。設定は遊べるモードすべてに共通。GitHub Pages では `404.html` を `index.html` と同じにしているため、`/admin`・`/admin/links` を直接開いても動く
+- 管理者画面は `/admin`(画面上のどこにもリンクを置かない隠し URL。パスワードなし。URL の発行・無効化には GitHub の鍵が要る)。遊べるモードと対局の設定(CPU の強さ・雀卓・掛け声の声・役の声・BGM・オートの強さ・シード・ヒロインの好感度と告白済みと声)を選び、URL を発行する。設定は遊べるモードすべてに共通。開いたときは、どの設定も既定の値(下の表)から始まる。GitHub Pages では `404.html` を `index.html` と同じにしているため、`/admin`・`/admin/links` を直接開いても動く
+- URL の設定の一覧: 管理者画面で選んだ設定は、`links.json` の設定(`query`)に次の名前で入る。既定の値と同じ設定は付けない(URL を短くし、既定を変えたときに前の URL もついてくるため)。知らない値は既定の値として扱う
+
+  | 名前 | 中身 | 既定(付けないとき) | 決めるところ |
+  | --- | --- | --- | --- |
+  | `mode` / `modes` | 遊べるモード(1 つなら `mode=heroine`、2 つ以上なら `modes=normal,heroine,battle`) | 通常モードだけ | `GameModes.ShareUrl`・`ParseAllowed` |
+  | `cpu` | 通常・ヒロインモードの CPU 3 人の強さ(`cpu=521` のように 3 桁) | 全員 Lv2 | `CpuSettings` |
+  | `table` | 雀卓(`green`・`blue`・`wine`・`pink`・`black`・`sunset`) | 夕暮れのデッキ `sunset`(オリジナル) | `TableSettings` |
+  | `voice` | 掛け声の声(`zundamon`・`standard`) | ずんだもん(オリジナル) | `VoiceSettings.Parse` |
+  | `yvoice` | 役の読み上げの声(掛け声と同じなら付けない) | 掛け声と同じ声 | `VoiceSettings.ParseYaku` |
+  | `hvoice` | 女の子の声(`rena:metan`・`rena:standard`。ヒロインモードがあるときだけ) | オリジナルの声がある子はその声(玲奈は四国めたん)、ほかの子は標準 | `HeroineVoices` |
+  | `bgm` | 対局中の BGM(`kimidake`・`none`) | なし | `BgmSettings` |
+  | `autolv` | 「オート」の AI の強さ(1〜5) | Lv5 | `GameModes.ParseAutoLevel` |
+  | `seed` | 牌山のシード | ランダム | `Home` |
+  | `confessed` | 告白済みにする女の子(ヒロインモードがあるときだけ) | なし | `GameModes.ParseConfessed` |
+  | `hearts` | 女の子ごとのハートの数(ヒロインモードがあるときだけ) | 変えない | `GameModes.ParseHearts` |
+
+  - これとは別に、開いた URL の `t`(URL の ID)・`room`(対戦の部屋番号)・`server`・`heroine`・`start`・`auto`(画面確認用)は、一覧ではなく開いた URL の値を使う(`ShareLinks.PassThroughKeys`)
+  - 2026 年 12 月に、声と雀卓の既定を標準・緑の羅紗からオリジナル(ずんだもん・四国めたん・夕暮れのデッキ)に変えた。それより前に発行し、`voice=`・`table=`・`hvoice=` を付けていない URL も、開くとオリジナルになる。標準や緑の羅紗に戻したいときは、URL 管理画面で選び直す(`voice=standard`・`table=green`・`hvoice=rena:standard` が付く)
 - シード: 開始画面のシード欄は無くし、遊ぶ人は選べない(いつもランダム)。管理者画面でシードを入れると URL の設定の `seed=` に入り、その URL の対局はいつも同じ牌山になる(初期値は空欄=ランダムで、そのときは付けない)。対戦モードは部屋主が開いた URL の設定のシードを「対局開始」でサーバーに送る(`BattleHub.StartGame(seed)`)
 - CPU の強さ: 管理者画面で CPU1〜CPU3 の強さを Lv1〜Lv5 から選ぶと、URL の `cpu=` に 3 桁で入る(例: `cpu=521` は CPU1 が Lv5、CPU2 が Lv2、CPU3 が Lv1。`CpuSettings`)。通常・ヒロインモードの分で、遊べるモードが対戦モードだけのときは付けない。指定なし・不正な値は全員 Lv2 で、全員 Lv2 のときは URL に付けない。遊ぶ人は開始画面で強さを変えられず、表示だけされる(対局中も他家の名前の横に「Lv3」のように出す)
 - 雀卓: 管理者画面で卓の画像を選ぶと、URL の `table=` に入る(`TableSettings`。緑の羅紗 `green`・紺の羅紗 `blue`・ワインレッド `wine`・さくら色 `pink`・漆黒 `black`・夕暮れのデッキ `sunset`)。指定なし・知らない値は、オリジナルの絵から作った夕暮れのデッキ(`TableSettings.Default`)で、そのときは URL に付けない(緑の羅紗などは `table=green` などを付ける。前は緑の羅紗が既定だったので、`table=` の無い発行済みの URL も夕暮れのデッキになる)。画像は `wwwroot/images/tables/`(1280×720 の JPEG)で、羅紗は `tools/EffectGen` がグラデーションと細かいノイズで描き、夕暮れのデッキはヒロインモードの背景(`deck.jpg`)をぼかして暗くしたもの。`Home` が卓(`.stage`)の `background-image` に指定する
@@ -395,6 +413,19 @@ public interface IGameObserver
 - **単体テスト(xUnit)**: 役判定・符計算・向聴数は、既知の手牌と正解点数の組を表にして `[Theory]` で網羅する。役1つにつき成立/不成立の例を最低2件
 - **プロパティテスト(FsCheck)**: ランダム手牌で「和了形なら向聴数が -1」「牌の総数は常に136」などの不変条件を検証
 - **シミュレーションテスト**: シード固定でAI4人を数千半荘まわし、点数の合計が常に10万点・例外なしで終了することを確認
+- **ブラウザ版のテスト(`tests/Mahjong.Web.Tests`)**: 画面(Razor)そのものは動かさず、画面の裏の C# を確かめる
+  - URL の設定: 書き出し(`GameModes.ShareUrl`)と読み戻し(`Parse` 系)が合うこと、既定の値なら付けないこと、URL 管理画面で 1 つの設定だけを変えてもほかの設定が変わらないこと(`ShareLinksTests`・`VoiceSettingsTests`・`HeroineVoicesTests`・`BgmSettingsTests`・`TableSettingsTests`・`CpuSettingsTests`・`ModeSelectTests`)
+  - 素材の入れ忘れ: 設定に書いた画像・音声・BGM のファイルが `wwwroot` にすべてあること(`HeroineAssetsTests` など)。声ごとに、役の読み上げが役を見せている時間のうちに言い終わること(WAV の長さを読む)
+  - 対局の進み方: `GameSession` の待ち(結果の演出・局が変わるときの演出)、オート、ヒロインモードの好感度と告白、URL の好感度・告白済みを入れてから告白の場面まで(`GameSessionTests`・`AutoTsumogiriTests`・`HeroineModeTests`・`UrlAffectionTests`)
+- **ブラウザでしか確かめられないもの**: 演出の見た目・音が鳴るか(特に iPhone・iPad の Safari の自動再生の制限)・全画面は、テストでは確かめられない。変えたときは実機で確かめる
+
+**自動テストと公開**
+
+- `main` に push すると、GitHub Actions(`.github/workflows/deploy-pages.yml`「GitHub Pages に公開」)がテストをすべて流し、通ればブラウザ版を `dotnet publish` して GitHub Pages に公開する(リポジトリの Settings → Pages → Source は「GitHub Actions」)
+- テストが止まったときに何時間も待たないよう、テストの手順は 10 分で打ち切り(`timeout-minutes: 10`)、1 つのテストが 3 分止まったら失敗にする(`--blame-hang-timeout 3m`)。ふだんは 2 分ほどで終わる
+- 公開するときに `index.html` の `<base href>` をリポジトリ名に合わせ、`404.html` を `index.html` と同じにし(`/admin` などを直接開けるように)、`.nojekyll` を置く(`_framework` を無視させない)
+- URL 管理画面での `links.json` の書き換えも `main` へのコミットなので、同じように公開し直す。手元から push するときは、先に `git pull --rebase` でその変更を取り込む
+- 対戦サーバーは Render が `render.yaml` の `buildFilter` に合うファイルが変わったときだけ作り直す(ブラウザ版だけの変更では作り直さない)
 
 **ソリューション構成**
 
@@ -406,22 +437,34 @@ Mahjong.sln
 │   ├─ Mahjong.AI/          # IPlayerAgent の実装(Random, Efficiency, Defensive)
 │   ├─ Mahjong.Console/     # コンソールUI
 │   ├─ Mahjong.Web/         # Blazor WebAssembly(ブラウザ版)
+│   │   ├─ Game/            # 画面の裏の C#(対局の進行 GameSession・対戦 BattleClient・URL の設定 ShareLinks・
+│   │   │                   #   声 VoiceSettings/HeroineVoices・BGM BgmSettings・雀卓 TableSettings・音の窓口 SoundBus・好感度 AffectionStore など)
+│   │   ├─ Components/      # 部品(演出 EffectView・結果 ResultReveal・局が変わる演出 RoundIntro・音 SoundPlayer・クレジット CreditsButton・告白 ConfessionView など)
+│   │   ├─ Pages/           # 画面(遊ぶ画面 Home・管理者画面 Admin・URL 管理画面 AdminLinks)
+│   │   ├─ Layout/          # MainLayout(最初のタップで音を鳴らせるようにし、SoundPlayer を置く)
+│   │   └─ wwwroot/         # 公開するファイル(links.json・css・images/{tiles,effects,yaku,heroine,tables}・
+│   │                       #   sounds/{掛け声,yaku,heroine,confession,voices/{zundamon,metan},bgm}・silence.wav)
 │   ├─ Mahjong.Online/      # 対戦モードの部屋・席の回転・制限時間付きのエージェント(ASP.NET に依存しない)
 │   └─ Mahjong.Server/      # 対戦サーバー(ASP.NET Core + SignalR。Dockerfile も)
 ├─ tools/
-│   ├─ VoiceGen/            # 掛け声(役も)・ヒロインのセリフの WAV を作る開発用ツール(ソリューション外)
+│   ├─ VoiceGen/            # 掛け声(役も)・ヒロインのセリフの WAV を作る開発用ツール(ソリューション外)。
+│   │                       #   -- --voicevox で VOICEVOX の声(ずんだもん・四国めたん)の前後の無音を削って wwwroot に写す
 │   ├─ EffectGen/           # 演出画像(バトルスタート・すべての役)・ヒロイン用の牌の裏面・雀卓の画像を作る開発用ツール(ソリューション外)
 │   └─ ImagePrep/           # ヒロインの絵・特別な画像を HerionImage から切り抜き・縮小する開発用ツール(ソリューション外)
 ├─ mahjong_tiles/           # 素材: 牌の画像(png/・svg/。ヒロイン用の裏面 back_heroine.* も)
-├─ mahjong_effects/         # 素材: 演出画像(リーチ・ロンなど。バトルスタートも)
-├─ mahjong_yaku_effects/    # 素材: すべての役・ドラ・満貫などの演出画像(tools/EffectGen で作る)
-├─ HerionImage/             # 素材: ヒロインモードの元画像(アイコン・シート・背景。4 分割したアイコン、Nichijou の切り分けた画像、プロフィール資料も)
+├─ mahjong_effects/         # 素材: 演出画像(リーチ・ロンなど。バトルスタートも)。voice/ にずんだもんの掛け声(VOICEVOX)
+├─ mahjong_yaku_effects/    # 素材: すべての役・ドラ・満貫などの演出画像(tools/EffectGen で作る)。voice/ にずんだもんの役の声(VOICEVOX)
+├─ HerionImage/             # 素材: ヒロインモードの元画像(アイコン・シート・背景。4 分割したアイコン、Nichijou の切り分けた画像、プロフィール資料も)。
+│                           #   RenaVoice/ に月城玲奈の声(VOICEVOX の四国めたん)
+├─ BGM/                     # 素材: 対局中の BGM の元の曲(アプリには wwwroot/sounds/bgm/ に英数字の名前で写す。同じ曲が 2 つ入らないよう、いまはリポジトリに入れていない)
+├─ docs/design.md          # この設計書
+├─ .github/workflows/      # deploy-pages.yml(テストして GitHub Pages に公開する)
 ├─ render.yaml             # 対戦サーバーを Render に置く設定
 └─ tests/
     ├─ Mahjong.Core.Tests/
     ├─ Mahjong.Engine.Tests/
     ├─ Mahjong.AI.Tests/
-    ├─ Mahjong.Web.Tests/
+    ├─ Mahjong.Web.Tests/      # ブラウザ版の画面の裏の C#(URL の設定・素材の入れ忘れ・声の長さ・対局の進み方・好感度と告白)
     ├─ Mahjong.Online.Tests/   # 部屋の動き(席・部屋主・制限時間・持ち時間・AI サポート・切断・席の回転・JSON)
     └─ Mahjong.Server.Tests/   # 本物の SignalR でサーバーとブラウザ側をつないで最後まで対局する
 ```
