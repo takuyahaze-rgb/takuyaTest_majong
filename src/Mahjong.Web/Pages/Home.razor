@@ -280,32 +280,6 @@ else
                 }
             </div>
 
-            @* ───── 自分の手牌(手前)。鳴いた牌も同じ列の右に並べて、重ならないようにする ───── *@
-            @{
-                var drawn = view.DrawnTile;
-                var display = view.Closed.Where(t => drawn is not Tile d || t.Id != d.Id)
-                    .OrderBy(t => t.Kind).ThenBy(t => t.IsRed).ToList();
-            }
-            <div class="my-area">
-                <div class="my-hand @(turn is not null ? "my-turn" : "")">
-                    @foreach (var t in display)
-                    {
-                        <TileImage Tile="t" CssClass="@HandClass(turn, t)" OnClick="() => TileTapped(t)" />
-                    }
-                    @if (drawn is Tile dt)
-                    {
-                        <span class="draw-gap"></span>
-                        <TileImage Tile="dt" CssClass="@HandClass(turn, dt)" OnClick="() => TileTapped(dt)" />
-                    }
-                </div>
-                @if (view.Melds.Count > 0)
-                {
-                    <div class="my-melds">
-                        @foreach (var m in view.Melds) { <MeldView Meld="m" TileClass="my-meld-tile" /> }
-                    </div>
-                }
-            </div>
-
             @* ───── 演出(リーチ・鳴き・和了・流局) ───── *@
             <EffectView Effect="Session.Effect" SoundOn="Session.SoundOn" />
 
@@ -313,6 +287,31 @@ else
             {
                 <pre class="error">エラーが発生しました:
 @Session.Error</pre>
+            }
+        </div>
+        @* ───── 自分の手牌(手前)。卓の外(画面の枠)に置き、画面の横幅いっぱいまで大きくする。鳴いた牌も同じ列の右に並べる ───── *@
+        @{
+            var drawn = view.DrawnTile;
+            var display = view.Closed.Where(t => drawn is not Tile d || t.Id != d.Id)
+                .OrderBy(t => t.Kind).ThenBy(t => t.IsRed).ToList();
+        }
+        <div class="my-area">
+            <div class="my-hand @(turn is not null ? "my-turn" : "")">
+                @foreach (var t in display)
+                {
+                    <TileImage Tile="t" CssClass="@HandClass(turn, t)" OnClick="() => TileTapped(t)" />
+                }
+                @if (drawn is Tile dt)
+                {
+                    <span class="draw-gap"></span>
+                    <TileImage Tile="dt" CssClass="@HandClass(turn, dt)" OnClick="() => TileTapped(dt)" />
+                }
+            </div>
+            @if (view.Melds.Count > 0)
+            {
+                <div class="my-melds">
+                    @foreach (var m in view.Melds) { <MeldView Meld="m" TileClass="my-meld-tile" /> }
+                </div>
             }
         </div>
         <div class="rotate-hint">端末を横向きにすると遊びやすくなります</div>

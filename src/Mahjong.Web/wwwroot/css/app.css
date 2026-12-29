@@ -73,7 +73,7 @@ h1:focus { outline: none; }   /* Blazor が見出しに自動でフォーカス�
 
 /* ───── 卓(横向き 16:9) ─────
    .stage を「サイズのコンテナ」にして、中の大きさはすべて cqh(卓の高さの 1%)で指定する。
-   卓の中心は (50cqw, 44cqh)。 */
+   卓の中心は (50cqw, 42cqh)。手牌を大きくしたので、少し上に寄せている。 */
 /* 画面に固定した枠。アドレスバーの出入りに合わせて、実際に見えている範囲の大きさになる */
 .viewport {
     position: fixed;
@@ -111,9 +111,9 @@ h1:focus { outline: none; }   /* Blazor が見出しに自動でフォーカス�
 .table-layer {
     position: absolute;
     left: 50cqw;
-    top: 44cqh;
-    width: 86cqh;
-    height: 86cqh;
+    top: 42cqh;
+    width: 84cqh;
+    height: 84cqh;
     pointer-events: none;
 }
 .table-layer.pos-0 { transform: translate(-50%, -50%); }
@@ -158,7 +158,7 @@ img.tile.opp-meld-tile { width: 2.8cqh; }
 .center-panel {
     position: absolute;
     left: 50cqw;
-    top: 44cqh;
+    top: 42cqh;
     width: 27cqh;
     height: 27cqh;
     transform: translate(-50%, -50%);
@@ -275,8 +275,12 @@ img.tile.dora-tile { width: 3.6cqh; }
     z-index: 5;
 }
 
-/* 自分の手牌(手前)。手牌と鳴いた牌を 1 列に並べ、中央に寄せる */
+/* 自分の手牌(手前)。卓(16:9)の外、画面の枠(.viewport)に置く。
+   横長のスマホでは卓の左右に余白があるので、画面の横幅いっぱいまで牌を大きくできる。
+   ここでの cqw・cqh は画面の枠の幅・高さ(横向きのスマホでは卓の高さと同じ)。 */
 .my-area {
+    /* 牌 1 枚の幅: 14 枚 + ツモ牌の間隔(約 10cqh)が画面の幅に収まる最大。ただし高さの 15% まで */
+    --hand-w: min(15cqh, calc((100cqw - 10cqh - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)) / 14));
     position: absolute;
     left: 50cqw;
     bottom: 1.2cqh;
@@ -285,6 +289,7 @@ img.tile.dora-tile { width: 3.6cqh; }
     align-items: flex-end;
     gap: 2cqh;
     white-space: nowrap;
+    z-index: 3;
 }
 .my-hand {
     display: flex;
@@ -293,8 +298,7 @@ img.tile.dora-tile { width: 3.6cqh; }
     padding-top: 2.4cqh;
 }
 img.tile.hand-tile {
-    /* 14 枚 + ツモ牌の間隔でも卓の幅(177cqh)に収まる、いちばん大きな大きさ(高さ約 16cqh) */
-    width: 11.6cqh;
+    width: var(--hand-w);
     cursor: pointer;
     transition: transform 0.08s;
     filter: drop-shadow(0 0.5cqh 0.4cqh rgba(0, 0, 0, 0.45));
@@ -308,13 +312,14 @@ img.tile.hand-tile.idle { cursor: default; }
     display: flex;
     gap: 1cqh;
 }
-img.tile.my-meld-tile { width: 6.4cqh; }
+/* 鳴いた牌は手牌の 55%(鳴いた分だけ手牌が減るので、同じ列に並べても幅に収まる) */
+img.tile.my-meld-tile { width: calc(var(--hand-w) * 0.55); }
 
 /* リーチ・ツモ切り(右下、手牌の上) */
 .actions {
     position: absolute;
     right: 3cqh;
-    bottom: 21.5cqh;   /* 大きくした手牌(高さ約 16cqh)と持ち上げた牌に重ならない位置 */
+    bottom: 26cqh;   /* 大きくした手牌(高さ最大 21cqh)と持ち上げた牌に重ならない位置 */
     display: flex;
     flex-direction: column;
     align-items: flex-end;
@@ -330,7 +335,7 @@ img.tile.my-meld-tile { width: 6.4cqh; }
 .call-popup {
     position: absolute;
     left: 50cqw;
-    bottom: 22cqh;
+    bottom: 26cqh;
     translate: -50% 0;
     z-index: 4;
     display: flex;
@@ -428,11 +433,11 @@ img.tile.btn-tile { width: 4.6cqh; }
     filter: drop-shadow(0 0.6cqh 1cqh rgba(0, 0, 0, 0.5));
     animation: effect-pop 1.2s ease-out forwards;
 }
-.effect.at-bottom { left: 50cqw; top: 68cqh; }
-.effect.at-right  { left: calc(50cqw + 50cqh); top: 44cqh; }
+.effect.at-bottom { left: 50cqw; top: 64cqh; }
+.effect.at-right  { left: calc(50cqw + 50cqh); top: 42cqh; }
 .effect.at-top    { left: 50cqw; top: 16cqh; }
-.effect.at-left   { left: calc(50cqw - 50cqh); top: 44cqh; }
-.effect.at-center { left: 50cqw; top: 44cqh; }
+.effect.at-left   { left: calc(50cqw - 50cqh); top: 42cqh; }
+.effect.at-center { left: 50cqw; top: 42cqh; }
 
 /* 和了・流局: 大きく出して、結果ダイアログが出るまで残す */
 .effect.big {
