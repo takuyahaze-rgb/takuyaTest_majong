@@ -1,17 +1,14 @@
 @* リーチ・鳴き・和了・流局の演出(画像のアニメーション + 掛け声)。
    Effect.Id ごとに要素を作り直すので、同じ演出が続いてもアニメーションと音声が最初から再生される。
-   音声は <audio autoplay> で鳴らすため JavaScript は使わない。
+   掛け声は SoundBus(画面にずっと置いてある SoundPlayer)で鳴らす。
    (ブラウザは「ページを一度操作した後」でないと自動再生を許さないが、対局開始ボタンを押しているので鳴る) *@
 @using Mahjong.Web.Game
+@inject SoundBus Sounds
 
 @if (Effect is { } e)
 {
     <div class="effect-layer" @key="e.Id">
         <img class="effect @(e.IsBig ? "big" : "") at-@(e.IsBig ? "center" : Position(e.Seat))" src="images/effects/@(e.Name).png" alt="" draggable="false" />
-        @if (SoundOn)
-        {
-            <audio src="@VoiceSettings.SoundOf(Voice, e.Name)" autoplay></audio>
-        }
     </div>
 }
 
@@ -22,6 +19,16 @@
 
     /// <summary>掛け声の声の種類(管理者が URL の設定 voice= で決める)。</summary>
     [Parameter] public VoiceStyle Voice { get; set; } = VoiceSettings.Default;
+
+    private int? playedId;   // 掛け声を鳴らした演出
+
+    /// <summary>新しい演出が来たら掛け声を鳴らす(画面にずっと置いてある SoundPlayer で。iPhone でも鳴るように)。</summary>
+    protected override void OnParametersSet()
+    {
+        if (Effect is not { } e || e.Id == playedId) return;
+        playedId = e.Id;
+        if (SoundOn) Sounds.Play(VoiceSettings.SoundOf(Voice, e.Name));
+    }
 
     /// <summary>鳴き・リーチを出す位置(自分=下、下家=右、対面=上、上家=左)。和了・流局は常に中央。</summary>
     private static string Position(int seat) => seat switch

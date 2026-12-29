@@ -8,6 +8,7 @@
 @inject BattleClient Battle
 @inject AgentFactory Factory
 @inject AffectionStore Affection
+@inject SoundBus Sounds
 @implements IDisposable
 
 <PageTitle>@(mode switch { GameMode.Heroine => "麻雀 ヒロインモード", GameMode.Battle => "麻雀 対戦モード", _ => "麻雀" })</PageTitle>
@@ -407,11 +408,6 @@ else
                             <div class="line">@heroine.Name「@heroine.Reaction(hearts)」</div>
                         </div>
                     </div>
-                    @if (Play.SoundOn && VoiceOf(heroine) is { } reactionVoice)
-                    {
-                        @* ハートの数に合わせた一言の声(標準の声には無い) *@
-                        <audio src="@reactionVoice.Reaction(hearts)" autoplay></audio>
-                    }
                     @if (pendingConfession)
                     {
                         <p class="confession-hint" style="--heroine-color:@heroine.Color">……@(heroine.Name)の様子が、なんだかおかしい?</p>
@@ -808,6 +804,9 @@ else
     private void RevealDone(RoundResult r)
     {
         revealedFor = r;
+        // ヒロインのハートの一言の声(標準の声には無い。画面にずっと置いてある SoundPlayer で鳴らす)
+        if (mode == GameMode.Heroine && heroine is not null && Play.SoundOn && AffectionStore.IsHumanWin(r) && VoiceOf(heroine) is { } hv)
+            Sounds.Play(hv.Reaction(Affection.GetHearts(heroine.Id)));
         if (autoPlay) _ = AutoNextAsync(r);
     }
 

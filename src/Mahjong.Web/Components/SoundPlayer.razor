@@ -1,0 +1,80 @@
+@* 対局中の音を鳴らす部品(SoundBus)。<audio> を決まった数だけずっと置いておき、順番に使い回す。
+   再生はブラウザ標準の HTMLMediaElement の load・play を C# から直接呼ぶ(JavaScript は書かない)。
+   最初は無音(sounds/silence.wav)を入れておき、画面が押されたときに全部を一度鳴らして、iPhone でも「鳴らしてよい」状態にする。 *@
+@using Mahjong.Web.Game
+@inject SoundBus Bus
+@inject IJSRuntime JS
+@implements IDisposable
+
+<div class="sound-player" aria-hidden="true">
+    @for (int i = 0; i < PoolSize; i++)
+    {
+        int k = i;   // ラムダ式で使うため写しておく
+        <audio @ref="elements[k]" src="@sources[k]" preload="auto" playsinline></audio>
+    }
+</div>
+
+@code {
+    /// <summary>使い回す部品の数(続けて鳴る音が前の音を切らないだけあればよい)。</summary>
+    public const int PoolSize = 4;
+
+    private const string Silence = "sounds/silence.wav";
+
+    private readonly ElementReference[] elements = new ElementReference[PoolSize];
+    private readonly string[] sources = Enumerable.Repeat(Silence, PoolSize).ToArray();
+    private readonly List<int> pending = new();   // 描き直したあとに鳴らす部品
+    private int next;
+
+    protected override void OnInitialized()
+    {
+        Bus.PlayRequested += OnPlayRequested;
+        Bus.UnlockRequested += OnUnlockRequested;
+    }
+
+    private void OnPlayRequested(string src) => _ = InvokeAsync(() =>
+    {
+        int i = next;
+        next = (next + 1) % PoolSize;
+        sources[i] = src;
+        if (!pending.Contains(i)) pending.Add(i);
+        StateHasChanged();   // src を書き換えてから(OnAfterRenderAsync で)鳴らす
+    });
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (pending.Count == 0) return;
+        var toPlay = pending.ToArray();
+        pending.Clear();
+        foreach (int i in toPlay) await PlayAsync(elements[i], reload: true);
+    }
+
+    /// <summary>画面が押された処理の中で呼ばれる。待たずに全部の部品を一度鳴らす(無音)。</summary>
+    private void OnUnlockRequested()
+    {
+        foreach (var e in elements) _ = PlayAsync(e, reload: false);
+    }
+
+    /// <summary>その部品を最初から鳴らす。鳴らせなかったとき(音が止められている など)は何もしない。</summary>
+    private async Task PlayAsync(ElementReference element, bool reload)
+    {
+        try
+        {
+            // HTMLMediaElement.prototype.load.call(要素) と同じ(書き換えた src を読み込み直し、最初から鳴らす)
+            if (reload) await JS.InvokeVoidAsync("HTMLMediaElement.prototype.load.call", element);
+            await JS.InvokeVoidAsync("HTMLMediaElement.prototype.play.call", element);
+        }
+        catch (JSException)
+        {
+        }
+        catch (InvalidOperationException)
+        {
+            // 描く前に呼ばれた(要素がまだ無い)
+        }
+    }
+
+    public void Dispose()
+    {
+        Bus.PlayRequested -= OnPlayRequested;
+        Bus.UnlockRequested -= OnUnlockRequested;
+    }
+}

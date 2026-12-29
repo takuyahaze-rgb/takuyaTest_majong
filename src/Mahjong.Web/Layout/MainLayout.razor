@@ -1,3 +1,11 @@
-﻿@inherits LayoutComponentBase
+@inherits LayoutComponentBase
+@using Mahjong.Web.Game
+@using Mahjong.Web.Components
+@inject SoundBus Sounds
 
-@Body
+@* 画面のどこかが押されたら、対局中の音を鳴らしてよい状態にする(iPhone 用。SoundBus)。
+   display: contents なので、この枠は見た目に影響しない *@
+<div class="app-root" @onclick="Sounds.Unlock">
+    @Body
+</div>
+<SoundPlayer />

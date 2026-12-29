@@ -1229,3 +1229,6 @@ button.credits-button:hover, button.credits-button:focus-visible { opacity: 0.8;
 /* 管理者画面の「この PC だけの好感度」(ふだんは閉じておく) */
 details.device-affection > summary { cursor: pointer; }
 details.device-affection > summary h2 { display: inline; font-size: 1.05rem; }
+
+/* 画面全体の枠(押されたことを知るためだけ。見た目には影響させない) */
+.app-root { display: contents; }

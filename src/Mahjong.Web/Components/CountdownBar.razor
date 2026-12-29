@@ -2,6 +2,8 @@
    1 手の制限時間を過ぎたら、自分の持ち時間を減らしていく(バーの色を橙に変える)。
    持ち時間を使い始めたときに警告音を 1 回、持ち時間が残り 10 秒を切ったら 1 秒ごとに音を鳴らす。
    持ち時間もなくなるとサーバーが代わりに打つ(打牌はツモ切り、鳴き・ロンはパス)。 *@
+@using Mahjong.Web.Game
+@inject SoundBus Sounds
 @implements IDisposable
 
 @if (Deadline is DateTime deadline && Seconds > 0)
@@ -17,10 +19,6 @@
         <div class="bar" style="width:@((ratio * 100).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture))%"></div>
         <span class="sec">@(inBank ? "持ち時間 " : "")@Math.Ceiling(remain)@(inBank || BankMs <= 0 ? "" : $" + 持ち時間 {Math.Ceiling(BankMs / 1000.0)}")</span>
     </div>
-    @if (SoundOn && sound is not null)
-    {
-        <audio @key="soundCount" src="@sound" autoplay></audio>
-    }
 }
 
 @code {
@@ -39,8 +37,6 @@
     [Parameter] public bool SoundOn { get; set; } = true;
 
     private readonly CancellationTokenSource _cts = new();
-    private string? sound;          // 鳴らす音(time_alert / time_tick)
-    private int soundCount;         // 鳴らすたびに増やして、同じ音でも最初から鳴らす
     private bool alerted;           // この 1 手で、持ち時間を使い始めた警告音を鳴らしたか(送り直しで締め切りが少しずれても 1 回だけ)
     private int lastTick = int.MaxValue;
 
@@ -86,10 +82,10 @@
         }
     }
 
+    /// <summary>警告音を鳴らす(画面にずっと置いてある SoundPlayer で。iPhone でも鳴るように)。</summary>
     private void Play(string src)
     {
-        sound = src;
-        soundCount++;
+        if (SoundOn) Sounds.Play(src);
     }
 
     public void Dispose() => _cts.Cancel();

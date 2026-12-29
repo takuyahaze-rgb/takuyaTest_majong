@@ -330,9 +330,10 @@ public interface IGameObserver
 - バトルスタートは対局開始時に卓の中央に大きく出し、`StartEffectMs`(1.8秒)待ってから配牌する
 - 局が変わったとき(2 局目から。本場が増えたときも)は、卓の中央で散らばった牌の裏が 2 段 × 8 枚の山にそろい(積み直し)、続けて「東2局」と「1本場 ・ 親: CPU1」を大きく出す(`Components/RoundIntro.razor`、1.8 秒)。最初の局はバトルスタートがあるので出さない。通常・ヒロインモードは、局の結果の「次へ」を押してからこの演出の間(`GameSession.RoundIntroMs`)だけ対局を止めておき、終わってから次の局が動き出す。対戦モードは演出を出すだけで、サーバーの対局は止めない(全員の「次へ」がそろった時点で次の局が動き出す)
 - 画像は `wwwroot/images/effects/{battle_start,riichi,chi,pon,kan,ron,tsumo,ryukyoku}.png`(1024×576・透過。`battle_start` 以外は支給素材)、音声は `wwwroot/sounds/` の同名の `.wav`
-- 流れ: `GameSession.OnEvent` が出来事を受けて `Effect`(`EffectInfo`: 連番Id・名前・席・大きい演出か)を設定する → `EffectView` コンポーネントが Id ごとに要素を作り直し、CSS アニメーションと `<audio autoplay>` で再生する。JavaScript は使わない
+- 流れ: `GameSession.OnEvent` が出来事を受けて `Effect`(`EffectInfo`: 連番Id・名前・席・大きい演出か)を設定する → `EffectView` コンポーネントが Id ごとに要素を作り直して CSS アニメーションを出し、音は `SoundBus.Play` に頼む。手書きの JavaScript は使わない
 - 鳴き・リーチは宣言した席の側(自分=下、下家=右、対面=上、上家=左)に約1.2秒。和了・流局は卓の中央に大きく出し、`ResultDelayMs`(1.5秒)待ってから結果ダイアログを出す(`IsResultReady`)
-- 卓の右上の「音 ON/OFF」ボタンで掛け声を止められる。ブラウザはページを一度操作した後でないと自動再生を許さないが、対局開始ボタンを押しているので鳴る(iPhone の Safari では鳴らないことがある)
+- 卓の右上の「音 ON/OFF」ボタンで掛け声を止められる
+- 音の鳴らし方(`Game/SoundBus.cs`・`Components/SoundPlayer.razor`): iPhone・iPad の Safari は、画面をタップしたときに一度鳴らした `<audio>` 要素でないと、あとから自動で鳴らすのを許さない。音ごとに `<audio autoplay>` を作り直すやり方では、1 試合目は鳴っても、そのうちリーチ・ポンなどの声が鳴らなくなっていた。そこで、`MainLayout` に `<audio>` を 4 つだけずっと置いておき(`SoundPlayer`)、画面のどこかを最初にタップしたとき(`MainLayout` の `@onclick` → `SoundBus.Unlock`)に、4 つとも無音の `sounds/silence.wav`(0.05 秒)で鳴らして使えるようにする。掛け声・役の読み上げ・カウントダウン・ヒロインのハートの一言は `SoundBus.Play(ファイル)` で頼み、`SoundPlayer` が 4 つを順番に使い回して `src` を差し替え、ブラウザに元からある `HTMLMediaElement.prototype.load`・`play` を JS 相互運用で呼んで鳴らす(重なる音は別の要素で鳴るので、途中で切れない)。自己紹介・選んだときのセリフ・告白の声は、タップした直後に鳴る(告白のオートは鳴り終わりを使う)ので、いまも `<audio autoplay>` のまま
 - 掛け声は開発用ツール `tools/VoiceGen`(C#、Windows 専用)で作る。Windows の日本語音声合成で読み上げ、短い効果音と重ねて WAV に書き出す。作り直すときは `dotnet run --project tools/VoiceGen`。ツールはソリューションに含めない(GitHub Actions の Linux ビルドに影響させないため)
 - バトルスタートの画像は開発用ツール `tools/EffectGen`(C#、Windows 専用)で描く。ほかの演出と同じ「黒い筆の帯+縁取りした太い文字」の調子で、Windows のフォント(HG創英角ゴシックUB)を PNG に焼き込むため、スマホのフォントに左右されない。作り直すときは `dotnet run --project tools/EffectGen`(これもソリューション外)
 - 点数計算の演出: 局の結果ダイアログでは、成立した役を 1 つずつ順に出す(`ResultReveal`)。役ごとに画面中央へ役の演出画像を大きく出して掛け声を流し、「+2翻」を添えて、役の一覧に 1 行ずつ足しながら合計翻数を数え上げる(1 役 1.15 秒、役満は 1.7 秒)。役をすべて出したら、満貫・跳満・倍満・三倍満・数え役満・ダブル役満などの区切りの演出を出し、点数を 0 から数え上げる。ダブロンは 1 人ずつ順に見せ、流し満貫は演出を 1 回出す。演出が終わるまで、ヒロインの反応・点数の表・「次へ」は出さない。「スキップ」で全部をすぐ表示できる
