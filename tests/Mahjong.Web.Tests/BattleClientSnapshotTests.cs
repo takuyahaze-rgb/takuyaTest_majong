@@ -19,9 +19,36 @@ public class BattleClientSnapshotTests
 
     private static BattleClient InRoom()
     {
-        var client = new BattleClient(new MemoryStorage());
-        client.OnRoom(new RoomState("1234", [new SeatInfo(0, "a", true, true)], new BattleSettings(), 0, true));
+        var client = new BattleClient(new MemoryStorage()) { WantedRoom = "1234" };   // 部屋 1234 に入った
+        client.OnRoom(Room("1234", playing: true, version: 1));
         return client;
+    }
+
+    private static RoomState Room(string code, bool playing, long version) =>
+        new(code, [new SeatInfo(0, "a", true, true)], new BattleSettings(), 0, playing) { Version = version };
+
+    [Fact]
+    public void 部屋の様子も古いものが後から届いたら使わない()
+    {
+        var client = InRoom();
+        // 対局が終わった様子(3)のあとに、対局中の様子(2)が遅れて届いた。使うと「対局中です…」のままになる
+        client.OnRoom(Room("1234", playing: false, version: 3));
+        client.OnRoom(Room("1234", playing: true, version: 2));
+        Assert.False(client.Room!.IsPlaying);
+    }
+
+    [Fact]
+    public void 入ろうとしていない部屋の様子は使わない()
+    {
+        var client = new BattleClient(new MemoryStorage());
+        client.OnRoom(Room("1234", playing: false, version: 5));   // 部屋を出たあとに遅れて届いた
+        Assert.Null(client.Room);
+
+        client.WantedRoom = "5678";
+        client.OnRoom(Room("1234", playing: false, version: 6));   // 前にいた部屋のもの
+        Assert.Null(client.Room);
+        client.OnRoom(Room("5678", playing: false, version: 1));   // 入ろうとしている部屋のもの(入った返事より先に届くことがある)
+        Assert.Equal("5678", client.Room!.Code);
     }
 
     [Fact]

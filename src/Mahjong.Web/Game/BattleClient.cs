@@ -144,6 +144,7 @@ public sealed class BattleClient(IKeyValueStorage storage) : IGameSession, IAsyn
         if (_hub is null) return false;
         await SaveNameAsync();
         _lastVersion = 0;   // 新しい部屋の画面の番号は 1 から
+        WantedRoom = AnyRoom;   // 番号はまだ分からないので、届いた部屋の様子を使う
         return await HandleJoinAsync(await TryJoinAsync(() => _hub.InvokeAsync<JoinResult>(BattleHubNames.CreateRoom, PlayerId, Name)));
     }
 
@@ -152,6 +153,7 @@ public sealed class BattleClient(IKeyValueStorage storage) : IGameSession, IAsyn
         if (_hub is null) return false;
         await SaveNameAsync();
         if (Room?.Code != code.Trim()) _lastVersion = 0;   // ほかの部屋に入るときは、画面の番号は 1 から(同じ部屋に入り直すときは続きの番号)
+        WantedRoom = code.Trim();
         return await HandleJoinAsync(await TryJoinAsync(() => _hub.InvokeAsync<JoinResult>(BattleHubNames.JoinRoom, code.Trim(), PlayerId, Name)));
     }
 
@@ -176,11 +178,13 @@ public sealed class BattleClient(IKeyValueStorage storage) : IGameSession, IAsyn
         {
             Message = result.Error;
             Room = null;
+            WantedRoom = null;
             await storage.RemoveAsync(RoomKey);
             Notify();
             return false;
         }
         Message = null;
+        WantedRoom = result.Room.Code;
         OnRoom(result.Room);
         await storage.SetAsync(RoomKey, result.Room.Code);
         if (result.Room.Seats.FirstOrDefault(s => s.Seat == result.Room.YourSeat)?.AiSupport != AiSupport) await SetAiSupportAsync(AiSupport);
@@ -191,6 +195,7 @@ public sealed class BattleClient(IKeyValueStorage storage) : IGameSession, IAsyn
     {
         ClearGame();
         Room = null;
+        WantedRoom = null;
         await storage.RemoveAsync(RoomKey);
         Notify();
         if (Connection == BattleConnection.Connected) await TrySendAsync(h => h.InvokeAsync(BattleHubNames.LeaveRoom));
@@ -229,8 +234,17 @@ public sealed class BattleClient(IKeyValueStorage storage) : IGameSession, IAsyn
         _sentTurn = _sentCall = _sentReady = false;
     }
 
+    internal const string AnyRoom = "*";
+    /// <summary>入っている(入ろうとしている)部屋の番号。部屋を作っている間は AnyRoom、部屋にいなければ null。</summary>
+    internal string? WantedRoom { get; set; }
+
     internal void OnRoom(RoomState room)
     {
+        // 部屋を出たあと・ほかの部屋に移ったあとに遅れて届いた、前の部屋の様子は使わない
+        // (入るときは、入った返事より先に部屋の様子が届くことがあるので、入ろうとしている部屋なら使う)
+        if (WantedRoom is null || (WantedRoom != AnyRoom && room.Code != WantedRoom)) return;
+        // 同じ部屋の、後から作られた様子より遅れて届いた古い様子も使わない(番号 0 は番号を付けない古いサーバー)
+        if (room.Version != 0 && Room is { } now && now.Code == room.Code && room.Version <= now.Version) return;
         Room = room;
         Notify();
     }

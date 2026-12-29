@@ -63,6 +63,9 @@ public sealed record RoomState(string Code, IReadOnlyList<SeatInfo> Seats, Battl
     public bool IsHost => Seats.FirstOrDefault(s => s.Seat == YourSeat)?.IsHost ?? false;   // 席が並びに無いとき(人数を減らした直後など)も落ちない
 
     public int HumanCount => Seats.Count(s => s.Name is not null);
+
+    /// <summary>作った順の番号(<see cref="BattleSnapshot.Version"/> と同じ数え方。0 は番号なし)。ブラウザは手元より古い番号のものを捨てる。</summary>
+    public long Version { get; init; }
 }
 
 /// <summary>演出 1 回分(Mahjong.Web の EffectInfo と同じ意味)。</summary>

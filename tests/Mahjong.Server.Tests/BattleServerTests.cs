@@ -39,9 +39,9 @@ public class BattleServerTests : IClassFixture<BattleServerTests.Server>
 
     public BattleServerTests(Server server) => _server = server;
 
-    private async Task<BattleClient> ConnectAsync(string name)
+    private async Task<BattleClient> ConnectAsync(string name, IKeyValueStorage? storage = null)
     {
-        var client = new BattleClient(new MemoryStorage())
+        var client = new BattleClient(storage ?? new MemoryStorage())
         {
             // テスト用サーバーには、メモリの中の HTTP でつなぐ
             ConfigureHttp = o =>
@@ -127,6 +127,29 @@ public class BattleServerTests : IClassFixture<BattleServerTests.Server>
 
         await a.LeaveRoomAsync();
         await WaitUntilAsync(() => b.Room is { IsHost: true }, 10_000);   // 部屋主が出たら次の人に移る
+    }
+
+    [Fact]
+    public async Task 対局が止まっている間に読み込み直しても対局画面に戻れる()
+    {
+        var a = await ConnectAsync("A");
+        var storage = new MemoryStorage();
+        var b = await ConnectAsync("B", storage);
+        Assert.True(await a.CreateRoomAsync());
+        string code = a.Room!.Code;
+        Assert.True(await b.JoinAsync(code));
+        await a.UpdateSettingsAsync(a.Room.Settings with { TimeLimitSeconds = 0 });
+        await WaitUntilAsync(() => b.Room?.Settings.TimeLimitSeconds == 0, 10_000);
+        Assert.True(await a.StartGameAsync(seed: 5));
+        // 誰も打たないので、親(A)の手番で止まったまま。画面はもう届かない
+        await WaitUntilAsync(() => a.Turn is not null && b.HasGame, 10_000);
+
+        // B が読み込み直す(同じ端末なので同じ ID で入り直す)
+        await b.DisposeAsync();
+        var b2 = await ConnectAsync("B", storage);
+        Assert.True(await b2.JoinAsync(code));
+        await WaitUntilAsync(() => b2.HasGame, 5_000);   // 入ったときに届く画面で、すぐ対局画面に戻る
+        Assert.True(b2.IsRunning);
     }
 
     [Fact]

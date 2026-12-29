@@ -113,7 +113,7 @@ UIはEngineのイベントを購読し、EngineはAIを `IPlayerAgent` 経由で
 - 対局はサーバーのエンジンで進める(ブラウザは画面を見せて操作を送るだけ。手牌はその人の分しか送らないので、他家の手牌は見えない)
 - `Mahjong.Online` は ASP.NET に依存しない(送信は `IBattleSender` で抽象化)。部屋の動きは SignalR なしでテストできる
 - サーバーは人ごとに、その人が席 0(手前)になるよう席の番号を回した画面(`BattleSnapshot`)を送る(`SeatRotation`)。これでブラウザはひとり用と同じ対局画面を使える
-- 画面には作った順の番号(`BattleSnapshot.Version`。部屋ごとに 1 から増える)を付ける。別々のスレッドから送った画面は届く順が入れ替わることがあるので、ブラウザは手元の画面より古い番号の画面を捨てる(古い画面が後から届くと手番の入力待ちが消え、制限時間なしの対局が止まってしまうため)。番号 0(番号を付けない古いサーバー)の画面はそのまま使う。ほかの部屋に入るときは番号を数え直す
+- 画面には作った順の番号(`BattleSnapshot.Version`。部屋ごとに 1 から増える)を付ける。別々のスレッドから送った画面は届く順が入れ替わることがあるので、ブラウザは手元の画面より古い番号の画面を捨てる(古い画面が後から届くと手番の入力待ちが消え、制限時間なしの対局が止まってしまうため)。番号 0(番号を付けない古いサーバー)の画面はそのまま使う。ほかの部屋に入るときは番号を数え直す。待機画面の部屋の様子(`RoomState.Version`)にも同じ数え方の番号を付け、古いものは捨てる(対局中の様子が後から届くと「対局中です…」のままになるため)。また、部屋を出たあと・ほかの部屋に移ったあとに届いた前の部屋の様子は使わない(`BattleClient.WantedRoom`。入るときは入った返事より先に部屋の様子が届くので、入ろうとしている部屋の様子は使う)
 - 3人打ち: 部屋主が待機画面の「人数」で選ぶ(`BattleSettings.PlayerCount`)。3人打ちの部屋は席が 3 つ(4 人目は入れない)。4 人そろっているときは 3人打ちにできず、席 3 の人がいれば空いた席へ移す(`BattleRoom.UpdateSettings`)。席の回転も人数で回す(`SeatRotation(mySeat, playerCount)`)
 - 公開: `render.yaml`(Blueprint)と `src/Mahjong.Server/Dockerfile` で Render に置く。待ち受ける番号は環境変数 `PORT`。手元では `dotnet run --project src/Mahjong.Server` で http://localhost:5080。接続を許すブラウザの URL(CORS)は `appsettings.json` の `AllowedOrigins`(GitHub Pages と手元の開発サーバー)。`render.yaml` の `buildFilter` で、サーバーに関係するフォルダ(Core・Engine・AI・Online・Server)と `render.yaml` が変わったときだけ作り直す
 - 無料プランは 15 分ほど使われないと眠り、起きるまで 1 分ほどかかる。ブラウザは 15 秒おきに何度かつなぎ直し、その間「サーバーにつないでいます…」と出す

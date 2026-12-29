@@ -349,7 +349,7 @@ public sealed class BattleRoom
                 var m = _members.FirstOrDefault(x => x.Seat == s && !x.HasLeft);
                 return new SeatInfo(s, m?.Name, m?.IsHost ?? false, m?.IsConnected ?? false, m?.AiSupport ?? false);
             }).ToArray();
-            return new RoomState(Code, seats, Settings, me.Seat, IsPlaying);
+            return new RoomState(Code, seats, Settings, me.Seat, IsPlaying) { Version = ++_snapshotVersion };
         }
     }
 
@@ -529,7 +529,7 @@ public sealed class BattleRoom
         }
     }
 
-    private long _snapshotVersion;   // 最後に作った画面の番号(_lock の中で増やす)
+    private long _snapshotVersion;   // 最後に作った画面・部屋の様子の番号(_lock の中で増やす)
 
     private BattleSnapshot SnapshotLocked(BattleMember m)
     {
