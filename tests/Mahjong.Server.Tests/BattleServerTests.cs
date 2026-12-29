@@ -1,0 +1,137 @@
+using Mahjong.Core;
+using Mahjong.Online;
+using Mahjong.Web.Game;
+using Microsoft.AspNetCore.Http.Connections;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Mahjong.Server.Tests;
+
+/// <summary>
+/// 本物の SignalR でサーバー(Mahjong.Server)とブラウザ側(BattleClient)をつなぎ、
+/// 部屋を作る → 入る → 設定を変える → 対局する → 終局する、までが通るかを確かめる。
+/// 受け渡すデータ(牌・合法手・結果)が SignalR の JSON で正しく行き来することもここで確かめる。
+/// </summary>
+public class BattleServerTests : IClassFixture<BattleServerTests.Server>
+{
+    public sealed class Server : WebApplicationFactory<Program>
+    {
+        protected override void ConfigureWebHost(Microsoft.AspNetCore.Hosting.IWebHostBuilder builder) =>
+            builder.ConfigureServices(services =>
+            {
+                services.AddSingleton(new BattleTiming
+                {
+                    CpuDelayMs = 0, AutoDiscardDelayMs = 0, StartEffectMs = 0, ResultDelayMs = 0, ReadyTimeoutMs = 60_000,
+                });
+            });
+    }
+
+    private sealed class MemoryStorage : IKeyValueStorage
+    {
+        private readonly Dictionary<string, string> _values = new();
+        public Task<string?> GetAsync(string key) => Task.FromResult(_values.GetValueOrDefault(key));
+        public Task SetAsync(string key, string value) { _values[key] = value; return Task.CompletedTask; }
+        public Task RemoveAsync(string key) { _values.Remove(key); return Task.CompletedTask; }
+    }
+
+    private readonly Server _server;
+
+    public BattleServerTests(Server server) => _server = server;
+
+    private async Task<BattleClient> ConnectAsync(string name)
+    {
+        var client = new BattleClient(new MemoryStorage())
+        {
+            // テスト用サーバーには、メモリの中の HTTP でつなぐ
+            ConfigureHttp = o =>
+            {
+                o.HttpMessageHandlerFactory = _ => _server.Server.CreateHandler();
+                o.Transports = HttpTransportType.LongPolling;
+            },
+            RetryDelay = TimeSpan.FromMilliseconds(100),
+        };
+        await client.LoadAsync();
+        client.Name = name;
+        Assert.True(await client.ConnectAsync(_server.Server.BaseAddress.ToString()));
+        return client;
+    }
+
+    /// <summary>ブラウザの代わりに自動で打つ(ツモ切り・パス・次へ)。</summary>
+    private static void AutoPlay(BattleClient c)
+    {
+        var gate = new object();
+        c.Changed += () =>
+        {
+            lock (gate)
+            {
+                if (c.Turn is { } t)
+                    c.Submit(TurnAction.Discard(t.DrawnTile is Tile d && t.Discards.Any(x => x.Id == d.Id) ? d : t.Discards[^1]));
+                else if (c.Call is not null) c.Submit(CallDecision.Pass);
+                else if (c.RoundResult is not null && c.IsResultReady && !c.WaitingForOthers) c.NextRound();
+            }
+        };
+    }
+
+    private static async Task WaitUntilAsync(Func<bool> condition, int timeoutMs = 120_000)
+    {
+        var until = DateTime.UtcNow.AddMilliseconds(timeoutMs);
+        while (!condition())
+        {
+            Assert.True(DateTime.UtcNow < until, "時間内に終わりませんでした");
+            await Task.Delay(20);
+        }
+    }
+
+    [Fact]
+    public async Task 二人とCPUで最後まで対局できる()
+    {
+        var a = await ConnectAsync("A");
+        var b = await ConnectAsync("B");
+
+        Assert.True(await a.CreateRoomAsync());
+        string code = a.Room!.Code;
+        Assert.Matches("^[0-9]{4}$", code);
+        Assert.True(await b.JoinAsync(code));
+        await WaitUntilAsync(() => a.Room?.HumanCount == 2, 10_000);
+        Assert.True(a.Room!.IsHost);
+        Assert.False(b.Room!.IsHost);
+        Assert.Equal(1, b.Room.YourSeat);
+
+        // 部屋主だけが設定を変えられる
+        await b.UpdateSettingsAsync(b.Room.Settings with { TimeLimitSeconds = 30 });
+        await a.UpdateSettingsAsync(a.Room.Settings with { TimeLimitSeconds = 10 });
+        await WaitUntilAsync(() => b.Room?.Settings.TimeLimitSeconds == 10, 10_000);
+        Assert.False(await b.StartGameAsync());
+
+        AutoPlay(a);
+        AutoPlay(b);
+        Assert.True(await a.StartGameAsync());
+
+        await WaitUntilAsync(() => a.FinalResult is not null && !a.IsRunning && b.FinalResult is not null && !b.IsRunning);
+        Assert.Null(a.Error);
+        Assert.Equal(100_000, a.FinalResult!.FinalScores.Sum());
+        // それぞれ自分が席 0 になるよう回してある
+        Assert.Equal(["A", "B", "CPU1", "CPU2"], a.SeatNames);
+        Assert.Equal(["B", "CPU1", "CPU2", "A"], b.SeatNames);
+        Assert.Equal(a.FinalResult.FinalScores[0], b.FinalResult!.FinalScores[3]);
+        Assert.Equal(10, a.TimeLimitSeconds);
+        Assert.False(a.Room!.IsPlaying);
+
+        // 終局のあとは待機画面に戻れる
+        a.BackToLobby();
+        Assert.False(a.HasGame);
+        Assert.NotNull(a.Room);
+
+        await a.LeaveRoomAsync();
+        await WaitUntilAsync(() => b.Room is { IsHost: true }, 10_000);   // 部屋主が出たら次の人に移る
+    }
+
+    [Fact]
+    public async Task 無い部屋には入れない()
+    {
+        var c = await ConnectAsync("C");
+        Assert.False(await c.JoinAsync("0000x"));
+        Assert.NotNull(c.Message);
+        Assert.Null(c.Room);
+    }
+}

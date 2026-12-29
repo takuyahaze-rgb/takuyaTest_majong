@@ -1,0 +1,169 @@
+using System.Collections.Concurrent;
+using Mahjong.AI;
+using Mahjong.Core;
+using Mahjong.Online;
+using Microsoft.AspNetCore.SignalR;
+
+namespace Mahjong.Server;
+
+/// <summary>
+/// 対戦モードの窓口。ブラウザは playerId(ブラウザに保存した ID)で名乗り、つなぎ直しても同じ席に戻れる。
+/// </summary>
+public sealed class BattleHub(RoomRegistry rooms) : Hub
+{
+    /// <summary>部屋を作って入る。</summary>
+    public JoinResult CreateRoom(string playerId, string name)
+    {
+        var room = rooms.Create();
+        return rooms.Join(room, Context.ConnectionId, playerId, name, asHost: true);
+    }
+
+    /// <summary>部屋番号の部屋に入る(同じ playerId なら、つなぎ直し)。</summary>
+    public JoinResult JoinRoom(string code, string playerId, string name)
+    {
+        var room = rooms.Find(code);
+        return room is null
+            ? new JoinResult(null, "その番号の部屋は見つかりません。番号を確かめてください。")
+            : rooms.Join(room, Context.ConnectionId, playerId, name, asHost: false);
+    }
+
+    public bool UpdateSettings(BattleSettings settings) =>
+        rooms.Current(Context.ConnectionId) is var (room, id) && room.UpdateSettings(id, settings);
+
+    public bool StartGame() =>
+        rooms.Current(Context.ConnectionId) is var (room, id) && room.Start(id);
+
+    public void SubmitTurn(TurnAction action)
+    {
+        if (rooms.Current(Context.ConnectionId) is var (room, id)) room.SubmitTurn(id, action);
+    }
+
+    public void SubmitCall(CallDecision decision)
+    {
+        if (rooms.Current(Context.ConnectionId) is var (room, id)) room.SubmitCall(id, decision);
+    }
+
+    public void Ready()
+    {
+        if (rooms.Current(Context.ConnectionId) is var (room, id)) room.Ready(id);
+    }
+
+    public void LeaveRoom() => rooms.Leave(Context.ConnectionId);
+
+    public override Task OnDisconnectedAsync(Exception? exception)
+    {
+        rooms.Disconnect(Context.ConnectionId);
+        return base.OnDisconnectedAsync(exception);
+    }
+}
+
+/// <summary>
+/// 部屋の一覧と、接続(SignalR の ConnectionId)と人(playerId)の対応を持つ。部屋の人への送信もここで行う。
+/// </summary>
+public sealed class RoomRegistry(IHubContext<BattleHub> hub, AgentFactory factory, ScoreCalculator calculator, BattleTiming timing, ILogger<RoomRegistry> logger)
+    : IBattleSender
+{
+    private readonly ConcurrentDictionary<string, BattleRoom> _rooms = new();
+    private readonly ConcurrentDictionary<string, (string Code, string PlayerId)> _connections = new();
+    private readonly ConcurrentDictionary<string, string> _playerConnections = new();   // playerId → ConnectionId
+
+    public int Count => _rooms.Count;
+
+    public BattleRoom Create()
+    {
+        while (true)
+        {
+            string code = Random.Shared.Next(1000, 10000).ToString();
+            var room = new BattleRoom(code, this, factory, calculator, timing);
+            if (_rooms.TryAdd(code, room))
+            {
+                logger.LogInformation("部屋 {Code} を作成", code);
+                return room;
+            }
+        }
+    }
+
+    public BattleRoom? Find(string code) => _rooms.GetValueOrDefault((code ?? "").Trim());
+
+    public JoinResult Join(BattleRoom room, string connectionId, string playerId, string name, bool asHost)
+    {
+        if (string.IsNullOrWhiteSpace(playerId) || playerId.Length > 64) return new JoinResult(null, "ID が正しくありません。");
+        // 前に別の部屋にいたら出る
+        if (_connections.TryGetValue(connectionId, out var old) && old.Code != room.Code) Leave(connectionId);
+        _connections[connectionId] = (room.Code, playerId);
+        _playerConnections[playerId] = connectionId;
+        var result = room.Join(playerId, name, asHost);
+        if (result.Error is not null) _connections.TryRemove(connectionId, out _);
+        else if (room.SnapshotFor(playerId) is { } snapshot) SendSnapshot(playerId, snapshot);   // 対局中につなぎ直したとき
+        return result;
+    }
+
+    /// <summary>その接続が入っている部屋と、その人の ID。</summary>
+    public (BattleRoom Room, string PlayerId)? Current(string connectionId) =>
+        _connections.TryGetValue(connectionId, out var c) && Find(c.Code) is { } room ? (room, c.PlayerId) : null;
+
+    public void Leave(string connectionId)
+    {
+        if (!_connections.TryRemove(connectionId, out var c)) return;
+        Find(c.Code)?.Leave(c.PlayerId);
+        RemoveIfEmpty(c.Code);
+    }
+
+    public void Disconnect(string connectionId)
+    {
+        if (!_connections.TryRemove(connectionId, out var c)) return;
+        // 別の接続でつなぎ直していたら、古い接続の切断は無視する
+        if (_playerConnections.TryGetValue(c.PlayerId, out var now) && now != connectionId) return;
+        Find(c.Code)?.Disconnect(c.PlayerId);
+    }
+
+    /// <summary>使われなくなった部屋を片付ける。</summary>
+    public void CleanUp()
+    {
+        foreach (var (code, room) in _rooms)
+        {
+            var idle = DateTime.UtcNow - room.LastActivityUtc;
+            if ((room.IsEmpty && idle > TimeSpan.FromMinutes(10)) || idle > TimeSpan.FromHours(3))
+            {
+                room.Close();
+                _rooms.TryRemove(code, out _);
+                logger.LogInformation("部屋 {Code} を片付けました", code);
+            }
+        }
+    }
+
+    private void RemoveIfEmpty(string code)
+    {
+        if (Find(code) is { IsEmpty: true, IsPlaying: false } room && _rooms.TryRemove(code, out _))
+        {
+            room.Close();
+            logger.LogInformation("部屋 {Code} を閉じました(誰もいない)", code);
+        }
+    }
+
+    // ───── 送信(IBattleSender) ─────
+
+    public void SendRoom(string playerId, RoomState state) => Send(playerId, BattleHubNames.RoomUpdated, state);
+
+    public void SendSnapshot(string playerId, BattleSnapshot snapshot) => Send(playerId, BattleHubNames.SnapshotUpdated, snapshot);
+
+    private void Send(string playerId, string method, object payload)
+    {
+        if (!_playerConnections.TryGetValue(playerId, out var connectionId)) return;
+        _ = hub.Clients.Client(connectionId).SendAsync(method, payload);
+    }
+}
+
+/// <summary>1 分ごとに、使われなくなった部屋を片付ける。</summary>
+public sealed class RoomCleaner(RoomRegistry rooms) : BackgroundService
+{
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        while (!stoppingToken.IsCancellationRequested)
+        {
+            try { await Task.Delay(TimeSpan.FromMinutes(1), stoppingToken); }
+            catch (OperationCanceledException) { return; }
+            rooms.CleanUp();
+        }
+    }
+}

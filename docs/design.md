@@ -6,9 +6,9 @@ Nov 11, 2026 · @がわとね
 
 本書は、C#で実装する日本式リーチ麻雀(四人打ち・東南戦)の設計をまとめたものである。ルールエンジンをUIから切り離した純粋なC#ライブラリとして作り、ブラウザ(Blazor WebAssembly)とコンソールのどちらからでも使え、将来はUnity・WPFにも載せ替えられる構成を目指す。
 
-- **対象**: 四人打ち、東風戦/東南戦、1人+CPU3人でのオフライン対戦(ブラウザ上で動作)
-- **スコープ外(初期版)**: 三麻、オンライン対戦、牌譜再生、成績保存
-- **前提**: .NET 8以降、C# 12。ゲームロジックは外部ライブラリに依存しない。公開は静的ファイルのみで、GitHub Pagesなど無料のホスティングに置く
+- **対象**: 四人打ち、東風戦/東南戦、1人+CPU3人でのオフライン対戦(ブラウザ上で動作)。対戦モードでは最大4人のオンライン対戦(足りない席は CPU)
+- **スコープ外(初期版)**: 三麻、牌譜再生、成績保存
+- **前提**: .NET 8以降、C# 12。ゲームロジックは外部ライブラリに依存しない。ブラウザ版は静的ファイルで、GitHub Pagesなど無料のホスティングに置く。対戦モードだけは対戦サーバー(Render の無料プラン)を使う
 
 | 用語 | 意味 |
 | --- | --- |
@@ -55,6 +55,7 @@ Nov 11, 2026 · @がわとね
 | 言語/ランタイム | C# 12 / .NET 8 | ブラウザ版・コンソール版で最新の構文を使える |
 | ブラウザ対応 | Blazor WebAssembly | C#のままブラウザで動かせ、Core/Engine/AIを無改造で再利用できる |
 | 公開先 | GitHub Pages(無料) | サーバー処理が不要で、静的ファイルを置くだけで公開できる。Cloudflare Pagesでも可 |
+| 対戦サーバー | ASP.NET Core + SignalR を Render(無料プラン・Docker)で動かす | 対戦モードだけが使う。通常モード・ヒロインモードはサーバーにつながず、今までどおりブラウザの中だけで動く。ブラウザ側も C# の SignalR クライアントで、JavaScript は書かない |
 | 将来のUnity対応 | Core/Engine/AIを `netstandard2.1` でも出力 | 必要になった時点で追加。その場合 `record struct` は `readonly struct` に置き換える |
 | DI | `Microsoft.Extensions.DependencyInjection` | 役(`IYaku`)とAIの差し替えに使う |
 | テスト | xUnit + FsCheck | 4章以降の判定ロジックを表形式のテストで網羅する |
@@ -75,6 +76,24 @@ Core層    Mahjong.Core(牌・手牌・ルール・役・点数。依存なし)
 ```
 
 UIはEngineのイベントを購読し、EngineはAIを `IPlayerAgent` 経由で呼ぶ。Coreだけで和了判定やAI同士の自動対戦ができるので、UIなしでテストできる。
+
+**対戦モードの構成**
+
+```text
+ブラウザ(Mahjong.Web の BattleClient)  ─SignalR─▶  Mahjong.Server(BattleHub・RoomRegistry)
+                                                        │
+                                                        ▼
+                                     Mahjong.Online(BattleRoom: 部屋・席・制限時間・席の回転)
+                                                        │ IPlayerAgent(RemotePlayerAgent・CPU)
+                                                        ▼
+                                                  Mahjong.Engine / AI / Core
+```
+
+- 対局はサーバーのエンジンで進める(ブラウザは画面を見せて操作を送るだけ。手牌はその人の分しか送らないので、他家の手牌は見えない)
+- `Mahjong.Online` は ASP.NET に依存しない(送信は `IBattleSender` で抽象化)。部屋の動きは SignalR なしでテストできる
+- サーバーは人ごとに、その人が席 0(手前)になるよう席の番号を回した画面(`BattleSnapshot`)を送る(`SeatRotation`)。これでブラウザはひとり用と同じ対局画面を使える
+- 公開: `render.yaml`(Blueprint)と `src/Mahjong.Server/Dockerfile` で Render に置く。待ち受ける番号は環境変数 `PORT`。手元では `dotnet run --project src/Mahjong.Server` で http://localhost:5080。接続を許すブラウザの URL(CORS)は `appsettings.json` の `AllowedOrigins`(GitHub Pages と手元の開発サーバー)
+- 無料プランは 15 分ほど使われないと眠り、起きるまで 1 分ほどかかる。ブラウザは 15 秒おきに何度かつなぎ直し、その間「サーバーにつないでいます…」と出す
 
 ## 4. ドメインモデル
 
@@ -273,7 +292,7 @@ public interface IGameObserver
 | UI | 用途 | 方針 |
 | --- | --- | --- |
 | コンソール | 開発初期の動作確認、AI同士の自動対戦 | 最初に作る。牌は `1m 2p 東 中` のような文字で表示 |
-| Blazor WebAssembly | 製品版(ブラウザ) | コアをプロジェクト参照し、`IGameObserver` を実装したコンポーネントで描画。牌はSVG画像で表示し、リーチ・鳴き・和了・流局に演出と掛け声を付ける。通常モードとヒロインモードがあり、管理者画面でモードごとの URL を発行する |
+| Blazor WebAssembly | 製品版(ブラウザ) | コアをプロジェクト参照し、`IGameObserver` を実装したコンポーネントで描画。牌はSVG画像で表示し、リーチ・鳴き・和了・流局に演出と掛け声を付ける。通常モード・ヒロインモード・対戦モードがあり、管理者画面でモードごとの URL を発行する |
 | Unity / WPF | 将来の拡張 | コアをそのまま取り込み、`IGameObserver` で描画する |
 
 コンソール版でAI4人の対戦を1万半荘まわせるようにしておくと、AIの強さ比較とバグ発見に使える。
@@ -306,7 +325,7 @@ public interface IGameObserver
 
 **ブラウザ版のモードと管理者画面**
 
-- モードは URL の `?mode=` で決める(`GameMode`・`GameModes`)。指定なし・`normal` は通常モード、`heroine` はヒロインモード。開始画面ではモードを切り替えられず、管理者が発行した URL でモードが決まる
+- モードは URL の `?mode=` で決める(`GameMode`・`GameModes`)。指定なし・`normal` は通常モード、`heroine` はヒロインモード、`battle` は対戦モード。開始画面ではモードを切り替えられず、管理者が発行した URL でモードが決まる
 - 管理者画面は `/admin`(画面上のどこにもリンクを置かない隠し URL。パスワードなし)。モードごとの URL を表示し、コピー・別タブで開くことができる。GitHub Pages では `404.html` を `index.html` と同じにしているため、`/admin` を直接開いても動く
 - CPU の強さ: 管理者画面でモードごとに CPU1〜CPU3 の強さを Lv1〜Lv3 から選ぶと、URL の `cpu=` に 3 桁で入る(例: `cpu=321` は CPU1 が Lv3、CPU2 が Lv2、CPU3 が Lv1。`CpuSettings`)。指定なし・不正な値は全員 Lv2 で、全員 Lv2 のときは URL に付けない。遊ぶ人は開始画面で強さを変えられず、表示だけされる(対局中も他家の名前の横に「Lv3」のように出す)
 - 雀卓: 管理者画面でモードごとに卓の画像を選ぶと、URL の `table=` に入る(`TableSettings`。緑の羅紗 `green`・紺の羅紗 `blue`・ワインレッド `wine`・さくら色 `pink`・漆黒 `black`・夕暮れのデッキ `sunset`)。指定なし・知らない値は緑の羅紗で、そのときは URL に付けない。画像は `wwwroot/images/tables/`(1280×720 の JPEG)で、羅紗は `tools/EffectGen` がグラデーションと細かいノイズで描き、夕暮れのデッキはヒロインモードの背景(`deck.jpg`)をぼかして暗くしたもの。`Home` が卓(`.stage`)の `background-image` に指定する
@@ -324,6 +343,15 @@ public interface IGameObserver
   - アルバム: 開始画面の「📖 アルバム」で開く(`AlbumView`)。ヒロインごとのタブで切り替え、告白済みの子は特別な画像を一覧でき、告白をもう一度見られる。告白前の子は鍵付きで、見られる枚数と条件を出す。最初は選んでいる子(見られなければ見られる子)のタブを開く。画像をタップすると全画面で大きく表示し、左右にスワイプ(マウスはドラッグ、‹ › ボタンも可)で前後の画像へ進む。スワイプは Blazor のポインターイベントで指の移動量を追い、画像を並べた帯をずらして表示する(50px 以上動かしたら次へ。JavaScript は使わない)。告白済みの子はカードに 💌 が付く
   - 告白の音声: `tools/VoiceGen` が `Heroine.cs` をそのまま読み込み(ファイルをリンクしてコンパイルする。セリフを二重管理しない)、Windows の新しい音声合成(OneCore。`Windows.Media.SpeechSynthesis`)で `wwwroot/sounds/confession/{ID}_{行番号}.wav` に書き出す。System.Speech では声を 1 種類しか選べないため、OneCore の声(玲奈・ひよりは Haruka、美月・美羽は Ayumi)と高さ・速さの組み合わせでヒロインごとに声を変える(玲奈: 少し高く甘く、美月: 低めで落ち着いて、ひより: 高く早口、美羽: 高めでとてもゆっくり)。読み間違えやすい言葉(美羽→みう など)は読み方を置き換えてから読ませる。このため VoiceGen の対象は `net9.0-windows10.0.19041.0`
   - 好感度・告白済み・最後に選んだ子は、ブラウザの `localStorage` に保存する(`AffectionStore`。キーは `mahjong.affection.{ID}`・`mahjong.confessed.{ID}`・`mahjong.heroine.selected`)。サーバーが無いため端末(ブラウザ)ごとの保存で、別の端末には引き継がれない。管理者画面から、その端末の好感度と告白を変更・リセットできる
+- 対戦モード(`?mode=battle`):
+  - ほかの人と最大 4 人で対局する。足りない席は CPU が入る。牌は通常の牌だけ(ヒロインの要素は無い)。雀卓は管理者画面で選べるが、CPU の強さは URL に付けず、部屋を作った人が待機画面で選ぶ
+  - 対局画面は通常モードと同じ `Home` を使う。`Home` は `IGameSession` を通して対局を見る。通常・ヒロインモードは `GameSession`(ブラウザの中のエンジン)、対戦モードは `BattleClient`(サーバーから届いた画面)
+  - 最初の画面(`BattleLobby`): 名前を入れて「部屋を作る」か、4 けたの部屋番号で「部屋に入る」。招待 URL(`?mode=battle&room=1234`)で開くと番号が入っている。名前と端末の ID(つなぎ直したときに同じ席に戻るため)・入っている部屋は `localStorage`(`mahjong.battle.name`・`mahjong.battle.playerId`・`mahjong.battle.room`)に保存し、読み込み直したら同じ部屋に戻る
+  - 待機画面: 部屋番号・招待 URL のコピー・4 つの席(入った順に東南西北。部屋主・切断中の印、空席は「CPU が入ります」)・設定。設定は部屋主だけが変えられ、ほかの人には表示だけされる。長さ(東風戦・東南戦)、持ち時間(10・15・20・30 秒・なし。既定は 15 秒)、CPU の強さ(Lv1〜Lv3)。部屋主の「対局開始」で始まり、全画面・横向きにする(ほかの人は「全画面」ボタンで)
+  - 持ち時間: 打牌・鳴き・ロン・ツモ・槓など、自分が選ぶ場面すべてに付く。鳴きのポップアップと右下のボタンの上に残り時間のバーと秒数を出し、5 秒を切ると赤くする。過ぎるとサーバーが代わりに打つ(打牌はツモ切り、鳴き・ロンはパス)。通信の遅れの分、サーバーは 0.5 秒の猶予を足して待つ。リーチ中のツモ切りは自動
+  - 局の結果: 全員が「次へ」を押したら次の局へ進む。押した人には「ほかの人が「次へ」を押すのを待っています…」と出す。90 秒たったら押していない人がいても進む
+  - 切断・退出: 対局中に接続が切れた人・「退出」した人の席は CPU(Lv2)が代わりに打つ。切れた人はつなぎ直すと同じ席に戻れる(ブラウザは自動でつなぎ直す)。部屋主がいなくなったら、席が一番前の人が部屋主になる。対局中は新しい人は入れない
+  - 終局: 順位を出し、「待機画面へ」で同じ部屋の待機画面に戻る(続けて対局できる)。誰もいなくなった部屋は 10 分、使われていない部屋は 3 時間で片付ける
 
 ## 9. テスト・ディレクトリ構成・マイルストーン
 
@@ -342,7 +370,9 @@ Mahjong.sln
 │   ├─ Mahjong.Engine/      # 局の進行、ステートマシン、イベント発行
 │   ├─ Mahjong.AI/          # IPlayerAgent の実装(Random, Efficiency, Defensive)
 │   ├─ Mahjong.Console/     # コンソールUI
-│   └─ Mahjong.Web/         # Blazor WebAssembly(ブラウザ版)
+│   ├─ Mahjong.Web/         # Blazor WebAssembly(ブラウザ版)
+│   ├─ Mahjong.Online/      # 対戦モードの部屋・席の回転・制限時間付きのエージェント(ASP.NET に依存しない)
+│   └─ Mahjong.Server/      # 対戦サーバー(ASP.NET Core + SignalR。Dockerfile も)
 ├─ tools/
 │   ├─ VoiceGen/            # 掛け声(役も)・ヒロインのセリフの WAV を作る開発用ツール(ソリューション外)
 │   ├─ EffectGen/           # 演出画像(バトルスタート・すべての役)・ヒロイン用の牌の裏面・雀卓の画像を作る開発用ツール(ソリューション外)
@@ -351,9 +381,14 @@ Mahjong.sln
 ├─ mahjong_effects/         # 素材: 演出画像(リーチ・ロンなど。バトルスタートも)
 ├─ mahjong_yaku_effects/    # 素材: すべての役・ドラ・満貫などの演出画像(tools/EffectGen で作る)
 ├─ HerionImage/             # 素材: ヒロインモードの元画像(アイコン・シート・背景。4 分割したアイコン、Nichijou の切り分けた画像、プロフィール資料も)
+├─ render.yaml             # 対戦サーバーを Render に置く設定
 └─ tests/
     ├─ Mahjong.Core.Tests/
-    └─ Mahjong.Engine.Tests/
+    ├─ Mahjong.Engine.Tests/
+    ├─ Mahjong.AI.Tests/
+    ├─ Mahjong.Web.Tests/
+    ├─ Mahjong.Online.Tests/   # 部屋の動き(席・部屋主・持ち時間・切断・席の回転・JSON)
+    └─ Mahjong.Server.Tests/   # 本物の SignalR でサーバーとブラウザ側をつないで最後まで対局する
 ```
 
 **マイルストーン**
@@ -366,4 +401,4 @@ Mahjong.sln
 | M4 | AI Lv1/Lv2 + コンソールUI | 人間1人+CPU3人で半荘を最後まで遊べる |
 | M5 | AI Lv3、ブラウザ版(Blazor) | 押し引きが働き、ブラウザで半荘を遊べる(GitHub Pagesで公開) |
 
-**今後の拡張**: Unity/WPF版、三人麻雀、オンライン対戦(イベントのシリアライズ。対戦サーバーが必要になるため、ここから費用が発生しうる)、牌譜保存・再生、成績統計。
+**今後の拡張**: Unity/WPF版、三人麻雀、牌譜保存・再生、成績統計。

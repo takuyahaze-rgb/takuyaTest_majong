@@ -21,12 +21,14 @@
         <section class="mode-card">
             <h2>@GameModes.DisplayName(mode)</h2>
             <p>@GameModes.Description(mode)</p>
+            @if (mode != GameMode.Battle)
+            {
             <div class="cpu-settings">
                 @for (int i = 0; i < CpuSettings.Count; i++)
                 {
                     int cpu = i;   // ラムダ式で使うため、ループ変数を写しておく
                     <div class="cpu-row">
-                        <span class="cpu-name">@GameSession.SeatNames[cpu + 1]</span>
+                        <span class="cpu-name">@GameSession.DefaultSeatNames[cpu + 1]</span>
                         @foreach (var level in CpuSettings.Levels)
                         {
                             <button class="toggle @(levels[cpu] == level ? "on" : "")" title="@CpuSettings.Description(level)"
@@ -35,6 +37,7 @@
                     </div>
                 }
             </div>
+            }
             <div class="table-pick">
                 <span class="cpu-name">雀卓</span>
                 @foreach (var t in TableSettings.All)

@@ -1,0 +1,290 @@
+using Mahjong.Core;
+using Mahjong.Engine;
+using Mahjong.Online;
+using Microsoft.AspNetCore.SignalR.Client;
+
+namespace Mahjong.Web.Game;
+
+/// <summary>サーバーとのつながり具合。</summary>
+public enum BattleConnection { None, Connecting, Connected, Reconnecting, Failed }
+
+/// <summary>
+/// 対戦モードのブラウザ側。サーバー(Mahjong.Server)に SignalR でつなぎ、部屋の様子と対局の画面を受け取る。
+/// 対局はサーバーで進み、ここは受け取った画面を見せて、操作をサーバーへ送るだけ。
+/// サーバーは自分が席 0 になるよう席を回して送ってくるので、対局画面はひとり用と同じものを使える。
+/// 対戦モードを開いたときだけ使い、通常モード・ヒロインモードではサーバーにつながない。
+/// </summary>
+public sealed class BattleClient(IKeyValueStorage storage) : IGameSession, IAsyncDisposable
+{
+    private const string PlayerIdKey = "mahjong.battle.playerId";
+    private const string NameKey = "mahjong.battle.name";
+    private const string RoomKey = "mahjong.battle.room";
+
+    private HubConnection? _hub;
+    private BattleSnapshot? _snapshot;
+    private bool _showGame;        // 対局画面を出すか(終局のあと「待機画面へ」で false)
+    private bool _sentTurn;        // 送った手番の操作の返事(次の画面)を待っているか
+    private bool _sentCall;
+    private bool _sentReady;
+
+    public event Action? Changed;
+
+    public BattleConnection Connection { get; private set; }
+
+    /// <summary>つながらなかった・部屋に入れなかった理由。</summary>
+    public string? Message { get; private set; }
+
+    /// <summary>入っている部屋(入っていなければ null)。</summary>
+    public RoomState? Room { get; private set; }
+
+    /// <summary>この端末の ID(ブラウザに保存し、つなぎ直しても同じ席に戻れるようにする)。</summary>
+    public string PlayerId { get; private set; } = "";
+
+    /// <summary>自分の名前(ブラウザに保存する)。</summary>
+    public string Name { get; set; } = "";
+
+    /// <summary>サーバーの URL。</summary>
+    public string ServerUrl { get; private set; } = "";
+
+    /// <summary>テスト用: 接続の設定を変える(テスト用サーバーにつなぐなど)。</summary>
+    public Action<Microsoft.AspNetCore.Http.Connections.Client.HttpConnectionOptions>? ConfigureHttp { get; set; }
+
+    /// <summary>つながらなかったときに、もう一度試すまでの時間。</summary>
+    public TimeSpan RetryDelay { get; set; } = TimeSpan.FromSeconds(15);
+
+    // ───── つなぐ・部屋 ─────
+
+    /// <summary>保存しておいた ID と名前を読み込む。</summary>
+    public async Task LoadAsync()
+    {
+        PlayerId = await storage.GetAsync(PlayerIdKey) ?? "";
+        if (PlayerId.Length == 0)
+        {
+            PlayerId = Guid.NewGuid().ToString("N");
+            await storage.SetAsync(PlayerIdKey, PlayerId);
+        }
+        Name = await storage.GetAsync(NameKey) ?? "";
+    }
+
+    /// <summary>前に入っていた部屋の番号(読み込み直したときに戻るため)。</summary>
+    public Task<string?> LastRoomAsync() => storage.GetAsync(RoomKey);
+
+    /// <summary>
+    /// サーバーにつなぐ。Render の無料プランは使われていないと眠っているので、起きるまで 1 分ほどかかることがある。
+    /// </summary>
+    public async Task<bool> ConnectAsync(string serverUrl)
+    {
+        if (_hub is not null && Connection == BattleConnection.Connected) return true;
+        ServerUrl = serverUrl.TrimEnd('/');
+        Message = null;
+        Connection = BattleConnection.Connecting;
+        Notify();
+
+        if (_hub is not null) await _hub.DisposeAsync();
+        _hub = new HubConnectionBuilder()
+            .WithUrl(ServerUrl + BattleHubNames.Path, o => ConfigureHttp?.Invoke(o))
+            .WithAutomaticReconnect([TimeSpan.Zero, TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(20), TimeSpan.FromSeconds(30)])
+            .Build();
+        _hub.ServerTimeout = TimeSpan.FromSeconds(60);
+        _hub.On<RoomState>(BattleHubNames.RoomUpdated, OnRoom);
+        _hub.On<BattleSnapshot>(BattleHubNames.SnapshotUpdated, OnSnapshot);
+        _hub.Reconnecting += _ => { Connection = BattleConnection.Reconnecting; Notify(); return Task.CompletedTask; };
+        _hub.Reconnected += async _ =>
+        {
+            Connection = BattleConnection.Connected;
+            // 新しい接続で、同じ部屋・同じ席に戻る
+            if (Room is not null) await JoinAsync(Room.Code);
+            Notify();
+        };
+        _hub.Closed += _ =>
+        {
+            Connection = BattleConnection.Failed;
+            Message = "サーバーとの接続が切れました。";
+            Notify();
+            return Task.CompletedTask;
+        };
+
+        // 眠っているサーバーが起きるまで、何度か試す(合わせて 2 分ほど)
+        for (int attempt = 0; attempt < 8; attempt++)
+        {
+            try
+            {
+                await _hub.StartAsync();
+                Connection = BattleConnection.Connected;
+                Notify();
+                return true;
+            }
+            catch (Exception) when (attempt < 7)
+            {
+                await Task.Delay(RetryDelay);
+            }
+            catch (Exception ex)
+            {
+                Connection = BattleConnection.Failed;
+                Message = $"サーバーにつながりませんでした({ex.Message})";
+                Notify();
+            }
+        }
+        return false;
+    }
+
+    public async Task SaveNameAsync()
+    {
+        Name = RoomName(Name);
+        await storage.SetAsync(NameKey, Name);
+    }
+
+    public async Task<bool> CreateRoomAsync()
+    {
+        if (_hub is null) return false;
+        await SaveNameAsync();
+        return await HandleJoinAsync(await _hub.InvokeAsync<JoinResult>(BattleHubNames.CreateRoom, PlayerId, Name));
+    }
+
+    public async Task<bool> JoinAsync(string code)
+    {
+        if (_hub is null) return false;
+        await SaveNameAsync();
+        return await HandleJoinAsync(await _hub.InvokeAsync<JoinResult>(BattleHubNames.JoinRoom, code.Trim(), PlayerId, Name));
+    }
+
+    private async Task<bool> HandleJoinAsync(JoinResult result)
+    {
+        if (result.Room is null)
+        {
+            Message = result.Error;
+            Room = null;
+            await storage.RemoveAsync(RoomKey);
+            Notify();
+            return false;
+        }
+        Message = null;
+        OnRoom(result.Room);
+        await storage.SetAsync(RoomKey, result.Room.Code);
+        return true;
+    }
+
+    public async Task LeaveRoomAsync()
+    {
+        ClearGame();
+        Room = null;
+        await storage.RemoveAsync(RoomKey);
+        Notify();
+        if (_hub is not null && Connection == BattleConnection.Connected) await _hub.InvokeAsync(BattleHubNames.LeaveRoom);
+    }
+
+    public async Task UpdateSettingsAsync(BattleSettings settings)
+    {
+        if (_hub is not null) await _hub.InvokeAsync<bool>(BattleHubNames.UpdateSettings, settings);
+    }
+
+    public async Task<bool> StartGameAsync() => _hub is not null && await _hub.InvokeAsync<bool>(BattleHubNames.StartGame);
+
+    /// <summary>終局の結果を閉じて待機画面に戻る。</summary>
+    public void BackToLobby()
+    {
+        ClearGame();
+        Notify();
+    }
+
+    private void ClearGame()
+    {
+        _snapshot = null;
+        _showGame = false;
+        _sentTurn = _sentCall = _sentReady = false;
+    }
+
+    private void OnRoom(RoomState room)
+    {
+        Room = room;
+        Notify();
+    }
+
+    private void OnSnapshot(BattleSnapshot snapshot)
+    {
+        if (Room is null) return;   // 部屋を出たあとに届いたもの
+        // 新しい対局が始まったら(終局の結果を見ていても)対局画面に切り替える
+        if (snapshot.IsRunning) _showGame = true;
+        else if (_snapshot is null && snapshot.FinalResult is null) return;
+        _snapshot = snapshot;
+        _sentTurn = _sentCall = false;
+        if (snapshot.RoundResult is null) _sentReady = false;
+        Deadline = snapshot.RemainingMs is int ms ? DateTime.UtcNow.AddMilliseconds(ms) : null;
+        if (snapshot.Effect is { } e && e.Id != Effect?.Id) Effect = new EffectInfo(e.Id, e.Name, e.Seat, e.IsBig);
+        Notify();
+    }
+
+    // ───── 対局画面(IGameSession) ─────
+
+    public bool HasGame => _showGame && _snapshot?.View is not null;
+    public PlayerView? View => _snapshot?.View;
+    public int CurrentSeat => _snapshot?.CurrentSeat ?? 0;
+    public TurnOptions? Turn => _sentTurn ? null : _snapshot?.Turn;
+    public CallOptions? Call => _sentCall ? null : _snapshot?.Call;
+    public bool IsRunning => _snapshot?.IsRunning ?? false;
+    public RoundResult? RoundResult => _snapshot?.RoundResult;
+    public bool IsResultReady => _snapshot?.IsResultReady ?? false;
+    public IReadOnlyList<int> ScoresBeforeRound => _snapshot?.ScoresBeforeRound ?? [];
+    public GameResult? FinalResult => _snapshot?.FinalResult;
+    public IReadOnlyList<string> Log => _snapshot?.Log ?? [];
+    public EffectInfo? Effect { get; private set; }
+    public bool SoundOn { get; set; } = true;
+    public string? Error => _snapshot?.Error;
+    public int Seed => _snapshot?.Seed ?? 0;
+    public IReadOnlyList<string> SeatNames => _snapshot?.SeatNames is { Count: 4 } names ? names : GameSession.DefaultSeatNames;
+    public DateTime? Deadline { get; private set; }
+    public int TimeLimitSeconds => _snapshot?.TimeLimitSeconds ?? Room?.Settings.TimeLimitSeconds ?? 0;
+    public bool WaitingForOthers => _sentReady || (_snapshot?.WaitingForOthers ?? false);
+
+    public void Submit(TurnAction action)
+    {
+        if (_hub is null || Turn is null) return;
+        _sentTurn = true;   // 二度押し防止。次の画面が届いたら戻す
+        Notify();
+        _ = SendAsync(BattleHubNames.SubmitTurn, action);
+    }
+
+    public void Submit(CallDecision decision)
+    {
+        if (_hub is null || Call is null) return;
+        _sentCall = true;
+        Notify();
+        _ = SendAsync(BattleHubNames.SubmitCall, decision);
+    }
+
+    public void NextRound()
+    {
+        if (_hub is null) return;
+        _sentReady = true;
+        Notify();
+        _ = SendAsync(BattleHubNames.Ready, null);
+    }
+
+    /// <summary>対局をやめて部屋を出る(席は CPU が引き継ぐ)。</summary>
+    public void Quit() => _ = LeaveRoomAsync();
+
+    private async Task SendAsync(string method, object? arg)
+    {
+        try
+        {
+            if (arg is null) await _hub!.InvokeAsync(method);
+            else await _hub!.InvokeAsync(method, arg);
+        }
+        catch (Exception)
+        {
+            // 送れなかったら、もう一度押せるようにする(つなぎ直すと最新の画面が届く)
+            _sentTurn = _sentCall = _sentReady = false;
+            Notify();
+        }
+    }
+
+    /// <summary>名前を整える(空なら「ゲスト」、長すぎたら切る)。</summary>
+    public static string RoomName(string? name) => BattleRoom.CleanName(name);
+
+    private void Notify() => Changed?.Invoke();
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_hub is not null) await _hub.DisposeAsync();
+    }
+}

@@ -8,9 +8,22 @@ namespace Mahjong.Web.Game;
 /// ブラウザでの 1 回の対局。エンジンを動かし、画面が必要とする情報(結果・ログ・点数)をまとめる。
 /// 人間は席 0(起家)に座る。
 /// </summary>
-public sealed class GameSession(AgentFactory factory, ScoreCalculator calculator)
+public sealed class GameSession(AgentFactory factory, ScoreCalculator calculator) : IGameSession
 {
-    public static readonly string[] SeatNames = ["あなた", "CPU1", "CPU2", "CPU3"];
+    public static readonly string[] DefaultSeatNames = ["あなた", "CPU1", "CPU2", "CPU3"];
+
+    // ───── 対局画面(IGameSession)向け ─────
+    public IReadOnlyList<string> SeatNames => DefaultSeatNames;
+    public bool HasGame => Engine is not null;
+    public int CurrentSeat => Engine?.State.CurrentSeat ?? 0;
+    public TurnOptions? Turn => Human?.Turn;
+    public CallOptions? Call => Human?.Call;
+    public void Submit(TurnAction action) => Human?.Submit(action);
+    public void Submit(CallDecision decision) => Human?.Submit(decision);
+    IReadOnlyList<string> IGameSession.Log => Log;
+    public DateTime? Deadline => null;   // ひとりで遊ぶときは制限時間なし
+    public int TimeLimitSeconds => 0;
+    public bool WaitingForOthers => false;
 
     private readonly Gate _gate = new();
     private int[] _scores = new int[4];

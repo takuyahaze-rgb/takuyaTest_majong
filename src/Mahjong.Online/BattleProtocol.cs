@@ -1,0 +1,120 @@
+using Mahjong.AI;
+using Mahjong.Core;
+using Mahjong.Engine;
+
+namespace Mahjong.Online;
+
+/// <summary>対戦の設定(待機画面で部屋を作った人が選ぶ)。</summary>
+/// <param name="Length">東風戦・東南戦。</param>
+/// <param name="TimeLimitSeconds">打牌・鳴き・ロンを考えられる秒数(0 なら制限なし)。</param>
+/// <param name="CpuLevel">空いた席に入る CPU の強さ。</param>
+public sealed record BattleSettings(GameLength Length = GameLength.Tonpuu, int TimeLimitSeconds = 15, AiLevel CpuLevel = AiLevel.Efficiency)
+{
+    /// <summary>待機画面で選べる制限時間(秒)。0 は制限なし。</summary>
+    public static readonly int[] TimeLimitChoices = [10, 15, 20, 30, 0];
+
+    /// <summary>選べない値が来たら直す。</summary>
+    public BattleSettings Normalize() => this with
+    {
+        TimeLimitSeconds = TimeLimitChoices.Contains(TimeLimitSeconds) ? TimeLimitSeconds : 15,
+        CpuLevel = Enum.IsDefined(CpuLevel) ? CpuLevel : AiLevel.Efficiency,
+        Length = Enum.IsDefined(Length) ? Length : GameLength.Tonpuu,
+    };
+}
+
+/// <summary>部屋の席 1 つ。</summary>
+/// <param name="Seat">席の番号(0 が起家)。</param>
+/// <param name="Name">座っている人の名前(空席なら null。対局中は CPU)。</param>
+/// <param name="IsHost">部屋を作った人か。</param>
+/// <param name="IsConnected">接続中か(切断中は CPU が代わりに打つ)。</param>
+public sealed record SeatInfo(int Seat, string? Name, bool IsHost, bool IsConnected);
+
+/// <summary>待機画面に出す部屋の様子。</summary>
+/// <param name="Code">部屋番号(4 桁)。</param>
+/// <param name="YourSeat">受け取った人の席。</param>
+/// <param name="IsPlaying">対局中か。</param>
+public sealed record RoomState(string Code, IReadOnlyList<SeatInfo> Seats, BattleSettings Settings, int YourSeat, bool IsPlaying)
+{
+    public bool IsHost => Seats[YourSeat].IsHost;
+
+    public int HumanCount => Seats.Count(s => s.Name is not null);
+}
+
+/// <summary>演出 1 回分(Mahjong.Web の EffectInfo と同じ意味)。</summary>
+public sealed record BattleEffect(int Id, string Name, int Seat, bool IsBig);
+
+/// <summary>
+/// 対局中の画面 1 枚分の情報。受け取る人が常に席 0(手前)になるよう、席の番号を回してある。
+/// 対局の状態が変わるたびに、サーバーが人ごとに作って送る。
+/// </summary>
+public sealed record BattleSnapshot
+{
+    /// <summary>受け取る人から見た場の状況(席 0 が自分)。</summary>
+    public PlayerView? View { get; init; }
+
+    /// <summary>自分の手番の入力待ちなら、その合法手。</summary>
+    public TurnOptions? Turn { get; init; }
+
+    /// <summary>鳴き・ロンの入力待ちなら、その合法手。</summary>
+    public CallOptions? Call { get; init; }
+
+    /// <summary>入力待ちの残り時間(ミリ秒。制限なし・入力待ちでなければ null)。</summary>
+    public int? RemainingMs { get; init; }
+
+    /// <summary>制限時間(秒。0 なら制限なし)。</summary>
+    public int TimeLimitSeconds { get; init; }
+
+    /// <summary>手番の席(席 0 が自分)。</summary>
+    public int CurrentSeat { get; init; }
+
+    /// <summary>席 0〜3 の名前(席 0 が自分)。</summary>
+    public IReadOnlyList<string> SeatNames { get; init; } = [];
+
+    public RoundResult? RoundResult { get; init; }
+
+    /// <summary>和了・流局の演出が終わり、結果を出してよいか。</summary>
+    public bool IsResultReady { get; init; }
+
+    public IReadOnlyList<int> ScoresBeforeRound { get; init; } = [];
+
+    public GameResult? FinalResult { get; init; }
+
+    public bool IsRunning { get; init; }
+
+    /// <summary>自分は「次へ」を押して、ほかの人を待っているか。</summary>
+    public bool WaitingForOthers { get; init; }
+
+    public IReadOnlyList<string> Log { get; init; } = [];
+
+    public BattleEffect? Effect { get; init; }
+
+    public int Seed { get; init; }
+
+    public string? Error { get; init; }
+}
+
+/// <summary>サーバー(SignalR のハブ)のメソッド名と、ブラウザが受け取るメッセージの名前。</summary>
+public static class BattleHubNames
+{
+    /// <summary>ハブの URL(サーバーの基準 URL からの相対パス)。</summary>
+    public const string Path = "/hub/battle";
+
+    // ブラウザ → サーバー
+    public const string CreateRoom = nameof(CreateRoom);
+    public const string JoinRoom = nameof(JoinRoom);
+    public const string UpdateSettings = nameof(UpdateSettings);
+    public const string StartGame = nameof(StartGame);
+    public const string SubmitTurn = nameof(SubmitTurn);
+    public const string SubmitCall = nameof(SubmitCall);
+    public const string Ready = nameof(Ready);
+    public const string LeaveRoom = nameof(LeaveRoom);
+
+    // サーバー → ブラウザ
+    public const string RoomUpdated = nameof(RoomUpdated);
+    public const string SnapshotUpdated = nameof(SnapshotUpdated);
+    public const string RoomClosed = nameof(RoomClosed);
+}
+
+/// <summary>部屋に入る操作の結果。</summary>
+/// <param name="Error">入れなかった理由(入れたら null)。</param>
+public sealed record JoinResult(RoomState? Room, string? Error);

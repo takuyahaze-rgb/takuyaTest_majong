@@ -1,0 +1,222 @@
+using System.Collections.Concurrent;
+using System.Text.Json;
+using Mahjong.AI;
+using Mahjong.Core;
+using Mahjong.Engine;
+using Mahjong.Online;
+
+namespace Mahjong.Online.Tests;
+
+/// <summary>
+/// 送った内容を記録する送り先。<see cref="AutoPlay"/> を有効にすると、ブラウザの代わりに自動で打つ
+/// (打牌はツモ切り、鳴き・ロンはパス、局の結果では「次へ」)。
+/// </summary>
+internal sealed class FakeSender : IBattleSender
+{
+    public BattleRoom? Room { get; set; }
+    public HashSet<string> AutoPlay { get; } = new();
+    public ConcurrentDictionary<string, BattleSnapshot> Snapshots { get; } = new();
+    public ConcurrentDictionary<string, RoomState> Rooms { get; } = new();
+    public ConcurrentQueue<string> Json { get; } = new();
+    public bool RecordJson { get; set; }
+
+    public void SendRoom(string playerId, RoomState room) => Rooms[playerId] = room;
+
+    public void SendSnapshot(string playerId, BattleSnapshot s)
+    {
+        Snapshots[playerId] = s;
+        if (RecordJson) Json.Enqueue(JsonSerializer.Serialize(s, BattleJson.Options));
+        if (Room is not { } room || !AutoPlay.Contains(playerId)) return;
+        // 送ってきたスレッドの中で操作すると入れ子になるので、別のスレッドで操作する
+        if (s.Turn is { } t) _ = Task.Run(() => room.SubmitTurn(playerId, RemoteDiscard(t)));
+        else if (s.Call is not null) _ = Task.Run(() => room.SubmitCall(playerId, CallDecision.Pass));
+        else if (s.RoundResult is not null && s.IsResultReady && !s.WaitingForOthers) _ = Task.Run(() => room.Ready(playerId));
+    }
+
+    private static TurnAction RemoteDiscard(TurnOptions o) =>
+        TurnAction.Discard(o.DrawnTile is Tile d && o.Discards.Any(x => x.Id == d.Id) ? d : o.Discards[^1]);
+}
+
+/// <summary>SignalR と同じ JSON の設定(既定の Web 用設定)。</summary>
+internal static class BattleJson
+{
+    public static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web);
+}
+
+public class BattleRoomTests
+{
+    private static readonly BattleTiming Fast = new()
+    {
+        CpuDelayMs = 0, AutoDiscardDelayMs = 0, StartEffectMs = 0, ResultDelayMs = 0, ReadyTimeoutMs = 60_000, TimeLimitGraceMs = 0,
+    };
+
+    private static (BattleRoom Room, FakeSender Sender) NewRoom(BattleTiming? timing = null)
+    {
+        var sender = new FakeSender();
+        var room = new BattleRoom("1234", sender, new AgentFactory(), timing: timing ?? Fast);
+        sender.Room = room;
+        return (room, sender);
+    }
+
+    private static async Task WaitUntilAsync(Func<bool> done, int timeoutMs = 60_000)
+    {
+        var limit = DateTime.UtcNow.AddMilliseconds(timeoutMs);
+        while (!done())
+        {
+            if (DateTime.UtcNow > limit) throw new TimeoutException("時間内に終わりませんでした");
+            await Task.Delay(20);
+        }
+    }
+
+    [Fact]
+    public void 入った順に席が決まり最初の人が部屋を作った人になる()
+    {
+        var (room, _) = NewRoom();
+        var a = room.Join("a", "あい");
+        var b = room.Join("b", "  ");
+        Assert.Equal(0, a.Room!.YourSeat);
+        Assert.True(a.Room.IsHost);
+        Assert.Equal(1, b.Room!.YourSeat);
+        Assert.False(b.Room.IsHost);
+        Assert.Equal("ゲスト", room.StateFor("b")!.Seats[1].Name);   // 名前が空ならゲスト
+    }
+
+    [Fact]
+    public void 五人目は入れない()
+    {
+        var (room, _) = NewRoom();
+        for (int i = 0; i < 4; i++) Assert.Null(room.Join($"p{i}", $"P{i}").Error);
+        Assert.NotNull(room.Join("p5", "P5").Error);
+    }
+
+    [Fact]
+    public void 設定を変えられるのは部屋を作った人だけで選べない値は直す()
+    {
+        var (room, sender) = NewRoom();
+        room.Join("a", "A");
+        room.Join("b", "B");
+        Assert.False(room.UpdateSettings("b", new BattleSettings(GameLength.Hanchan, 30)));
+        Assert.True(room.UpdateSettings("a", new BattleSettings(GameLength.Hanchan, 99, AiLevel.Defensive)));
+        Assert.Equal(15, room.Settings.TimeLimitSeconds);   // 99 秒は選べないので 15 秒に直す
+        Assert.Equal(GameLength.Hanchan, sender.Rooms["b"].Settings.Length);
+    }
+
+    [Fact]
+    public void 部屋を作った人が出たら次の人に任せる()
+    {
+        var (room, _) = NewRoom();
+        room.Join("a", "A");
+        room.Join("b", "B");
+        room.Leave("a");
+        Assert.True(room.StateFor("b")!.IsHost);
+    }
+
+    [Fact]
+    public async Task 二人と空席のCPUで最後まで対局できる()
+    {
+        var (room, sender) = NewRoom();
+        sender.AutoPlay.Add("a");
+        sender.AutoPlay.Add("b");
+        room.Join("a", "A");
+        room.Join("b", "B");
+        room.UpdateSettings("a", new BattleSettings(GameLength.Tonpuu, 0));
+        Assert.True(room.Start("a", seed: 42));
+        await WaitUntilAsync(() => !room.IsPlaying);
+
+        var final = sender.Snapshots["a"].FinalResult;
+        Assert.NotNull(final);
+        Assert.Equal(100_000, final!.FinalScores.Sum());
+        // b から見ると、b が席 0 になるよう回してある
+        var fromB = sender.Snapshots["b"].FinalResult!;
+        Assert.Equal(final.FinalScores[1], fromB.FinalScores[0]);
+        Assert.Equal(["B", "CPU1", "CPU2", "A"], sender.Snapshots["b"].SeatNames);
+        Assert.Null(sender.Snapshots["a"].Error);
+    }
+
+    [Fact]
+    public async Task 操作しなくても制限時間で自動で打って対局が進む()
+    {
+        var (room, sender) = NewRoom(new BattleTiming
+        {
+            CpuDelayMs = 0, AutoDiscardDelayMs = 0, StartEffectMs = 0, ResultDelayMs = 0, ReadyTimeoutMs = 1, TimeLimitGraceMs = 0,
+            TimeLimitMsOverride = 5,
+        });
+        room.Join("a", "A");   // 何も操作しない
+        Assert.True(room.Start("a", seed: 7));
+        await WaitUntilAsync(() => !room.IsPlaying);
+        Assert.NotNull(sender.Snapshots["a"].FinalResult);
+    }
+
+    [Fact]
+    public async Task 切断するとCPUが代わりに打ちつなぎ直せば戻れる()
+    {
+        var (room, sender) = NewRoom(new BattleTiming
+        {
+            CpuDelayMs = 10, AutoDiscardDelayMs = 0, StartEffectMs = 0, ResultDelayMs = 0, ReadyTimeoutMs = 60_000, TimeLimitGraceMs = 0,
+        });   // CPU に少し間を置かせ、つなぎ直す前に対局が終わらないようにする
+        room.Join("a", "A");
+        room.UpdateSettings("a", new BattleSettings(GameLength.Tonpuu, 0));   // 制限時間なし: 切断しないと進まない
+        Assert.True(room.Start("a", seed: 3));
+        await WaitUntilAsync(() => sender.Snapshots.TryGetValue("a", out var s) && (s.Turn is not null || s.Call is not null));
+
+        room.Disconnect("a");
+        Assert.True(room.IsEmpty);
+        await Task.Delay(30);
+        var rejoin = room.Join("a", "A");
+        Assert.Null(rejoin.Error);
+        Assert.True(rejoin.Room!.IsPlaying);
+
+        sender.AutoPlay.Add("a");
+        room.Disconnect("a");   // もう一度切断して、最後まで CPU に任せる
+        await WaitUntilAsync(() => !room.IsPlaying);
+    }
+
+    [Fact]
+    public async Task 対局の画面はJSONにして戻しても同じ内容になる()
+    {
+        var (room, sender) = NewRoom();
+        sender.RecordJson = true;
+        sender.AutoPlay.Add("a");
+        room.Join("a", "A");
+        room.UpdateSettings("a", new BattleSettings(GameLength.Tonpuu, 0));
+        room.Start("a", seed: 11);
+        await WaitUntilAsync(() => !room.IsPlaying);
+
+        int withResult = 0;
+        foreach (var json in sender.Json)
+        {
+            var back = JsonSerializer.Deserialize<BattleSnapshot>(json, BattleJson.Options)!;
+            Assert.Equal(json, JsonSerializer.Serialize(back, BattleJson.Options));
+            if (back.RoundResult is { Wins.Count: > 0 }) withResult++;
+        }
+        Assert.True(sender.Json.Count > 50);
+        Assert.True(withResult > 0, "和了の結果を含む画面がありませんでした");
+    }
+
+    [Fact]
+    public void 席の回し方()
+    {
+        var r = new SeatRotation(2);
+        Assert.Equal(0, r.Rel(2));
+        Assert.Equal(1, r.Rel(3));
+        Assert.Equal(2, r.Rel(0));
+        Assert.Equal(3, r.Rel(1));
+        Assert.Equal(2, r.Abs(0));
+        Assert.Equal(["c", "d", "a", "b"], r.List(["a", "b", "c", "d"]));
+    }
+
+    [Fact]
+    public void ブラウザからの不正な操作は受け付けない()
+    {
+        var t = new Tile(0);
+        var o = new TurnOptions(t, null, [t], [], [], [], false);
+        Assert.True(RemotePlayerAgent.IsLegal(o, TurnAction.Discard(t)));
+        Assert.False(RemotePlayerAgent.IsLegal(o, TurnAction.Discard(new Tile(5))));
+        Assert.False(RemotePlayerAgent.IsLegal(o, TurnAction.Discard(t, riichi: true)));
+        Assert.False(RemotePlayerAgent.IsLegal(o, TurnAction.Tsumo()));
+        var c = new CallOptions(t, 1, null, CanPon: false, CanDaiminkan: false, [], false);
+        Assert.True(RemotePlayerAgent.IsLegal(c, CallDecision.Pass));
+        Assert.False(RemotePlayerAgent.IsLegal(c, CallDecision.Ron));
+        Assert.False(RemotePlayerAgent.IsLegal(c, CallDecision.Pon()));
+    }
+}

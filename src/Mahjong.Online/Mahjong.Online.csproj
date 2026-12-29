@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- 対戦モード(オンライン対戦)の部屋・対局の進行と、サーバーとブラウザの間でやり取りするデータ。
+       ASP.NET に依存しないので、サーバー(Mahjong.Server)とブラウザ(Mahjong.Web)の両方から使え、テストもしやすい。 -->
+  <PropertyGroup>
+    <TargetFramework>net9.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Mahjong.Core\Mahjong.Core.csproj" />
+    <ProjectReference Include="..\Mahjong.Engine\Mahjong.Engine.csproj" />
+    <ProjectReference Include="..\Mahjong.AI\Mahjong.AI.csproj" />
+  </ItemGroup>
+
+</Project>

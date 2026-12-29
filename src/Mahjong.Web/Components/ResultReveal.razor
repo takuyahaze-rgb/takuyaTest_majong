@@ -13,7 +13,7 @@
     int shownYaku = current ? yakuShown : w.Score.Yaku.Count;
     <div class="win-block">
         <div class="win-head">
-            @GameSession.SeatNames[w.Winner] の@(w.Loser is int l ? $"ロン({GameSession.SeatNames[l]}から)" : "ツモ")
+            @SeatNames[w.Winner] の@(w.Loser is int l ? $"ロン({SeatNames[l]}から)" : "ツモ")
         </div>
         <div class="win-hand">
             @foreach (var t in w.Hand.Where(t => t.Id != w.WinTile.Id).OrderBy(t => t.Kind))
@@ -78,6 +78,9 @@
     [Parameter, EditorRequired] public RoundResult Result { get; set; } = default!;
 
     [Parameter] public bool SoundOn { get; set; } = true;
+
+    /// <summary>席 0〜3 の名前(席 0 が自分)。</summary>
+    [Parameter] public IReadOnlyList<string> SeatNames { get; set; } = GameSession.DefaultSeatNames;
 
     [Parameter] public EventCallback OnDone { get; set; }
 

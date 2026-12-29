@@ -22,6 +22,7 @@ public class HeroineModeTests
     [InlineData("normal", GameMode.Normal)]
     [InlineData("heroine", GameMode.Heroine)]
     [InlineData("HEROINE", GameMode.Heroine)]
+    [InlineData("battle", GameMode.Battle)]
     [InlineData("unknown", GameMode.Normal)]
     public void URLのmodeからモードを決める(string? value, GameMode expected) =>
         Assert.Equal(expected, GameModes.Parse(value));
@@ -32,6 +33,9 @@ public class HeroineModeTests
         const string baseUri = "https://example.github.io/repo/";
         Assert.Equal(baseUri, GameModes.PlayUrl(baseUri, GameMode.Normal));
         Assert.Equal(baseUri + "?mode=heroine", GameModes.PlayUrl(baseUri, GameMode.Heroine));
+        // 対戦モードの CPU の強さは待機画面で決めるので、URL には付けない。牌は通常の牌
+        Assert.Equal(baseUri + "?mode=battle", GameModes.PlayUrl(baseUri, GameMode.Battle, [Mahjong.AI.AiLevel.Defensive, Mahjong.AI.AiLevel.Random, Mahjong.AI.AiLevel.Random]));
+        Assert.Equal(GameModes.TileFolder(GameMode.Normal), GameModes.TileFolder(GameMode.Battle));
         // 発行した URL を読み戻すと同じモードになる
         foreach (var mode in GameModes.All)
             Assert.Equal(mode, GameModes.Parse(GameModes.ToQuery(mode)));

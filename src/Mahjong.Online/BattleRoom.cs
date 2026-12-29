@@ -1,0 +1,535 @@
+using Mahjong.AI;
+using Mahjong.Core;
+using Mahjong.Engine;
+
+namespace Mahjong.Online;
+
+/// <summary>部屋の人に、部屋の様子・対局の画面を送る(サーバーでは SignalR で送る。テストでは記録する)。</summary>
+public interface IBattleSender
+{
+    void SendRoom(string playerId, RoomState room);
+    void SendSnapshot(string playerId, BattleSnapshot snapshot);
+}
+
+/// <summary>待ち時間(テストでは 0 にして速く回す)。</summary>
+public sealed class BattleTiming
+{
+    /// <summary>CPU が打牌する前の待ち時間。</summary>
+    public int CpuDelayMs { get; init; } = 500;
+
+    /// <summary>リーチ中の自動ツモ切りで、ツモ牌を見せておく時間。</summary>
+    public int AutoDiscardDelayMs { get; init; } = 600;
+
+    /// <summary>「バトルスタート」を見せてから配牌するまでの時間。</summary>
+    public int StartEffectMs { get; init; } = 1800;
+
+    /// <summary>和了・流局の演出を見せてから結果を出すまでの時間。</summary>
+    public int ResultDelayMs { get; init; } = 1500;
+
+    /// <summary>局の結果で、全員が「次へ」を押すのを待つ最長の時間。過ぎたら次の局へ進む。</summary>
+    public int ReadyTimeoutMs { get; init; } = 90_000;
+
+    /// <summary>制限時間に足す猶予(通信の遅れの分)。</summary>
+    public int TimeLimitGraceMs { get; init; } = 500;
+
+    /// <summary>テスト用: 制限時間をミリ秒で上書きする(null なら設定の秒数を使う)。</summary>
+    public int? TimeLimitMsOverride { get; init; }
+
+    /// <summary>制限時間(ミリ秒。0 なら制限なし)。</summary>
+    public int TimeLimitMs(BattleSettings settings) => TimeLimitMsOverride ?? settings.TimeLimitSeconds * 1000;
+}
+
+/// <summary>部屋にいる人 1 人。</summary>
+public sealed class BattleMember(string playerId, string name, int seat)
+{
+    public string PlayerId { get; } = playerId;
+    public string Name { get; set; } = name;
+    public int Seat { get; } = seat;
+    public bool IsHost { get; set; }
+    public bool IsConnected { get; set; } = true;
+
+    /// <summary>対局中に部屋を出た(対局が終わったら席を空ける)。</summary>
+    public bool HasLeft { get; set; }
+
+    /// <summary>局の結果で「次へ」を押した。</summary>
+    public bool IsReady { get; set; }
+
+    internal RemotePlayerAgent? Agent { get; set; }
+}
+
+/// <summary>
+/// 対戦の部屋 1 つ。最大 4 人が入り、部屋を作った人が設定を決めて対局を始める。空いた席は CPU が打つ。
+/// 対局はサーバー上のエンジンで進め、状態が変わるたびに、人ごとに席を回した画面(BattleSnapshot)を送る。
+/// </summary>
+public sealed class BattleRoom
+{
+    public const int MaxNameLength = 12;
+
+    private readonly object _lock = new();
+    private readonly List<BattleMember> _members = new();
+    private readonly IBattleSender _sender;
+    private readonly AgentFactory _factory;
+    private readonly ScoreCalculator? _calculator;
+
+    // 対局中の状態(エンジンのスレッドで更新し、送るときに読む)
+    private GameEngine? _engine;
+    private CancellationTokenSource _cts = new();
+    private PlayerView?[] _views = new PlayerView?[4];
+    private PlayerView?[] _endOfRoundViews = new PlayerView?[4];
+    private string[] _seatNames = ["", "", "", ""];
+    private int[] _scores = new int[4];
+    private int[] _scoresBeforeRound = new int[4];
+    private RoundResult? _roundResult;
+    private bool _resultReady;
+    private GameResult? _finalResult;
+    private BattleEffect? _effect;
+    private int _effectId;
+    private readonly List<string> _log = new();
+    private int _seed;
+    private string? _error;
+
+    public BattleRoom(string code, IBattleSender sender, AgentFactory factory, ScoreCalculator? calculator = null, BattleTiming? timing = null)
+    {
+        Code = code;
+        _sender = sender;
+        _factory = factory;
+        _calculator = calculator;
+        Timing = timing ?? new BattleTiming();
+    }
+
+    public string Code { get; }
+    public BattleTiming Timing { get; }
+    public BattleSettings Settings { get; private set; } = new();
+    public bool IsPlaying { get; private set; }
+
+    /// <summary>最後に誰かが操作した時刻(使われなくなった部屋を片付けるのに使う)。</summary>
+    public DateTime LastActivityUtc { get; private set; } = DateTime.UtcNow;
+
+    /// <summary>接続している人がいない(片付けてよい)。</summary>
+    public bool IsEmpty { get { lock (_lock) return _members.All(m => !m.IsConnected || m.HasLeft); } }
+
+    internal RoomGate Gate { get; } = new();
+    internal CancellationToken Token => _cts.Token;
+
+    // ───── 部屋の操作 ─────
+
+    /// <summary>部屋に入る。同じ ID の人がいれば、つなぎ直し(対局中でも戻れる)。</summary>
+    public JoinResult Join(string playerId, string name, bool asHost = false)
+    {
+        lock (_lock)
+        {
+            Touch();
+            name = CleanName(name);
+            var existing = _members.FirstOrDefault(m => m.PlayerId == playerId);
+            if (existing is not null)
+            {
+                existing.IsConnected = true;
+                existing.HasLeft = false;
+                existing.Name = name;
+            }
+            else
+            {
+                if (IsPlaying) return new JoinResult(null, "対局中のため入れません。対局が終わるまでお待ちください。");
+                var free = Enumerable.Range(0, 4).Where(s => _members.All(m => m.Seat != s)).ToList();
+                if (free.Count == 0) return new JoinResult(null, "満席です(最大4人)。");
+                existing = new BattleMember(playerId, name, free[0]) { IsHost = asHost || _members.Count == 0 };
+                _members.Add(existing);
+            }
+        }
+        BroadcastRoom();
+        Broadcast();
+        return new JoinResult(StateFor(playerId), null);
+    }
+
+    /// <summary>部屋を出る。対局中なら CPU が代わりに打ち、対局が終わったら席を空ける。</summary>
+    public void Leave(string playerId)
+    {
+        lock (_lock)
+        {
+            Touch();
+            var m = _members.FirstOrDefault(x => x.PlayerId == playerId);
+            if (m is null) return;
+            if (IsPlaying)
+            {
+                m.HasLeft = true;
+                m.IsConnected = false;
+                m.Agent?.TakeOverByCpu();
+            }
+            else
+            {
+                _members.Remove(m);
+            }
+            PassHostIfNeeded();
+        }
+        BroadcastRoom();
+        Broadcast();
+        OpenGateIfAllReady();
+    }
+
+    /// <summary>接続が切れた。対局中は CPU が代わりに打ち、つなぎ直せば戻れる。待機中なら部屋を出たことにする。</summary>
+    public void Disconnect(string playerId)
+    {
+        bool playing;
+        lock (_lock) playing = IsPlaying;
+        if (!playing) { Leave(playerId); return; }
+        lock (_lock)
+        {
+            var m = _members.FirstOrDefault(x => x.PlayerId == playerId);
+            if (m is null) return;
+            m.IsConnected = false;
+            m.Agent?.TakeOverByCpu();
+            PassHostIfNeeded();
+        }
+        BroadcastRoom();
+        Broadcast();
+        OpenGateIfAllReady();
+    }
+
+    /// <summary>設定を変える(部屋を作った人だけ。対局中は変えられない)。</summary>
+    public bool UpdateSettings(string playerId, BattleSettings settings)
+    {
+        lock (_lock)
+        {
+            Touch();
+            if (IsPlaying || !IsHostLocked(playerId)) return false;
+            Settings = settings.Normalize();
+        }
+        BroadcastRoom();
+        return true;
+    }
+
+    /// <summary>対局を始める(部屋を作った人だけ)。空いた席は CPU が打つ。</summary>
+    public bool Start(string playerId, int? seed = null)
+    {
+        lock (_lock)
+        {
+            Touch();
+            if (IsPlaying || !IsHostLocked(playerId)) return false;
+            // 前の対局で部屋を出た人の席を空ける
+            _members.RemoveAll(m => m.HasLeft || !m.IsConnected);
+            IsPlaying = true;
+            _cts = new CancellationTokenSource();
+            _seed = seed ?? Random.Shared.Next(1, 1_000_000);
+            _views = new PlayerView?[4];
+            _endOfRoundViews = new PlayerView?[4];
+            _roundResult = null;
+            _resultReady = false;
+            _finalResult = null;
+            _error = null;
+            _log.Clear();
+            int cpuNumber = 0;
+            var agents = new IPlayerAgent[4];
+            for (int seat = 0; seat < 4; seat++)
+            {
+                var member = _members.FirstOrDefault(m => m.Seat == seat);
+                if (member is not null)
+                {
+                    member.IsReady = false;
+                    member.Agent = new RemotePlayerAgent(this, member, _factory.Create(AiLevel.Efficiency));
+                    agents[seat] = member.Agent;
+                    _seatNames[seat] = member.Name;
+                }
+                else
+                {
+                    agents[seat] = new RoomCpuAgent(_factory.Create(Settings.CpuLevel, _seed + seat), this);
+                    _seatNames[seat] = $"CPU{++cpuNumber}";
+                }
+            }
+            _engine = new GameEngine(agents, _seed, new RuleSet { Length = Settings.Length }, _calculator);
+            _engine.AddObserver(new RoomObserver(this));
+            ShowEffect("battle_start", -1, big: true);
+        }
+        BroadcastRoom();
+        Broadcast();
+        _ = RunAsync(_engine, _cts.Token);
+        return true;
+    }
+
+    public void SubmitTurn(string playerId, TurnAction action)
+    {
+        Touch();
+        AgentOf(playerId)?.Submit(action);
+    }
+
+    public void SubmitCall(string playerId, CallDecision decision)
+    {
+        Touch();
+        AgentOf(playerId)?.Submit(decision);
+    }
+
+    /// <summary>局の結果で「次へ」を押した。全員が押したら次の局へ進む。</summary>
+    public void Ready(string playerId)
+    {
+        lock (_lock)
+        {
+            Touch();
+            var m = _members.FirstOrDefault(x => x.PlayerId == playerId);
+            if (m is null || _roundResult is null) return;
+            m.IsReady = true;
+        }
+        Broadcast();
+        OpenGateIfAllReady();
+    }
+
+    /// <summary>部屋を閉じる(対局を止める)。</summary>
+    public void Close()
+    {
+        _cts.Cancel();
+        lock (_lock) foreach (var m in _members) m.Agent?.Cancel();
+        Gate.Open();
+    }
+
+    /// <summary>その人に送る部屋の様子。</summary>
+    public RoomState? StateFor(string playerId)
+    {
+        lock (_lock)
+        {
+            var me = _members.FirstOrDefault(m => m.PlayerId == playerId);
+            if (me is null) return null;
+            var seats = Enumerable.Range(0, 4).Select(s =>
+            {
+                var m = _members.FirstOrDefault(x => x.Seat == s && !x.HasLeft);
+                return new SeatInfo(s, m?.Name, m?.IsHost ?? false, m?.IsConnected ?? false);
+            }).ToArray();
+            return new RoomState(Code, seats, Settings, me.Seat, IsPlaying);
+        }
+    }
+
+    // ───── 対局の進行 ─────
+
+    private async Task RunAsync(GameEngine engine, CancellationToken token)
+    {
+        try
+        {
+            if (Timing.StartEffectMs > 0) await Task.Delay(Timing.StartEffectMs, token);
+            await engine.PlayAsync();
+        }
+        catch (OperationCanceledException)
+        {
+            // 部屋を閉じた
+        }
+        catch (Exception ex)
+        {
+            lock (_lock) _error = ex.Message;
+        }
+        lock (_lock)
+        {
+            IsPlaying = false;
+            foreach (var m in _members) m.Agent = null;
+            PassHostIfNeeded();
+        }
+        BroadcastRoom();
+        Broadcast();
+    }
+
+    private sealed class RoomObserver(BattleRoom room) : IGameObserver
+    {
+        public void OnEvent(GameEvent e) => room.OnEvent(e);
+    }
+
+    private void OnEvent(GameEvent e)
+    {
+        lock (_lock)
+        {
+            switch (e)
+            {
+                case GameStarted g:
+                    _scores = g.Scores.ToArray();
+                    break;
+                case RoundStarted r:
+                    _scores = r.Scores.ToArray();
+                    _log.Clear();
+                    AddLog($"{TileKinds.ToDisplay((int)r.RoundWind)}{r.RoundNumber}局 {r.Honba}本場 開始");
+                    break;
+                case TileDiscarded { Riichi: true } d:
+                    AddLog($"{_seatNames[d.Seat]} がリーチ");
+                    ShowEffect("riichi", d.Seat);
+                    break;
+                case RiichiAccepted a:
+                    _scores[a.Seat] -= 1000;
+                    break;
+                case MeldDeclared m:
+                    AddLog($"{_seatNames[m.Seat]} が{MeldName(m.Meld.Type)}");
+                    ShowEffect(m.Meld.Type switch { MeldType.Chi => "chi", MeldType.Pon => "pon", _ => "kan" }, m.Seat);
+                    break;
+                case DoraRevealed:
+                    AddLog("新しいドラ");
+                    break;
+                case RoundEnded end:
+                    for (int s = 0; s < 4; s++) _endOfRoundViews[s] = PlayerView.Create(_engine!.State, s);
+                    _scoresBeforeRound = _scores.ToArray();
+                    for (int i = 0; i < 4; i++) _scores[i] += end.Result.ScoreDeltas[i];
+                    _roundResult = end.Result;
+                    _resultReady = false;
+                    foreach (var m in _members) m.IsReady = false;
+                    Gate.Close();   // 全員が「次へ」を押すまで止める
+                    var r0 = end.Result;
+                    if (r0.Type == RoundEndType.Tsumo) ShowEffect("tsumo", r0.Wins[0].Winner, big: true);
+                    else if (r0.Type == RoundEndType.Ron) ShowEffect("ron", r0.Wins[0].Winner, big: true);
+                    else ShowEffect("ryukyoku", -1, big: true);
+                    _ = RevealResultAsync(end.Result);
+                    break;
+                case GameEnded g:
+                    _finalResult = g.Result;
+                    break;
+            }
+            CaptureViewsLocked();
+        }
+        Broadcast();
+    }
+
+    private async Task RevealResultAsync(RoundResult result)
+    {
+        try { await Task.Delay(Timing.ResultDelayMs, Token); }
+        catch (OperationCanceledException) { return; }
+        lock (_lock)
+        {
+            if (!ReferenceEquals(_roundResult, result)) return;
+            _resultReady = true;
+        }
+        Broadcast();
+        OpenGateIfAllReady();   // つながっている人がいない(全員切断中)なら、すぐ次の局へ
+        // 押さない人がいても、しばらくしたら次の局へ進む
+        try { await Task.Delay(Timing.ReadyTimeoutMs, Token); }
+        catch (OperationCanceledException) { return; }
+        lock (_lock) if (!ReferenceEquals(_roundResult, result)) return;
+        NextRound();
+    }
+
+    private void OpenGateIfAllReady()
+    {
+        lock (_lock)
+        {
+            if (_roundResult is null || !_resultReady) return;
+            if (!_members.Where(m => m.IsConnected && !m.HasLeft).All(m => m.IsReady)) return;
+        }
+        NextRound();
+    }
+
+    private void NextRound()
+    {
+        lock (_lock)
+        {
+            _roundResult = null;
+            _endOfRoundViews = new PlayerView?[4];
+            foreach (var m in _members) m.IsReady = false;
+        }
+        Gate.Open();
+        Broadcast();
+    }
+
+    /// <summary>今の場の状況を、全員分写しておく(エンジンが問い合わせ中・イベント中で、状態が変わらないときに呼ぶ)。</summary>
+    internal void CaptureViews()
+    {
+        lock (_lock) CaptureViewsLocked();
+    }
+
+    private void CaptureViewsLocked()
+    {
+        if (_engine is null) return;
+        for (int s = 0; s < 4; s++) _views[s] = PlayerView.Create(_engine.State, s);
+        _currentSeat = _engine.State.CurrentSeat;
+    }
+
+    private int _currentSeat;
+
+    // ───── 送る ─────
+
+    /// <summary>部屋の全員に、対局の画面を送る。</summary>
+    internal void Broadcast()
+    {
+        List<(string Id, BattleSnapshot Snapshot)> list;
+        lock (_lock)
+        {
+            if (_engine is null) return;
+            list = _members.Where(m => m.IsConnected && !m.HasLeft).Select(m => (m.PlayerId, SnapshotLocked(m))).ToList();
+        }
+        foreach (var (id, snapshot) in list) _sender.SendSnapshot(id, snapshot);
+    }
+
+    private void BroadcastRoom()
+    {
+        List<string> ids;
+        lock (_lock) ids = _members.Where(m => m.IsConnected && !m.HasLeft).Select(m => m.PlayerId).ToList();
+        foreach (var id in ids)
+            if (StateFor(id) is { } state) _sender.SendRoom(id, state);
+    }
+
+    /// <summary>その人に送る対局の画面(その人が席 0 になるよう回す)。</summary>
+    public BattleSnapshot? SnapshotFor(string playerId)
+    {
+        lock (_lock)
+        {
+            var m = _members.FirstOrDefault(x => x.PlayerId == playerId);
+            return m is null || _engine is null ? null : SnapshotLocked(m);
+        }
+    }
+
+    private BattleSnapshot SnapshotLocked(BattleMember m)
+    {
+        var rot = new SeatRotation(m.Seat);
+        var view = _roundResult is not null && _endOfRoundViews[m.Seat] is { } end ? end : _views[m.Seat];
+        var agent = m.Agent;
+        var deadline = agent?.Deadline;
+        return new BattleSnapshot
+        {
+            View = view is null ? null : rot.View(view),
+            Turn = agent?.PendingTurn is { } t ? rot.Turn(t) : null,
+            Call = agent?.PendingCall is { } c ? rot.Call(c) : null,
+            RemainingMs = deadline is DateTime d ? Math.Max(0, (int)(d - DateTime.UtcNow).TotalMilliseconds) : null,
+            TimeLimitSeconds = Settings.TimeLimitSeconds,
+            CurrentSeat = rot.Rel(_currentSeat),
+            SeatNames = rot.List(_seatNames),
+            RoundResult = _roundResult is null ? null : rot.Result(_roundResult),
+            IsResultReady = _resultReady,
+            ScoresBeforeRound = rot.List(_scoresBeforeRound),
+            FinalResult = _finalResult is null ? null : rot.Game(_finalResult),
+            IsRunning = IsPlaying,
+            WaitingForOthers = m.IsReady && _roundResult is not null,
+            Log = _log.ToArray(),
+            Effect = _effect is null ? null : _effect with { Seat = _effect.Seat < 0 ? -1 : rot.Rel(_effect.Seat) },
+            Seed = _seed,
+            Error = _error,
+        };
+    }
+
+    // ───── 補助 ─────
+
+    private RemotePlayerAgent? AgentOf(string playerId)
+    {
+        lock (_lock) return _members.FirstOrDefault(m => m.PlayerId == playerId)?.Agent;
+    }
+
+    private bool IsHostLocked(string playerId) => _members.Any(m => m.PlayerId == playerId && m.IsHost);
+
+    /// <summary>部屋を作った人がいなくなったら、つながっている人の中で席が一番前の人に任せる。</summary>
+    private void PassHostIfNeeded()
+    {
+        if (_members.Any(m => m.IsHost && m.IsConnected && !m.HasLeft)) return;
+        foreach (var m in _members) m.IsHost = false;
+        var next = _members.Where(m => m.IsConnected && !m.HasLeft).OrderBy(m => m.Seat).FirstOrDefault();
+        if (next is not null) next.IsHost = true;
+    }
+
+    private void ShowEffect(string name, int seat, bool big = false) => _effect = new BattleEffect(++_effectId, name, seat, big);
+
+    private void AddLog(string message)
+    {
+        _log.Add(message);
+        if (_log.Count > 4) _log.RemoveAt(0);
+    }
+
+    private void Touch() => LastActivityUtc = DateTime.UtcNow;
+
+    public static string CleanName(string? name)
+    {
+        name = (name ?? "").Trim();
+        if (name.Length == 0) name = "ゲスト";
+        return name.Length > MaxNameLength ? name[..MaxNameLength] : name;
+    }
+
+    public static string MeldName(MeldType t) => t switch
+    {
+        MeldType.Chi => "チー", MeldType.Pon => "ポン", MeldType.Ankan => "暗槓", _ => "カン",
+    };
+}

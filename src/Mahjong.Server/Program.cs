@@ -1,0 +1,40 @@
+// 麻雀 対戦モードのサーバー。SignalR で部屋の作成・参加・対局の操作を受け付け、
+// 対局はサーバー上のエンジン(Mahjong.Online の BattleRoom)で進める。
+//
+// 手元で動かす: dotnet run --project src/Mahjong.Server (http://localhost:5080)
+// Render では環境変数 PORT の番号で待ち受ける(Dockerfile を参照)。
+
+using Mahjong.AI;
+using Mahjong.Core;
+using Mahjong.Core.Yakus;
+using Mahjong.Online;
+using Mahjong.Server;
+
+var builder = WebApplication.CreateBuilder(args);
+
+// Render は待ち受ける番号を環境変数 PORT で渡す。無ければ手元用の 5080
+string? port = Environment.GetEnvironmentVariable("PORT");
+builder.WebHost.UseUrls(port is null ? "http://localhost:5080" : $"http://0.0.0.0:{port}");
+
+builder.Services.AddSignalR();
+builder.Services.AddSingleton<AgentFactory>();
+builder.Services.AddSingleton(_ => new ScoreCalculator(StandardYaku.Create()));
+builder.Services.AddSingleton(new BattleTiming());   // 打牌の間・演出の時間など(テストでは短くする)
+builder.Services.AddSingleton<RoomRegistry>();
+builder.Services.AddHostedService<RoomCleaner>();
+
+// ブラウザ版(GitHub Pages)から接続できるようにする
+string[] origins = builder.Configuration.GetSection("AllowedOrigins").Get<string[]>() ?? [];
+builder.Services.AddCors(o => o.AddDefaultPolicy(p => p.WithOrigins(origins).AllowAnyHeader().AllowAnyMethod().AllowCredentials()));
+
+var app = builder.Build();
+app.UseCors();
+
+app.MapGet("/", (RoomRegistry rooms) => $"麻雀 対戦サーバー(部屋 {rooms.Count} 個)");
+app.MapGet("/healthz", () => "ok");
+app.MapHub<BattleHub>(BattleHubNames.Path);
+
+app.Run();
+
+/// <summary>テスト(WebApplicationFactory)からサーバーを起動するために公開する。</summary>
+public partial class Program;

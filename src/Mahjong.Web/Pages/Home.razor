@@ -5,16 +5,24 @@
 @using Mahjong.Web.Game
 @using Mahjong.Web.Components
 @inject GameSession Session
+@inject BattleClient Battle
 @inject AffectionStore Affection
 @implements IDisposable
 
-<PageTitle>@(mode == GameMode.Heroine ? "麻雀 ヒロインモード" : "麻雀")</PageTitle>
+<PageTitle>@(mode switch { GameMode.Heroine => "麻雀 ヒロインモード", GameMode.Battle => "麻雀 対戦モード", _ => "麻雀" })</PageTitle>
 
 @* 牌画像のフォルダをモードに合わせて、画面内のすべての TileImage に渡す *@
 <CascadingValue Name="TileFolder" Value="@GameModes.TileFolder(mode)">
-@if (Session.Engine is null || Session.View is not PlayerView view)
+@if (!Play.HasGame || Play.View is not PlayerView view)
 {
     @* ───── 開始画面 ───── *@
+    @if (mode == GameMode.Battle)
+    {
+        @* 対戦モード: サーバーにつないで部屋を作る・入る。待機画面もここ *@
+        <BattleLobby Client="Battle" ServerUrl="@battleServerUrl" InitialRoom="@roomParam" OnStarting="() => EnterFullscreenAsync(showNotice: false)" />
+    }
+    else
+    {
     @if (mode == GameMode.Heroine && startBackground is not null)
     {
         @* ヒロインモードの背景(開くたびにランダム)。文字が読めるよう暗い膜を重ねる *@
@@ -37,7 +45,7 @@
         @if (mode == GameMode.Heroine)
         {
             <p class="pick-title">攻略する女の子を選んでください <small>(タップで紹介)</small>
-                <button class="sound-toggle" @onclick="() => Session.SoundOn = !Session.SoundOn">@(Session.SoundOn ? "🔊 音 ON" : "🔇 音 OFF")</button>
+                <button class="sound-toggle" @onclick="() => Play.SoundOn = !Play.SoundOn">@(Play.SoundOn ? "🔊 音 ON" : "🔇 音 OFF")</button>
                 <button class="sound-toggle" @onclick="() => albumOpen = true">📖 アルバム</button>
             </p>
             <div class="heroine-pick">
@@ -82,7 +90,7 @@
                 <span class="cpu-levels">
                     @for (int i = 0; i < CpuSettings.Count; i++)
                     {
-                        <span>@GameSession.SeatNames[i + 1] @CpuSettings.ShortName(cpuLevels[i])</span>
+                        <span>@Play.SeatNames[i + 1] @CpuSettings.ShortName(cpuLevels[i])</span>
                     }
                 </span>
             </div>
@@ -101,9 +109,9 @@
     {
         <HeroineProfileView Heroine="profileHeroine" Hearts="Affection.GetHearts(profileHeroine.Id)"
                             Confessed="Affection.IsConfessed(profileHeroine.Id)" IsSelected="@(heroine?.Id == profileHeroine.Id)"
-                            SoundOn="Session.SoundOn" OnSelect="() => SelectHeroine(profileHeroine)" OnClose="() => profileHeroine = null" />
+                            SoundOn="Play.SoundOn" OnSelect="() => SelectHeroine(profileHeroine)" OnClose="() => profileHeroine = null" />
     }
-    @if (justSelected && heroine is not null && Session.SoundOn)
+    @if (justSelected && heroine is not null && Play.SoundOn)
     {
         @* 選んだときのセリフ(選び直すたびに最初から流す) *@
         <audio @key="selectCount" src="@heroine.SelectVoice" autoplay></audio>
@@ -115,15 +123,14 @@
     @if (confessing is not null)
     {
         @* アルバムから告白をもう一度見る *@
-        <ConfessionView Heroine="confessing" SoundOn="Session.SoundOn" FinishLabel="アルバムに戻る" OnFinished="() => confessing = null" />
+        <ConfessionView Heroine="confessing" SoundOn="Play.SoundOn" FinishLabel="アルバムに戻る" OnFinished="() => confessing = null" />
+    }
     }
 }
 else
 {
-    var state = Session.Engine.State;
-    var human = Session.Human!;
-    var turn = human.Turn;
-    var call = human.Call;
+    var turn = Play.Turn;
+    var call = Play.Call;
 
     @* ゲーム画面全体(卓・結果・告白)。縦向きのときは CSS で 90° 回して、端末の向きに関係なく横画面で表示する *@
     <div class="game-root">
@@ -140,7 +147,7 @@ else
                     }
                 </div>
                 <div class="log">
-                    @foreach (var msg in Session.Log) { <div>@msg</div> }
+                    @foreach (var msg in Play.Log) { <div>@msg</div> }
                 </div>
             </div>
             @if (mode == GameMode.Heroine && heroine is not null)
@@ -152,9 +159,9 @@ else
                     <HeartMeter Hearts="Affection.GetHearts(heroine.Id)" />
                 </div>
             }
-            <button class="quit" @onclick="Session.Quit">やめる</button>
+            <button class="quit" @onclick="Play.Quit">@(mode == GameMode.Battle ? "退出" : "やめる")</button>
             <button class="quit fullscreen" @onclick="() => EnterFullscreenAsync(showNotice: true)">全画面</button>
-            <button class="quit sound" @onclick="() => Session.SoundOn = !Session.SoundOn">@(Session.SoundOn ? "音 ON" : "音 OFF")</button>
+            <button class="quit sound" @onclick="() => Play.SoundOn = !Play.SoundOn">@(Play.SoundOn ? "音 ON" : "音 OFF")</button>
             @if (notice is not null)
             {
                 <div class="notice" @onclick="() => notice = null">@notice</div>
@@ -166,7 +173,7 @@ else
                 var p = view.Players[seat];
                 <div class="table-layer pos-@seat">
                     <div class="opp-hand">
-                        <span class="opp-name">@GameSession.SeatNames[seat] Lv@((int)cpuLevels[seat - 1])</span>
+                        <span class="opp-name">@Play.SeatNames[seat]@(mode == GameMode.Battle ? "" : $" Lv{(int)cpuLevels[seat - 1]}")</span>
                         @for (int i = 0; i < p.ClosedTileCount; i++)
                         {
                             <TileImage CssClass="back-tile" />
@@ -195,7 +202,7 @@ else
                 @for (int seat = 0; seat < 4; seat++)
                 {
                     var p = view.Players[seat];
-                    bool active = state.CurrentSeat == seat && Session.IsRunning && Session.RoundResult is null;
+                    bool active = Play.CurrentSeat == seat && Play.IsRunning && Play.RoundResult is null;
                     <div class="seat-info pos-@seat">
                         <div class="seat-line @(active ? "active" : "")">
                             @if (p.IsRiichi) { <span class="stick"></span> }
@@ -215,25 +222,26 @@ else
             @if (call is not null)
             {
                 <div class="call-popup" @key="@($"call-{call.FromSeat}-{call.Tile.Id}")">
+                    <CountdownBar Deadline="Play.Deadline" Seconds="Play.TimeLimitSeconds" />
                     <div class="call-ask">
-                        <span>@GameSession.SeatNames[call.FromSeat] の@(call.IsChankan ? "加槓" : "打牌")</span>
+                        <span>@Play.SeatNames[call.FromSeat] の@(call.IsChankan ? "加槓" : "打牌")</span>
                         <TileImage Tile="call.Tile" CssClass="ask-tile" />
                     </div>
                     <div class="call-buttons">
                         @foreach (var pair in call.ChiCandidates)
                         {
-                            <button class="call-btn chi" @onclick="() => human.Submit(CallDecision.Chi(pair))">
+                            <button class="call-btn chi" @onclick="() => Play.Submit(CallDecision.Chi(pair))">
                                 <span>チー</span>
                                 <span class="call-tiles">@foreach (var t in pair) { <TileImage Tile="t" CssClass="btn-tile" /> }</span>
                             </button>
                         }
-                        @if (call.CanPon) { <button class="call-btn pon" @onclick="() => human.Submit(CallDecision.Pon())">ポン</button> }
-                        @if (call.CanDaiminkan) { <button class="call-btn kan" @onclick="() => human.Submit(CallDecision.Daiminkan())">カン</button> }
+                        @if (call.CanPon) { <button class="call-btn pon" @onclick="() => Play.Submit(CallDecision.Pon())">ポン</button> }
+                        @if (call.CanDaiminkan) { <button class="call-btn kan" @onclick="() => Play.Submit(CallDecision.Daiminkan())">カン</button> }
                         @if (call.CanRon)
                         {
-                            <button class="call-btn ron" @onclick="() => human.Submit(CallDecision.Ron)">ロン <small>@(call.RonScore!.Payment)</small></button>
+                            <button class="call-btn ron" @onclick="() => Play.Submit(CallDecision.Ron)">ロン <small>@(call.RonScore!.Payment)</small></button>
                         }
-                        <button class="call-btn skip" @onclick="() => human.Submit(CallDecision.Pass)">パス</button>
+                        <button class="call-btn skip" @onclick="() => Play.Submit(CallDecision.Pass)">パス</button>
                     </div>
                 </div>
             }
@@ -244,19 +252,19 @@ else
                     <div class="call-buttons">
                         @foreach (int k in turn.AnkanKinds)
                         {
-                            <button class="call-btn kan" @onclick="() => human.Submit(TurnAction.Ankan(k))"><span>暗槓</span> <TileImage Tile="@(new Tile(k * 4 + 3))" CssClass="btn-tile" /></button>
+                            <button class="call-btn kan" @onclick="() => Play.Submit(TurnAction.Ankan(k))"><span>暗槓</span> <TileImage Tile="@(new Tile(k * 4 + 3))" CssClass="btn-tile" /></button>
                         }
                         @foreach (int k in turn.KakanKinds)
                         {
-                            <button class="call-btn kan" @onclick="() => human.Submit(TurnAction.Kakan(k))"><span>加槓</span> <TileImage Tile="@(new Tile(k * 4 + 3))" CssClass="btn-tile" /></button>
+                            <button class="call-btn kan" @onclick="() => Play.Submit(TurnAction.Kakan(k))"><span>加槓</span> <TileImage Tile="@(new Tile(k * 4 + 3))" CssClass="btn-tile" /></button>
                         }
                         @if (turn.CanKyuushu)
                         {
-                            <button class="call-btn skip" @onclick="() => human.Submit(TurnAction.Kyuushu())">九種九牌</button>
+                            <button class="call-btn skip" @onclick="() => Play.Submit(TurnAction.Kyuushu())">九種九牌</button>
                         }
                         @if (turn.CanTsumo)
                         {
-                            <button class="call-btn ron" @onclick="() => human.Submit(TurnAction.Tsumo())">ツモ <small>@(turn.TsumoScore!.Payment)</small></button>
+                            <button class="call-btn ron" @onclick="() => Play.Submit(TurnAction.Tsumo())">ツモ <small>@(turn.TsumoScore!.Payment)</small></button>
                         }
                     </div>
                     <div class="call-note">見送るときは、そのまま牌を捨ててください</div>
@@ -267,6 +275,7 @@ else
             <div class="actions">
                 @if (call is null && turn is not null)
                 {
+                    <CountdownBar Deadline="Play.Deadline" Seconds="Play.TimeLimitSeconds" />
                     <div class="ask">
                         @if (riichiMode) { <span>宣言する牌をタップ</span> }
                         else if (view.IsRiichi) { <span>リーチ中</span> }
@@ -285,12 +294,12 @@ else
             </div>
 
             @* ───── 演出(リーチ・鳴き・和了・流局) ───── *@
-            <EffectView Effect="Session.Effect" SoundOn="Session.SoundOn" />
+            <EffectView Effect="Play.Effect" SoundOn="Play.SoundOn" />
 
-            @if (Session.Error is not null)
+            @if (Play.Error is not null)
             {
                 <pre class="error">エラーが発生しました:
-@Session.Error</pre>
+@Play.Error</pre>
             }
         </div>
         @* ───── 自分の手牌(手前)。卓の外(画面の枠)に置き、画面の横幅いっぱいまで大きくする。鳴いた牌も同じ列の右に並べる ───── *@
@@ -321,13 +330,13 @@ else
     </div>
 
     @* ───── 局の結果(和了・流局の演出が終わってから出す) ───── *@
-    @if (Session.RoundResult is RoundResult r && Session.IsResultReady)
+    @if (Play.RoundResult is RoundResult r && Play.IsResultReady)
     {
         <div class="overlay">
             <div class="dialog">
                 <h2>@ResultTitle(r)</h2>
                 @* 役を 1 つずつ演出しながら点数を計算して見せる。終わるまで下の表示とボタンは出さない *@
-                <ResultReveal @key="r" Result="r" SoundOn="Session.SoundOn" OnDone="() => revealedFor = r" />
+                <ResultReveal @key="r" Result="r" SoundOn="Play.SoundOn" SeatNames="Play.SeatNames" OnDone="() => revealedFor = r" />
                 @if (ReferenceEquals(revealedFor, r))
                 {
                 <div class="after-reveal">
@@ -354,21 +363,28 @@ else
                 }
                 @if (r.Type == RoundEndType.ExhaustiveDraw && r.NagashiManganSeats.Count == 0)
                 {
-                    <p>聴牌: @(r.TenpaiSeats.Count == 0 ? "なし" : string.Join("、", r.TenpaiSeats.Select(s => GameSession.SeatNames[s])))</p>
+                    <p>聴牌: @(r.TenpaiSeats.Count == 0 ? "なし" : string.Join("、", r.TenpaiSeats.Select(s => Play.SeatNames[s])))</p>
                 }
                 <table class="scores">
                     @for (int i = 0; i < 4; i++)
                     {
-                        int before = Session.ScoresBeforeRound[i];
+                        int before = Play.ScoresBeforeRound[i];
                         int delta = r.ScoreDeltas[i];
                         <tr>
-                            <td>@GameSession.SeatNames[i]</td>
+                            <td>@Play.SeatNames[i]</td>
                             <td>@before → @(before + delta)</td>
                             <td class="@(delta > 0 ? "plus" : delta < 0 ? "minus" : "")">@(delta == 0 ? "" : delta.ToString("+#;-#"))</td>
                         </tr>
                     }
                 </table>
-                <button class="primary" @onclick="NextFromResult">次へ</button>
+                @if (Play.WaitingForOthers)
+                {
+                    <p class="waiting">ほかの人が「次へ」を押すのを待っています…</p>
+                }
+                else
+                {
+                    <button class="primary" @onclick="NextFromResult">次へ</button>
+                }
                 </div>
                 }
             </div>
@@ -376,10 +392,10 @@ else
         @if (confessing is not null)
         {
             @* ハートが 5 個貯まったときの告白 *@
-            <ConfessionView Heroine="confessing" SoundOn="Session.SoundOn" OnFinished="FinishConfessionAsync" />
+            <ConfessionView Heroine="confessing" SoundOn="Play.SoundOn" OnFinished="FinishConfessionAsync" />
         }
     }
-    else if (Session.RoundResult is null && Session.FinalResult is GameResult g && !Session.IsRunning)
+    else if (Play.RoundResult is null && Play.FinalResult is GameResult g && !Play.IsRunning)
     {
         <div class="overlay">
             <div class="dialog">
@@ -390,14 +406,21 @@ else
                         int seat = g.Ranking[rank];
                         <tr class="@(seat == 0 ? "me" : "")">
                             <td>@(rank + 1)位</td>
-                            <td>@GameSession.SeatNames[seat]</td>
+                            <td>@Play.SeatNames[seat]</td>
                             <td>@g.FinalScores[seat]点</td>
                         </tr>
                     }
                 </table>
-                <p class="seed">シード @Session.Seed / @(g.RoundsPlayed)局</p>
-                <button class="primary" @onclick="Start">もう一度</button>
-                <button @onclick="Session.Quit">タイトルへ</button>
+                <p class="seed">シード @Play.Seed / @(g.RoundsPlayed)局</p>
+                @if (mode == GameMode.Battle)
+                {
+                    <button class="primary" @onclick="Battle.BackToLobby">待機画面へ</button>
+                }
+                else
+                {
+                    <button class="primary" @onclick="Start">もう一度</button>
+                    <button @onclick="Play.Quit">タイトルへ</button>
+                }
             </div>
         </div>
     }
@@ -414,8 +437,15 @@ else
     private bool riichiMode;     // リーチ宣言牌を選んでいる最中か
 
     [Inject] private NavigationManager Nav { get; set; } = default!;
+    [Inject] private IConfiguration Config { get; set; } = default!;
+
+    private string battleServerUrl = "";   // 対戦サーバーの URL
+    private string? roomParam;              // 招待 URL の部屋番号
 
     private GameMode mode;         // URL の ?mode=… で決まる(管理者画面で発行する)
+
+    /// <summary>対局画面が見る対局(対戦モードはサーバーの対局、ほかはブラウザの中の対局)。</summary>
+    private IGameSession Play => mode == GameMode.Battle ? Battle : Session;
     private Heroine? heroine;      // ヒロインモードで攻略中の女の子
     private RoundResult? heartCheckedFor;   // 好感度の判定を済ませた局の結果
     private RoundResult? revealedFor;       // 点数計算の演出を見せ終わった局の結果
@@ -430,6 +460,7 @@ else
     protected override async Task OnInitializedAsync()
     {
         Session.Changed += OnSessionChanged;
+        Battle.Changed += OnSessionChanged;
 
         // URL で ?seed=N を指定すると、そのシードを入れておく。&start=1 で自動的に対局を始める
         var query = System.Web.HttpUtility.ParseQueryString(new Uri(Nav.Uri).Query);
@@ -440,6 +471,14 @@ else
         // 画面確認用: &auto=N で最初の N 回の打牌を自動でツモ切りし、鳴きはパスする
         if (int.TryParse(query["auto"], out int auto)) autoDiscards = auto;
 
+        if (mode == GameMode.Battle)
+        {
+            // 対戦サーバーの URL は wwwroot/appsettings.json の BattleServerUrl(手元では appsettings.Development.json)。
+            // 確認用に ?server=… で変えられる。招待 URL の ?room=… で、その部屋に入る
+            battleServerUrl = query["server"] ?? Config["BattleServerUrl"] ?? "";
+            roomParam = query["room"];
+        }
+
         if (mode == GameMode.Heroine)
         {
             await Affection.LoadAsync();
@@ -449,7 +488,7 @@ else
             if (query["start"] == "1") heroine ??= HeroineCatalog.All[0];
         }
 
-        if (query["start"] == "1" && Session.Engine is null) StartGame(fromUser: false);
+        if (query["start"] == "1" && mode != GameMode.Battle && Session.Engine is null) StartGame(fromUser: false);
     }
 
     private Heroine? profileHeroine;   // 紹介画面を開いている女の子
@@ -475,7 +514,7 @@ else
     private void CheckHeart()
     {
         if (mode != GameMode.Heroine || heroine is null) return;
-        if (Session.RoundResult is not RoundResult r || ReferenceEquals(r, heartCheckedFor)) return;
+        if (Play.RoundResult is not RoundResult r || ReferenceEquals(r, heartCheckedFor)) return;
         heartCheckedFor = r;
         heartGained = false;
         pendingConfession = false;
@@ -495,7 +534,7 @@ else
     private void NextFromResult()
     {
         if (pendingConfession && heroine is not null) confessing = heroine;
-        else Session.NextRound();
+        else Play.NextRound();
     }
 
     /// <summary>告白の場面が終わったら、特別な画像を手に入れたことを保存して次の局へ進む。</summary>
@@ -504,7 +543,7 @@ else
         if (confessing is not null) await Affection.ConfessAsync(confessing.Id);
         confessing = null;
         pendingConfession = false;
-        Session.NextRound();
+        Play.NextRound();
     }
 
     private void ReplayConfession(Heroine h) => confessing = h;
@@ -513,22 +552,26 @@ else
 
     private void AutoPlayIfRequested()
     {
-        if (autoDiscards <= 0 || Session.Human is not { } human) return;
-        if (human.Call is not null) { human.Submit(CallDecision.Pass); return; }
-        if (human.Turn is { } o)
+        if (autoDiscards <= 0) return;
+        if (Play.Call is not null) { Play.Submit(CallDecision.Pass); return; }
+        if (Play.Turn is { } o)
         {
             autoDiscards--;
             var tile = o.DrawnTile is Tile d && o.Discards.Any(t => t.Id == d.Id) ? d : o.Discards[^1];
-            human.Submit(TurnAction.Discard(tile));
+            Play.Submit(TurnAction.Discard(tile));
         }
     }
 
-    public void Dispose() => Session.Changed -= OnSessionChanged;
+    public void Dispose()
+    {
+        Session.Changed -= OnSessionChanged;
+        Battle.Changed -= OnSessionChanged;
+    }
 
     private void OnSessionChanged()
     {
         // 手番が終わったら選択状態を戻す
-        if (Session.Human?.Turn is null)
+        if (Play.Turn is null)
         {
             selectedId = null;
             riichiMode = false;
@@ -594,7 +637,7 @@ else
 
     private void TileTapped(Tile t)
     {
-        if (Session.Human?.Turn is not TurnOptions o || !CanDiscard(o, t)) return;
+        if (Play.Turn is not TurnOptions o || !CanDiscard(o, t)) return;
         if (selectedId == t.Id) Discard(t);
         else selectedId = t.Id;
     }
@@ -604,7 +647,7 @@ else
         bool riichi = riichiMode;
         selectedId = null;
         riichiMode = false;
-        Session.Human?.Submit(TurnAction.Discard(t, riichi));
+        Play.Submit(TurnAction.Discard(t, riichi));
     }
 
     private void ToggleRiichi()
@@ -628,12 +671,12 @@ else
 
     private static string SeatPosition(int seat) => seat switch { 1 => "下家", 2 => "対面", 3 => "上家", _ => "" };
 
-    private static string ResultTitle(RoundResult r) => r.Type switch
+    private string ResultTitle(RoundResult r) => r.Type switch
     {
         RoundEndType.Tsumo => "ツモ",
         RoundEndType.Ron => r.Wins.Count > 1 ? "ダブロン" : "ロン",
         RoundEndType.ExhaustiveDraw when r.NagashiManganSeats.Count > 0 =>
-            "流し満貫 " + string.Join("、", r.NagashiManganSeats.Select(s => GameSession.SeatNames[s])),
+            "流し満貫 " + string.Join("、", r.NagashiManganSeats.Select(s => Play.SeatNames[s])),
         RoundEndType.ExhaustiveDraw => "流局",
         _ => $"途中流局({r.AbortiveReason})",
     };

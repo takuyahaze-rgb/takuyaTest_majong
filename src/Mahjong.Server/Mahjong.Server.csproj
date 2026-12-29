@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <!-- 対戦モードのサーバー(ASP.NET Core + SignalR)。Render に Docker で置く。
+       通常モード・ヒロインモードはこのサーバーを使わない。 -->
+  <PropertyGroup>
+    <TargetFramework>net9.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Mahjong.Online\Mahjong.Online.csproj" />
+  </ItemGroup>
+
+</Project>

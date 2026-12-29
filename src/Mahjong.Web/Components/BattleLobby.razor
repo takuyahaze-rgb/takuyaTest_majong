@@ -1,0 +1,236 @@
+@* 対戦モードの最初の画面と待機画面。
+   サーバーにつなぐ → 名前を決めて部屋を作る・番号で入る → 待機画面で人がそろうのを待つ → 部屋を作った人が開始する。
+   空いた席は CPU が入る。制限時間・長さ・CPU の強さは、部屋を作った人がここで選ぶ。 *@
+@using Mahjong.AI
+@using Mahjong.Core
+@using Mahjong.Online
+@using Mahjong.Web.Game
+@implements IDisposable
+@inject NavigationManager Nav
+@inject IJSRuntime JS
+
+<div class="start battle-lobby">
+    <h1>麻雀</h1>
+    <p class="mode-badge battle">対戦モード</p>
+
+    @if (string.IsNullOrEmpty(ServerUrl))
+    {
+        <p class="lobby-error">対戦サーバーの URL が設定されていません(wwwroot/appsettings.json の BattleServerUrl)。</p>
+    }
+    else if (Client.Connection is BattleConnection.None or BattleConnection.Connecting)
+    {
+        <p class="lobby-wait">サーバーにつないでいます…</p>
+        <p class="help">しばらく誰も遊んでいないとサーバーが眠っているため、起きるまで 1 分ほどかかることがあります。</p>
+    }
+    else if (Client.Connection == BattleConnection.Failed)
+    {
+        <p class="lobby-error">@(Client.Message ?? "サーバーにつながりませんでした。")</p>
+        <button class="primary big" @onclick="ConnectAsync">もう一度つなぐ</button>
+    }
+    else if (Client.Room is not RoomState room)
+    {
+        @* ───── 部屋を作る・入る ───── *@
+        <p class="sub">ほかの人と最大4人で対局します。足りない席は CPU が入ります。</p>
+        <div class="settings">
+            <div class="setting">
+                <span class="label">名前</span>
+                <input maxlength="12" placeholder="ゲスト" @bind="Client.Name" />
+            </div>
+        </div>
+        <div class="lobby-choices">
+            <section class="lobby-card">
+                <h2>部屋を作る</h2>
+                <p>部屋番号が発行されます。番号か招待 URL を友だちに送ってください。</p>
+                <button class="primary big" disabled="@busy" @onclick="CreateAsync">部屋を作る</button>
+            </section>
+            <section class="lobby-card">
+                <h2>部屋に入る</h2>
+                <p>教えてもらった 4 けたの部屋番号を入れてください。</p>
+                <input class="room-code" inputmode="numeric" maxlength="4" placeholder="1234" @bind="code" />
+                <button class="primary big" disabled="@(busy || string.IsNullOrWhiteSpace(code))" @onclick="JoinAsync">入る</button>
+            </section>
+        </div>
+        @if (Client.Message is not null)
+        {
+            <p class="lobby-error">@Client.Message</p>
+        }
+    }
+    else
+    {
+        @* ───── 待機画面 ───── *@
+        var settings = room.Settings;
+        bool host = room.IsHost;
+        @if (Client.Connection == BattleConnection.Reconnecting)
+        {
+            <p class="lobby-error">つなぎ直しています…</p>
+        }
+        <div class="room-head">
+            <span>部屋番号</span>
+            <strong class="room-number">@room.Code</strong>
+        </div>
+        <div class="url-row invite">
+            <input readonly value="@InviteUrl(room.Code)" />
+            <button class="primary" @onclick="() => CopyAsync(InviteUrl(room.Code))">@(copied ? "コピーしました" : "招待 URL をコピー")</button>
+        </div>
+
+        <ul class="seat-list">
+            @foreach (var s in room.Seats)
+            {
+                <li class="@(s.Seat == room.YourSeat ? "me" : "") @(s.Name is null ? "empty" : "")">
+                    <span class="seat-wind">@SeatWind(s.Seat)</span>
+                    @if (s.Name is null)
+                    {
+                        <span class="seat-name">空席(CPU が入ります)</span>
+                    }
+                    else
+                    {
+                        <span class="seat-name">@s.Name@(s.Seat == room.YourSeat ? "(あなた)" : "")</span>
+                        @if (s.IsHost) { <span class="tag host">部屋主</span> }
+                        @if (!s.IsConnected) { <span class="tag off">切断中</span> }
+                    }
+                </li>
+            }
+        </ul>
+        <p class="help">席は入った順です(東家が親から始まります)。</p>
+
+        <div class="settings">
+            <div class="setting">
+                <span class="label">長さ</span>
+                @foreach (var len in new[] { GameLength.Tonpuu, GameLength.Hanchan })
+                {
+                    <button class="toggle @(settings.Length == len ? "on" : "")" disabled="@(!host)"
+                            @onclick="() => UpdateAsync(settings with { Length = len })">@(len == GameLength.Tonpuu ? "東風戦" : "東南戦")</button>
+                }
+            </div>
+            <div class="setting">
+                <span class="label">持ち時間</span>
+                @foreach (int sec in BattleSettings.TimeLimitChoices)
+                {
+                    <button class="toggle @(settings.TimeLimitSeconds == sec ? "on" : "")" disabled="@(!host)"
+                            @onclick="() => UpdateAsync(settings with { TimeLimitSeconds = sec })">@(sec == 0 ? "なし" : $"{sec}秒")</button>
+                }
+            </div>
+            <div class="setting">
+                <span class="label">CPU</span>
+                @foreach (var level in CpuSettings.Levels)
+                {
+                    <button class="toggle @(settings.CpuLevel == level ? "on" : "")" disabled="@(!host)" title="@CpuSettings.Description(level)"
+                            @onclick="() => UpdateAsync(settings with { CpuLevel = level })">@CpuSettings.ShortName(level)</button>
+                }
+            </div>
+        </div>
+        <p class="help">持ち時間は、打牌・鳴き・ロンを考えられる時間です。過ぎるとツモ切り・パスになります。</p>
+
+        @if (room.IsPlaying)
+        {
+            <p class="lobby-wait">対局中です…</p>
+        }
+        else if (host)
+        {
+            <button class="primary big" disabled="@busy" @onclick="StartAsync">対局開始(@(room.HumanCount)人 + CPU @(4 - room.HumanCount)人)</button>
+        }
+        else
+        {
+            <p class="lobby-wait">部屋主が対局を始めるのを待っています…</p>
+            <p class="help">対局が始まったら「全画面」ボタンで横画面いっぱいにできます。</p>
+        }
+        <div>
+            <button class="link" @onclick="LeaveAsync">部屋を出る</button>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public BattleClient Client { get; set; } = default!;
+
+    /// <summary>対戦サーバーの URL。</summary>
+    [Parameter] public string ServerUrl { get; set; } = "";
+
+    /// <summary>招待 URL(?room=…)で開いたときの部屋番号。</summary>
+    [Parameter] public string? InitialRoom { get; set; }
+
+    /// <summary>部屋主が「対局開始」を押した直後(ボタン操作の直後にしか全画面にできないため)。</summary>
+    [Parameter] public EventCallback OnStarting { get; set; }
+
+    private string code = "";
+    private bool busy;
+    private bool copied;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Client.Changed += OnChanged;
+        code = InitialRoom ?? "";
+        await Client.LoadAsync();
+        if (string.IsNullOrEmpty(ServerUrl)) return;
+        if (!await Client.ConnectAsync(ServerUrl) || Client.Room is not null) return;
+
+        // 読み込み直したときは、前に入っていた部屋に戻る(招待 URL で開いたときは、名前を決めてから入ってもらう)
+        if (InitialRoom is null && await Client.LastRoomAsync() is { Length: > 0 } last)
+        {
+            if (!await Client.JoinAsync(last)) Client.BackToLobby();
+        }
+    }
+
+    private async Task ConnectAsync() => await Client.ConnectAsync(ServerUrl);
+
+    private Task CreateAsync() => RunAsync(Client.CreateRoomAsync);
+
+    private Task JoinAsync() => RunAsync(() => Client.JoinAsync(code));
+
+    private Task StartAsync() => RunAsync(async () =>
+    {
+        await OnStarting.InvokeAsync();
+        return await Client.StartGameAsync();
+    });
+
+    private async Task UpdateAsync(BattleSettings settings) => await Client.UpdateSettingsAsync(settings);
+
+    private async Task LeaveAsync()
+    {
+        copied = false;
+        await Client.LeaveRoomAsync();
+    }
+
+    /// <summary>ボタンを押してから返事が来るまで、ボタンを押せなくする。</summary>
+    private async Task RunAsync(Func<Task<bool>> action)
+    {
+        busy = true;
+        try { await action(); }
+        catch (Exception ex) { Client.BackToLobby(); await ShowErrorAsync(ex); }
+        finally { busy = false; }
+    }
+
+    private Task ShowErrorAsync(Exception ex)
+    {
+        Console.Error.WriteLine(ex);
+        return Task.CompletedTask;
+    }
+
+    /// <summary>この部屋に入る URL(?mode=battle&amp;room=…)。</summary>
+    private string InviteUrl(string roomCode)
+    {
+        var query = System.Web.HttpUtility.ParseQueryString(new Uri(Nav.Uri).Query);
+        string url = $"{Nav.BaseUri}?mode=battle&room={roomCode}";
+        if (query["server"] is { Length: > 0 } server) url += $"&server={Uri.EscapeDataString(server)}";
+        return url;
+    }
+
+    private async Task CopyAsync(string text)
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("navigator.clipboard.writeText", text);
+            copied = true;
+        }
+        catch (JSException)
+        {
+            copied = false;   // コピーできないときは、URL 欄から手で選んでもらう
+        }
+    }
+
+    private static string SeatWind(int seat) => TileKinds.ToDisplay((int)TileKind.East + seat);
+
+    private void OnChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Client.Changed -= OnChanged;
+}

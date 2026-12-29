@@ -1,0 +1,11 @@
+# Render(https://render.com)の設定。対戦モードのサーバー(src/Mahjong.Server)を Docker で動かす。
+# Render の画面で「New → Blueprint」からこのリポジトリを選ぶと、この内容でサービスが作られる。
+services:
+  - type: web
+    name: mahjong-battle-server
+    runtime: docker
+    plan: free
+    dockerfilePath: ./src/Mahjong.Server/Dockerfile
+    dockerContext: .
+    healthCheckPath: /healthz
+    autoDeploy: true
