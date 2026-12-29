@@ -41,18 +41,17 @@ button.big { font-size: 1.2rem; padding: 12px 36px; }
 button.link { background: none; color: var(--text); text-decoration: underline; padding: 2px 6px; }
 
 /* ───── 牌 ───── */
-svg.tile {
+img.tile {
     width: 40px;
-    aspect-ratio: 3 / 4;
+    aspect-ratio: 300 / 420; /* 画像(300×420)の縦横比 */
     height: auto;
     flex: none;
-    font-family: "Yu Mincho", "Hiragino Mincho ProN", serif;
     filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.35));
     user-select: none;
 }
-svg.tile.result { width: 30px; }
-svg.tile.demo-tile { width: 48px; }
-svg.tile.called { opacity: 0.35; }
+img.tile.result { width: 30px; }
+img.tile.demo-tile { width: 48px; }
+img.tile.called { opacity: 0.35; }
 
 
 /* ───── 開始画面 ───── */
@@ -131,8 +130,8 @@ h1:focus { outline: none; }   /* Blazor が見出しに自動でフォーカス�
     align-content: flex-start;
     gap: 0.15cqh;
 }
-svg.tile.river-tile { width: 4.2cqh; }
-svg.tile.river-tile.riichi { transform: rotate(90deg); margin: 0 0.7cqh; }
+img.tile.river-tile { width: 4.2cqh; }
+img.tile.river-tile.riichi { transform: rotate(90deg); margin: 0 0.85cqh; } /* 横にした分 (高さ−幅)÷2 の余白 */
 
 /* 他家の手牌(裏向き): 回転レイヤーの手前の辺 */
 .opp-hand {
@@ -146,8 +145,8 @@ svg.tile.river-tile.riichi { transform: rotate(90deg); margin: 0 0.7cqh; }
     white-space: nowrap;
 }
 .opp-name { font-size: 1.8cqh; opacity: 0.8; margin-right: 1cqh; align-self: center; }
-svg.tile.back-tile { width: 2.6cqh; }
-svg.tile.opp-meld-tile { width: 2.8cqh; }
+img.tile.back-tile { width: 2.6cqh; }
+img.tile.opp-meld-tile { width: 2.8cqh; }
 .opp-hand .meld { margin-left: 0.8cqh; }
 .meld { display: inline-flex; gap: 0.1cqh; }
 
@@ -245,7 +244,7 @@ svg.tile.opp-meld-tile { width: 2.8cqh; }
 }
 .panel-label { font-size: 1.8cqh; opacity: 0.8; margin-bottom: 0.5cqh; }
 .dora-tiles { display: flex; gap: 0.3cqh; }
-svg.tile.dora-tile { width: 3.6cqh; }
+img.tile.dora-tile { width: 3.6cqh; }
 .log { margin-top: 0.8cqh; font-size: 1.8cqh; opacity: 0.85; max-width: 24cqh; }
 
 .quit {
@@ -255,6 +254,7 @@ svg.tile.dora-tile { width: 3.6cqh; }
 }
 .stage button.quit { background: rgba(0, 0, 0, 0.35); color: var(--text); box-shadow: none; font-size: 2cqh; }
 .stage button.fullscreen { right: 14cqh; }
+.stage button.sound { right: 26cqh; }
 
 /* 全画面にできなかったときの案内 */
 .notice {
@@ -282,15 +282,15 @@ svg.tile.dora-tile { width: 3.6cqh; }
     gap: 0.2cqh;
     padding-top: 2cqh;
 }
-svg.tile.hand-tile {
+img.tile.hand-tile {
     width: 7cqh;
     cursor: pointer;
     transition: transform 0.08s;
     filter: drop-shadow(0 0.5cqh 0.4cqh rgba(0, 0, 0, 0.45));
 }
-svg.tile.hand-tile.selected { transform: translateY(-2cqh); }
-svg.tile.hand-tile.dim { filter: brightness(0.6) drop-shadow(0 0.5cqh 0.4cqh rgba(0, 0, 0, 0.45)); cursor: default; }
-svg.tile.hand-tile.idle { cursor: default; }
+img.tile.hand-tile.selected { transform: translateY(-2cqh); }
+img.tile.hand-tile.dim { filter: brightness(0.6) drop-shadow(0 0.5cqh 0.4cqh rgba(0, 0, 0, 0.45)); cursor: default; }
+img.tile.hand-tile.idle { cursor: default; }
 .draw-gap { display: inline-block; width: 1.6cqh; }
 
 .my-melds {
@@ -300,7 +300,7 @@ svg.tile.hand-tile.idle { cursor: default; }
     display: flex;
     gap: 1cqh;
 }
-svg.tile.my-meld-tile { width: 4.6cqh; }
+img.tile.my-meld-tile { width: 4.6cqh; }
 
 /* 操作ボタン(右下、手牌の上) */
 .actions {
@@ -314,8 +314,8 @@ svg.tile.my-meld-tile { width: 4.6cqh; }
 }
 .actions .ask { display: flex; align-items: center; gap: 0.8cqh; font-weight: bold; text-shadow: 0 0.2cqh 0.4cqh rgba(0, 0, 0, 0.6); }
 .actions .buttons { display: flex; gap: 1.2cqh; flex-wrap: wrap; justify-content: flex-end; max-width: 80cqh; }
-svg.tile.ask-tile { width: 4cqh; }
-svg.tile.btn-tile { width: 2.6cqh; }
+img.tile.ask-tile { width: 4cqh; }
+img.tile.btn-tile { width: 2.6cqh; }
 .stage button.win { font-size: 3.2cqh; padding: 1cqh 3cqh; }
 .stage button.riichi-btn { background: #f5d76e; font-weight: bold; }
 .stage button.riichi-btn.on { background: var(--accent); outline: 0.4cqh solid #fff; }
@@ -352,6 +352,65 @@ svg.tile.btn-tile { width: 2.6cqh; }
 }
 
 .gap { display: inline-block; width: 10px; }
+
+/* ───── 演出(リーチ・鳴き・和了・流局) ─────
+   位置は translate、動きは scale / opacity で付けるので、互いに打ち消し合わない。
+   アニメーションが終わったら見えないまま残る(次の演出で作り直される)。 */
+.effect-layer {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 6;
+}
+.effect {
+    position: absolute;
+    width: 60cqh;              /* 画像は 16:9 */
+    translate: -50% -50%;
+    opacity: 0;
+    filter: drop-shadow(0 0.6cqh 1cqh rgba(0, 0, 0, 0.5));
+    animation: effect-pop 1.2s ease-out forwards;
+}
+.effect.at-bottom { left: 50cqw; top: 68cqh; }
+.effect.at-right  { left: calc(50cqw + 50cqh); top: 44cqh; }
+.effect.at-top    { left: 50cqw; top: 16cqh; }
+.effect.at-left   { left: calc(50cqw - 50cqh); top: 44cqh; }
+.effect.at-center { left: 50cqw; top: 44cqh; }
+
+/* 和了・流局: 大きく出して、結果ダイアログが出るまで残す */
+.effect.big {
+    width: 120cqh;
+    animation: effect-big 1.6s ease-out forwards;
+}
+/* 和了・流局のときは卓全体を一瞬白く光らせる */
+.effect-layer:has(.effect.big)::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(circle at 50% 44%, rgba(255, 255, 255, 0.85), rgba(255, 240, 200, 0.3) 60%, transparent);
+    opacity: 0;
+    animation: effect-flash 0.6s ease-out;
+}
+
+@keyframes effect-pop {
+    0%   { opacity: 0; scale: 1.8; }
+    12%  { opacity: 1; scale: 0.92; }
+    20%  { scale: 1; }
+    75%  { opacity: 1; scale: 1.02; }
+    100% { opacity: 0; scale: 1.08; }
+}
+@keyframes effect-big {
+    0%   { opacity: 0; scale: 2.4; }
+    10%  { opacity: 1; scale: 0.9; }
+    16%  { scale: 1.04; }
+    22%  { scale: 1; }
+    85%  { opacity: 1; scale: 1.03; }
+    100% { opacity: 0; scale: 1.06; }
+}
+@keyframes effect-flash {
+    0%   { opacity: 0; }
+    15%  { opacity: 1; }
+    100% { opacity: 0; }
+}
 
 /* ───── 結果ダイアログ ───── */
 .overlay {

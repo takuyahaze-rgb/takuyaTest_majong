@@ -68,6 +68,7 @@ else
             </div>
             <button class="quit" @onclick="Session.Quit">やめる</button>
             <button class="quit fullscreen" @onclick="() => EnterFullscreenAsync(showNotice: true)">全画面</button>
+            <button class="quit sound" @onclick="() => Session.SoundOn = !Session.SoundOn">@(Session.SoundOn ? "音 ON" : "音 OFF")</button>
             @if (notice is not null)
             {
                 <div class="notice" @onclick="() => notice = null">@notice</div>
@@ -208,6 +209,9 @@ else
                 </div>
             }
 
+            @* ───── 演出(リーチ・鳴き・和了・流局) ───── *@
+            <EffectView Effect="Session.Effect" SoundOn="Session.SoundOn" />
+
             @if (Session.Error is not null)
             {
                 <pre class="error">エラーが発生しました:
@@ -217,8 +221,8 @@ else
         <div class="rotate-hint">端末を横向きにすると遊びやすくなります</div>
     </div>
 
-    @* ───── 局の結果 ───── *@
-    @if (Session.RoundResult is RoundResult r)
+    @* ───── 局の結果(和了・流局の演出が終わってから出す) ───── *@
+    @if (Session.RoundResult is RoundResult r && Session.IsResultReady)
     {
         <div class="overlay">
             <div class="dialog">
@@ -269,7 +273,7 @@ else
             </div>
         </div>
     }
-    else if (Session.FinalResult is GameResult g && !Session.IsRunning)
+    else if (Session.RoundResult is null && Session.FinalResult is GameResult g && !Session.IsRunning)
     {
         <div class="overlay">
             <div class="dialog">

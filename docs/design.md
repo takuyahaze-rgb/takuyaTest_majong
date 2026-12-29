@@ -264,7 +264,7 @@ public interface IGameObserver
 | UI | 用途 | 方針 |
 | --- | --- | --- |
 | コンソール | 開発初期の動作確認、AI同士の自動対戦 | 最初に作る。牌は `1m 2p 東 中` のような文字で表示 |
-| Blazor WebAssembly | 製品版(ブラウザ) | コアをプロジェクト参照し、`IGameObserver` を実装したコンポーネントで描画。牌はHTML/CSSまたはSVGで表示 |
+| Blazor WebAssembly | 製品版(ブラウザ) | コアをプロジェクト参照し、`IGameObserver` を実装したコンポーネントで描画。牌はSVG画像で表示し、リーチ・鳴き・和了・流局に演出と掛け声を付ける |
 | Unity / WPF | 将来の拡張 | コアをそのまま取り込み、`IGameObserver` で描画する |
 
 コンソール版でAI4人の対戦を1万半荘まわせるようにしておくと、AIの強さ比較とバグ発見に使える。
@@ -275,6 +275,16 @@ public interface IGameObserver
 - 人間の入力待ちは `TaskCompletionSource` で表し、牌のクリックで完了させる
 - 初回は.NETランタイムごと読み込むため数MBかかる。読み込み中の表示を用意する
 - 公開は `dotnet publish` の出力(静的ファイル)をGitHub Pagesなどに置くだけで、費用は0円
+- 牌は画像(`wwwroot/images/tiles/*.svg`、300×420)で表示する。ファイル名は「数字+種類」(m=萬子、p=筒子、s=索子、z=字牌 1東 2南 3西 4北 5白 6發 7中)、赤5は `0m`/`0p`/`0s`、裏は `back`。`TileImage` コンポーネントが `Tile` からファイル名を決める。パスは GitHub Pages のサブパスでも動くよう `/` で始めない
+
+**ブラウザ版の演出と音声**
+
+- リーチ・チー・ポン・カン(暗槓・加槓を含む)・ロン・ツモ・流局(途中流局・流し満貫を含む)で、画像の演出と掛け声を出す
+- 画像は `wwwroot/images/effects/{riichi,chi,pon,kan,ron,tsumo,ryukyoku}.png`(1024×576・透過)、音声は `wwwroot/sounds/` の同名の `.wav`
+- 流れ: `GameSession.OnEvent` が出来事を受けて `Effect`(`EffectInfo`: 連番Id・名前・席・大きい演出か)を設定する → `EffectView` コンポーネントが Id ごとに要素を作り直し、CSS アニメーションと `<audio autoplay>` で再生する。JavaScript は使わない
+- 鳴き・リーチは宣言した席の側(自分=下、下家=右、対面=上、上家=左)に約1.2秒。和了・流局は卓の中央に大きく出し、`ResultDelayMs`(1.5秒)待ってから結果ダイアログを出す(`IsResultReady`)
+- 卓の右上の「音 ON/OFF」ボタンで掛け声を止められる。ブラウザはページを一度操作した後でないと自動再生を許さないが、対局開始ボタンを押しているので鳴る(iPhone の Safari では鳴らないことがある)
+- 掛け声は開発用ツール `tools/VoiceGen`(C#、Windows 専用)で作る。Windows の日本語音声合成で読み上げ、短い効果音と重ねて WAV に書き出す。作り直すときは `dotnet run --project tools/VoiceGen`。ツールはソリューションに含めない(GitHub Actions の Linux ビルドに影響させないため)
 
 ## 9. テスト・ディレクトリ構成・マイルストーン
 
@@ -294,6 +304,8 @@ Mahjong.sln
 │   ├─ Mahjong.AI/          # IPlayerAgent の実装(Random, Efficiency, Defensive)
 │   ├─ Mahjong.Console/     # コンソールUI
 │   └─ Mahjong.Web/         # Blazor WebAssembly(ブラウザ版)
+├─ tools/
+│   └─ VoiceGen/            # 掛け声 WAV を作る開発用ツール(ソリューション外)
 └─ tests/
     ├─ Mahjong.Core.Tests/
     └─ Mahjong.Engine.Tests/

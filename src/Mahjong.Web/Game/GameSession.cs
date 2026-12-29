@@ -40,6 +40,19 @@ public sealed class GameSession(AgentFactory factory, ScoreCalculator calculator
     /// <summary>直近の出来事(リーチ・鳴きなど)。</summary>
     public List<string> Log { get; } = new();
 
+    /// <summary>直近の演出(リーチ・鳴き・和了・流局)。Id が変わるたびに画面が演出を再生する。</summary>
+    public EffectInfo? Effect { get; private set; }
+    private int _effectId;
+
+    /// <summary>掛け声を鳴らすか。</summary>
+    public bool SoundOn { get; set; } = true;
+
+    /// <summary>和了・流局の演出を見せてから結果を出すまでの時間(ミリ秒)。</summary>
+    public int ResultDelayMs { get; set; } = 1500;
+
+    /// <summary>局の結果を表示してよいか(演出の再生中は false)。</summary>
+    public bool IsResultReady { get; private set; }
+
     /// <summary>人間(席 0)から見た現在の場の状況。</summary>
     public PlayerView? View => Engine is null ? null : PlayerView.Create(Engine.State, 0);
 
@@ -49,6 +62,7 @@ public sealed class GameSession(AgentFactory factory, ScoreCalculator calculator
         Error = null;
         RoundResult = null;
         FinalResult = null;
+        Effect = null;
         Log.Clear();
         _gate.Open();
         _cts?.Cancel();
@@ -104,6 +118,7 @@ public sealed class GameSession(AgentFactory factory, ScoreCalculator calculator
         Human = null;
         RoundResult = null;
         FinalResult = null;
+        Effect = null;
         _gate.Open();
         Notify();
     }
@@ -122,12 +137,14 @@ public sealed class GameSession(AgentFactory factory, ScoreCalculator calculator
                 break;
             case TileDiscarded { Riichi: true } d:
                 AddLog($"{SeatNames[d.Seat]} がリーチ");
+                ShowEffect("riichi", d.Seat);
                 break;
             case RiichiAccepted a:
                 _scores[a.Seat] -= 1000;
                 break;
             case MeldDeclared m:
                 AddLog($"{SeatNames[m.Seat]} が{MeldName(m.Meld.Type)}");
+                ShowEffect(m.Meld.Type switch { MeldType.Chi => "chi", MeldType.Pon => "pon", _ => "kan" }, m.Seat);
                 break;
             case DoraRevealed:
                 AddLog("新しいドラ");
@@ -137,6 +154,7 @@ public sealed class GameSession(AgentFactory factory, ScoreCalculator calculator
                 for (int i = 0; i < 4; i++) _scores[i] += end.Result.ScoreDeltas[i];
                 RoundResult = end.Result;
                 _gate.Close();   // 「次へ」を押すまで止める
+                ShowRoundEndEffect(end.Result);
                 break;
             case GameEnded g:
                 FinalResult = g.Result;
@@ -150,6 +168,36 @@ public sealed class GameSession(AgentFactory factory, ScoreCalculator calculator
         MeldType.Chi => "チー", MeldType.Pon => "ポン", MeldType.Ankan => "暗槓", _ => "カン",
     };
 
+    private void ShowEffect(string name, int seat, bool big = false) =>
+        Effect = new EffectInfo(++_effectId, name, seat, big);
+
+    /// <summary>和了・流局の演出を出し、少し待ってから結果を表示できるようにする。</summary>
+    private void ShowRoundEndEffect(RoundResult result)
+    {
+        IsResultReady = false;
+        switch (result.Type)
+        {
+            case RoundEndType.Tsumo:
+                ShowEffect("tsumo", result.Wins[0].Winner, big: true);
+                break;
+            case RoundEndType.Ron:
+                ShowEffect("ron", result.Wins[0].Winner, big: true);
+                break;
+            default:
+                ShowEffect("ryukyoku", EffectInfo.Center, big: true);
+                break;
+        }
+        _ = RevealResultAsync(_runId);
+    }
+
+    private async Task RevealResultAsync(int runId)
+    {
+        await Task.Delay(ResultDelayMs);
+        if (runId != _runId) return;
+        IsResultReady = true;
+        Notify();
+    }
+
     private void AddLog(string message)
     {
         Log.Add(message);
@@ -157,4 +205,13 @@ public sealed class GameSession(AgentFactory factory, ScoreCalculator calculator
     }
 
     private void Notify() => Changed?.Invoke();
+}
+
+/// <summary>
+/// 演出 1 回分。<paramref name="Name"/> は画像・音声のファイル名(riichi, chi, pon, kan, ron, tsumo, ryukyoku)。
+/// <paramref name="Seat"/> は演出を出す席(<see cref="Center"/> なら卓の中央)。<paramref name="IsBig"/> は和了・流局の大きな演出。
+/// </summary>
+public sealed record EffectInfo(int Id, string Name, int Seat, bool IsBig)
+{
+    public const int Center = -1;
 }

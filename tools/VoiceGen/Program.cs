@@ -1,0 +1,198 @@
+// 麻雀 Web 版の掛け声 WAV を作るツール。
+// Windows の日本語音声合成(Haruka)で掛け声を読み上げ、短い効果音と重ねて
+// src/Mahjong.Web/wwwroot/sounds/*.wav に書き出す。
+//
+// 使い方(麻雀フォルダで): dotnet run --project tools/VoiceGen
+// 出力先を変えるときは引数にフォルダを渡す。
+
+using System.Speech.AudioFormat;
+using System.Speech.Synthesis;
+
+const int SampleRate = 22050;
+
+string outDir = args.Length > 0
+    ? args[0]
+    : Path.Combine(FindRepoRoot(), "src", "Mahjong.Web", "wwwroot", "sounds");
+Directory.CreateDirectory(outDir);
+
+// (ファイル名, 読み上げる文字, 効果音の種類)
+(string Name, string Text, Sfx Sfx)[] voices =
+[
+    ("riichi", "リーチ", Sfx.Riichi),
+    ("chi", "チー", Sfx.Call),
+    ("pon", "ポン", Sfx.Call),
+    ("kan", "カン", Sfx.Call),
+    ("ron", "ロン", Sfx.Win),
+    ("tsumo", "ツモ", Sfx.Win),
+    ("ryukyoku", "りゅうきょく", Sfx.Draw),
+];
+
+using var synth = new SpeechSynthesizer();
+var japanese = synth.GetInstalledVoices()
+    .Select(v => v.VoiceInfo)
+    .FirstOrDefault(v => v.Culture.Name == "ja-JP")
+    ?? throw new InvalidOperationException("日本語の音声合成ボイスが見つかりません。Windows の設定で日本語の音声を追加してください。");
+synth.SelectVoice(japanese.Name);
+Console.WriteLine($"ボイス: {japanese.Name}");
+
+foreach (var (name, text, sfx) in voices)
+{
+    float[] voice = Speak(synth, text, sfx);
+    float[] effect = MakeSfx(sfx);
+    // 効果音の頭から少し遅らせて声を重ねる
+    int voiceStart = (int)(SampleRate * (sfx == Sfx.Win ? 0.08 : 0.04));
+    float[] mixed = Mix(effect, 0.55f, voice, 1.0f, voiceStart);
+    Normalize(mixed, 0.9f);
+
+    string path = Path.Combine(outDir, name + ".wav");
+    WriteWav(path, mixed);
+    Console.WriteLine($"{path} ({mixed.Length / (double)SampleRate:0.00} 秒)");
+}
+
+// ───── 声 ─────
+
+static float[] Speak(SpeechSynthesizer synth, string text, Sfx sfx)
+{
+    // 和了は強く・高めに、流局は落ち着いた調子にする
+    string prosody = sfx switch
+    {
+        Sfx.Win => "rate=\"+10%\" pitch=\"+25%\" volume=\"100\"",
+        Sfx.Draw => "rate=\"-5%\" pitch=\"-5%\" volume=\"100\"",
+        _ => "rate=\"+15%\" pitch=\"+15%\" volume=\"100\"",
+    };
+    string ssml =
+        "<speak version=\"1.0\" xmlns=\"http://www.w3.org/2001/10/synthesis\" xml:lang=\"ja-JP\">" +
+        $"<prosody {prosody}>{text}</prosody></speak>";
+
+    using var stream = new MemoryStream();
+    synth.SetOutputToAudioStream(stream, new SpeechAudioFormatInfo(SampleRate, AudioBitsPerSample.Sixteen, AudioChannel.Mono));
+    synth.SpeakSsml(ssml);
+    synth.SetOutputToNull();
+
+    byte[] bytes = stream.ToArray();
+    var samples = new float[bytes.Length / 2];
+    for (int i = 0; i < samples.Length; i++)
+        samples[i] = BitConverter.ToInt16(bytes, i * 2) / 32768f;
+    return TrimSilence(samples);
+}
+
+/// <summary>前後の無音を削る(前は少しだけ残す)。</summary>
+static float[] TrimSilence(float[] s)
+{
+    const float threshold = 0.01f;
+    int start = Array.FindIndex(s, x => Math.Abs(x) > threshold);
+    int end = Array.FindLastIndex(s, x => Math.Abs(x) > threshold);
+    if (start < 0) return s;
+    start = Math.Max(0, start - SampleRate / 100);
+    end = Math.Min(s.Length - 1, end + SampleRate / 20);
+    return s[start..(end + 1)];
+}
+
+// ───── 効果音 ─────
+
+static float[] MakeSfx(Sfx sfx)
+{
+    var rng = new Random(1);
+    return sfx switch
+    {
+        // 鳴き: 「カッ」という短い打撃音
+        Sfx.Call => Render(0.18, t =>
+        {
+            double env = Math.Exp(-t * 28);
+            double freq = 900 - 500 * Math.Min(1, t / 0.08);
+            return env * (0.7 * Math.Sin(2 * Math.PI * freq * t) + 0.5 * (rng.NextDouble() * 2 - 1) * Math.Exp(-t * 80));
+        }),
+
+        // リーチ: 駆け上がるきらめき
+        Sfx.Riichi => Render(0.7, t =>
+        {
+            double v = 0;
+            double[] notes = [659.3, 880, 1174.7, 1568];   // ミ・ラ・レ・ソ
+            for (int i = 0; i < notes.Length; i++)
+            {
+                double start = i * 0.06;
+                if (t < start) continue;
+                double lt = t - start;
+                v += Math.Exp(-lt * 6) * Math.Sin(2 * Math.PI * notes[i] * lt) * 0.4;
+            }
+            return v + 0.15 * (rng.NextDouble() * 2 - 1) * Math.Exp(-t * 40);
+        }),
+
+        // 和了: 低い「ドン」+ 高い響き
+        Sfx.Win => Render(1.1, t =>
+        {
+            double boom = Math.Exp(-t * 5) * Math.Sin(2 * Math.PI * (70 + 60 * Math.Exp(-t * 20)) * t);
+            double hit = (rng.NextDouble() * 2 - 1) * Math.Exp(-t * 35) * 0.6;
+            double bell = 0.3 * Math.Exp(-t * 3) * (Math.Sin(2 * Math.PI * 1046.5 * t) + 0.5 * Math.Sin(2 * Math.PI * 1568 * t));
+            return boom + hit + bell;
+        }),
+
+        // 流局: ゆっくり下がる音
+        _ => Render(0.9, t =>
+        {
+            double freq = 520 * Math.Pow(0.5, t / 0.9);
+            double env = Math.Min(1, t / 0.03) * Math.Exp(-t * 2.5);
+            return 0.6 * env * (Math.Sin(2 * Math.PI * freq * t) + 0.3 * Math.Sin(2 * Math.PI * freq * 1.5 * t));
+        }),
+    };
+}
+
+static float[] Render(double seconds, Func<double, double> f)
+{
+    var s = new float[(int)(SampleRate * seconds)];
+    for (int i = 0; i < s.Length; i++) s[i] = (float)f(i / (double)SampleRate);
+    // 終わりがプツッと切れないよう、最後の 20ms で消す
+    int fade = SampleRate / 50;
+    for (int i = 0; i < fade && i < s.Length; i++) s[s.Length - 1 - i] *= i / (float)fade;
+    return s;
+}
+
+// ───── 合成・書き出し ─────
+
+static float[] Mix(float[] a, float gainA, float[] b, float gainB, int offsetB)
+{
+    var result = new float[Math.Max(a.Length, offsetB + b.Length)];
+    for (int i = 0; i < a.Length; i++) result[i] += a[i] * gainA;
+    for (int i = 0; i < b.Length; i++) result[offsetB + i] += b[i] * gainB;
+    return result;
+}
+
+static void Normalize(float[] s, float peak)
+{
+    float max = s.Max(Math.Abs);
+    if (max <= 0) return;
+    float k = peak / max;
+    for (int i = 0; i < s.Length; i++) s[i] *= k;
+}
+
+/// <summary>16bit モノラルの WAV を書く。</summary>
+static void WriteWav(string path, float[] samples)
+{
+    using var w = new BinaryWriter(File.Create(path));
+    int dataSize = samples.Length * 2;
+    w.Write("RIFF"u8);
+    w.Write(36 + dataSize);
+    w.Write("WAVE"u8);
+    w.Write("fmt "u8);
+    w.Write(16);                    // fmt チャンクの大きさ
+    w.Write((short)1);              // PCM
+    w.Write((short)1);              // モノラル
+    w.Write(SampleRate);
+    w.Write(SampleRate * 2);        // 1 秒あたりのバイト数
+    w.Write((short)2);              // 1 サンプルのバイト数
+    w.Write((short)16);             // ビット数
+    w.Write("data"u8);
+    w.Write(dataSize);
+    foreach (float x in samples)
+        w.Write((short)Math.Clamp(x * 32767f, short.MinValue, short.MaxValue));
+}
+
+/// <summary>Mahjong.sln のあるフォルダを探す。</summary>
+static string FindRepoRoot()
+{
+    var dir = new DirectoryInfo(AppContext.BaseDirectory);
+    while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "Mahjong.sln"))) dir = dir.Parent;
+    return dir?.FullName ?? throw new InvalidOperationException("Mahjong.sln が見つかりません。出力先フォルダを引数で指定してください。");
+}
+
+enum Sfx { Call, Riichi, Win, Draw }
