@@ -674,9 +674,13 @@ else
         await InvokeAsync(StateHasChanged);
     }
 
+    private long? reactionVoiceId;   // ハートの一言の声(結果を閉じたら止める。告白のセリフ・次の局の声と重ならないように)
+
     /// <summary>局の結果の「次へ」。告白が待っていれば先に告白の場面を出す。</summary>
     private void NextFromResult()
     {
+        if (reactionVoiceId is { } id) Sounds.Stop(id);
+        reactionVoiceId = null;
         if (pendingConfession && heroine is not null) confessing = heroine;
         else Play.NextRound();
     }
@@ -811,7 +815,7 @@ else
         revealedFor = r;
         // ヒロインのハートの一言の声(標準の声には無い。画面にずっと置いてある SoundPlayer で鳴らす)
         if (mode == GameMode.Heroine && heroine is not null && Play.SoundOn && AffectionStore.IsHumanWin(r) && VoiceOf(heroine) is { } hv)
-            Sounds.Play(hv.Reaction(Affection.GetHearts(heroine.Id)));
+            reactionVoiceId = Sounds.Play(hv.Reaction(Affection.GetHearts(heroine.Id)));
         if (autoPlay) _ = AutoNextAsync(r);
     }
 
