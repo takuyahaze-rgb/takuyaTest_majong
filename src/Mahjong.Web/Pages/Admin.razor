@@ -15,10 +15,10 @@
 <div class="admin">
     <h1>管理者画面</h1>
     <p><a class="admin-nav" href="admin/links">🔗 URL 管理(発行した URL の一覧・無効にする・メモ)</a></p>
-    <p class="sub">遊べるモード・CPU の強さ・雀卓・オート(AI が代わりに打つ)の強さ・シードを選び、URL を発行して送ってください。遊ぶ人はこれらを変えられません。</p>
+    <p class="sub">遊べるモード・CPU の強さ・雀卓・掛け声・オート(AI が代わりに打つ)の強さ・シードを選び、URL を発行して送ってください。遊ぶ人はこれらを変えられません。</p>
 
     @{
-        string settingsUrl = GameModes.ShareUrl(Nav.BaseUri, modes, cpuLevels, table, autoLevel, Seed, confessed, hearts);
+        string settingsUrl = GameModes.ShareUrl(Nav.BaseUri, modes, cpuLevels, table, autoLevel, Seed, confessed, hearts, voice);
         bool hasCpu = modes.Any(m => m != GameMode.Battle);
     }
     <section class="mode-card">
@@ -67,6 +67,19 @@
                     <img src="@t.Image" alt="" draggable="false" />
                     <span>@t.Name</span>
                 </button>
+            }
+        </div>
+        <div class="cpu-row">
+            <span class="cpu-name" title="バトルスタート・チー・ポン・カン・リーチ・ロン・ツモ・流局の掛け声">掛け声</span>
+            @foreach (var v in VoiceSettings.All)
+            {
+                var vv = v;   // ラムダ式で使うため写しておく
+                <button class="toggle @(voice.Id == vv.Id ? "on" : "")" @onclick="() => SetVoice(vv)">@vv.Name</button>
+            }
+            <span class="hint">押すと「バトルスタート」の声で試聴できます。@(voice.Credit is { } credit ? $"遊ぶ画面の左下に「{credit}」と表示します(音声ソフトの利用規約による)。" : "")</span>
+            @if (previewCount > 0)
+            {
+                <audio @key="previewCount" src="@VoiceSettings.SoundOf(voice, "battle_start")" autoplay></audio>
             }
         </div>
         <div class="cpu-row">
@@ -220,7 +233,18 @@ Mahjong.AI.AiLevel level)
         copied = false;
     }
 
-    private void SetTable(TableStyle t)
+    private VoiceStyle voice = VoiceSettings.Default;   // 掛け声の声(最初は標準)
+    private int previewCount;   // 試聴するたびに増やして、同じ声でも最初から流す
+
+    private void SetVoice(VoiceStyle v)
+    {
+        voice = v;
+        previewCount++;
+        copied = false;
+    }
+
+    private void SetTable(
+TableStyle t)
     {
         table = t;
         copied = false;

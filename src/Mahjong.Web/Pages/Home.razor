@@ -346,7 +346,7 @@ else
             </div>
 
             @* ───── 演出(リーチ・鳴き・和了・流局) ───── *@
-            <EffectView Effect="Play.Effect" SoundOn="Play.SoundOn" />
+            <EffectView Effect="Play.Effect" SoundOn="Play.SoundOn" Voice="voice" />
 
             @if (Play.Error is not null)
             {
@@ -478,6 +478,11 @@ else
     }
     </div>
 }
+@if (voice.Credit is { } credit && linkChecked && linkError is null)
+{
+    @* 掛け声の音声ソフトのクレジット(VOICEVOX の利用規約で表記が要る) *@
+    <div class="voice-credit">@credit</div>
+}
 </CascadingValue>
 
 @code {
@@ -508,6 +513,7 @@ else
     private Heroine? confessing;     // 告白の場面を表示中の女の子
     private bool albumOpen;          // 開始画面でアルバムを開いているか
     private TableStyle table = TableSettings.Default;   // 雀卓の画像(URL の ?table=… で決まる)
+    private VoiceStyle voice = VoiceSettings.Default;   // 掛け声の声(URL の設定 voice=… で決まる)
 
     protected override async Task OnInitializedAsync()
     {
@@ -545,6 +551,7 @@ else
         // 管理者が URL の設定で告白済みにした女の子(どの端末で開いても告白済みとして扱う。端末には保存しない)
         Affection.SetGranted(GameModes.ParseConfessed(query["confessed"]));
         table = TableSettings.Parse(query["table"]);
+        voice = VoiceSettings.Parse(query["voice"]);   // 掛け声の声(管理者画面で選ぶ)
         // オート(AI が代わりに打つ)の強さ。管理者画面で決めて URL の ?autolv=1〜5 に入れる(既定は Lv5)
         autoLevel = GameModes.ParseAutoLevel(query["autolv"]);
         seed = int.TryParse(query["seed"], out int s) ? s : null;

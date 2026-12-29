@@ -36,6 +36,10 @@ public sealed record ShareLinkList(IReadOnlyList<ShareLink> Links)
     public ShareLinkList SetConfessed(string id, IEnumerable<string> heroineIds) =>
         new(Links.Select(l => l.Id == id ? ShareLinks.WithConfessed(l, heroineIds) : l).ToArray());
 
+    /// <summary>その URL の掛け声の声を変える(ほかの設定はそのまま)。</summary>
+    public ShareLinkList SetVoice(string id, VoiceStyle voice) =>
+        new(Links.Select(l => l.Id == id ? ShareLinks.WithVoice(l, voice) : l).ToArray());
+
     /// <summary>その URL で決める好感度を変える(ほかの設定はそのまま)。</summary>
     public ShareLinkList SetHearts(string id, IReadOnlyDictionary<string, int> hearts) =>
         new(Links.Select(l => l.Id == id ? ShareLinks.WithHearts(l, hearts) : l).ToArray());
@@ -166,6 +170,13 @@ public static class ShareLinks
     /// <summary>好感度だけを変えた URL。</summary>
     public static ShareLink WithHearts(ShareLink link, IReadOnlyDictionary<string, int> hearts) =>
         WithSetting(link, "hearts", GameModes.ToHeartsQuery(hearts));
+
+    /// <summary>設定の中の掛け声の声。</summary>
+    public static VoiceStyle VoiceOf(ShareLink link) => VoiceSettings.Parse(HttpUtility.ParseQueryString(link.Query)["voice"]);
+
+    /// <summary>掛け声の声だけを変えた URL(標準なら設定から外す)。</summary>
+    public static ShareLink WithVoice(ShareLink link, VoiceStyle voice) =>
+        WithSetting(link, "voice", VoiceSettings.IsDefault(voice) ? "" : voice.Id);
 
     /// <summary>設定の 1 つ(key=…)だけを置き換える。値が空なら外す。ほかの設定は並びも含めてそのまま。</summary>
     private static ShareLink WithSetting(ShareLink link, string key, string value)

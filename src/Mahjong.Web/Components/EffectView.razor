@@ -10,7 +10,7 @@
         <img class="effect @(e.IsBig ? "big" : "") at-@(e.IsBig ? "center" : Position(e.Seat))" src="images/effects/@(e.Name).png" alt="" draggable="false" />
         @if (SoundOn)
         {
-            <audio src="sounds/@(e.Name).wav" autoplay></audio>
+            <audio src="@VoiceSettings.SoundOf(Voice, e.Name)" autoplay></audio>
         }
     </div>
 }
@@ -19,6 +19,9 @@
     [Parameter] public EffectInfo? Effect { get; set; }
 
     [Parameter] public bool SoundOn { get; set; } = true;
+
+    /// <summary>掛け声の声の種類(管理者が URL の設定 voice= で決める)。</summary>
+    [Parameter] public VoiceStyle Voice { get; set; } = VoiceSettings.Default;
 
     /// <summary>鳴き・リーチを出す位置(自分=下、下家=右、対面=上、上家=左)。和了・流局は常に中央。</summary>
     private static string Position(int seat) => seat switch

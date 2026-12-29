@@ -81,7 +81,7 @@ public static class GameModes
     /// </summary>
     public static string ShareUrl(string baseUri, IEnumerable<GameMode> modes, IReadOnlyList<Mahjong.AI.AiLevel>? cpuLevels = null, TableStyle? table = null,
         Mahjong.AI.AiLevel? autoLevel = null, int? seed = null, IEnumerable<string>? confessed = null,
-        IReadOnlyDictionary<string, int>? hearts = null)
+        IReadOnlyDictionary<string, int>? hearts = null, VoiceStyle? voice = null)
     {
         var set = modes.ToHashSet();
         var list = All.Where(set.Contains).ToList();
@@ -93,6 +93,7 @@ public static class GameModes
         bool hasCpu = list.Any(m => m != GameMode.Battle);
         if (hasCpu && cpuLevels is not null && !CpuSettings.IsDefault(cpuLevels)) query.Add($"cpu={CpuSettings.ToQuery(cpuLevels)}");
         if (table is not null && !TableSettings.IsDefault(table)) query.Add($"table={table.Id}");
+        if (voice is not null && !VoiceSettings.IsDefault(voice)) query.Add($"voice={voice.Id}");
         if (autoLevel is { } lv && lv != DefaultAutoLevel) query.Add($"autolv={(int)lv}");
         if (seed is { } s) query.Add($"seed={s}");
         // 告白済みにする女の子(ヒロインモードがあるときだけ)

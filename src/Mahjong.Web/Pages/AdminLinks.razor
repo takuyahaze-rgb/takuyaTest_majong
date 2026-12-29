@@ -49,6 +49,15 @@
                         <input class="memo" placeholder="メモ(誰に送ったか)" maxlength="100" value="@Memos.Get(l.Id)"
                                @onchange="e => SaveMemoAsync(l, e.Value?.ToString() ?? string.Empty)" />
                         <div class="link-settings">@Summary(l)</div>
+                        <div class="link-voice">
+                            <span>掛け声</span>
+                            @foreach (var v in VoiceSettings.All)
+                            {
+                                var vv = v;   // ラムダ式で使うため写しておく
+                                <button class="toggle small @(ShareLinks.VoiceOf(l).Id == vv.Id ? "on" : "")" disabled="@(busy || !Repo.HasToken)"
+                                        @onclick="() => SetVoiceAsync(l, vv)">@vv.Name</button>
+                            }
+                        </div>
                         @if (ShareLinks.ModesOf(l).Contains(GameMode.Heroine))
                         {
                             <details class="link-heroines">
@@ -188,6 +197,10 @@
         else hearts.Remove(value.Id);
         return ChangeAsync(list => list.SetHearts(link.Id, hearts), $"URL の好感度を変える({link.Id})");
     }
+
+    /// <summary>その URL の掛け声の声を変える。</summary>
+    private Task SetVoiceAsync(ShareLink link, VoiceStyle voice) =>
+        ChangeAsync(list => list.SetVoice(link.Id, voice), $"URL の掛け声を変える({link.Id})");
 
     /// <summary>一覧を書き換えて GitHub に保存する。</summary>
     private async Task ChangeAsync(Func<ShareLinkList, ShareLinkList> change, string commitMessage)

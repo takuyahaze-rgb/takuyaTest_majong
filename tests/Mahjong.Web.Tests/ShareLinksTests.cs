@@ -138,3 +138,50 @@ public class ShareLinksTests
         Assert.DoesNotContain("abc234defg", storage.Data.Values.Single());
     }
 }
+
+/// <summary>掛け声の声の選び方。</summary>
+public class VoiceSettingsTests
+{
+    private const string BaseUri = "https://example.com/app/";
+
+    [Fact]
+    public void 声はURLの設定で選び標準なら付けない()
+    {
+        var zundamon = VoiceSettings.Parse("zundamon");
+        Assert.Equal("ずんだもん", zundamon.Name);
+        Assert.Equal("VOICEVOX:ずんだもん", zundamon.Credit);
+        Assert.Equal(VoiceSettings.Default, VoiceSettings.Parse(null));
+        Assert.Equal(VoiceSettings.Default, VoiceSettings.Parse("xyz"));
+        Assert.Null(VoiceSettings.Default.Credit);
+        Assert.Equal(BaseUri + "?voice=zundamon", GameModes.ShareUrl(BaseUri, [GameMode.Normal], voice: zundamon));
+        Assert.Equal(BaseUri, GameModes.ShareUrl(BaseUri, [GameMode.Normal], voice: VoiceSettings.Default));
+        Assert.Equal("sounds/ron.wav", VoiceSettings.SoundOf(VoiceSettings.Default, "ron"));
+        Assert.Equal("sounds/voices/zundamon/ron.wav", VoiceSettings.SoundOf(zundamon, "ron"));
+    }
+
+    [Fact]
+    public void URL管理で声を変えられる()
+    {
+        var link = new ShareLink("abc234defg", DateTimeOffset.Now, true, "modes=normal,battle");
+        var list = ShareLinkList.Empty.Add(link).SetVoice(link.Id, VoiceSettings.Parse("zundamon"));
+        Assert.Equal("modes=normal,battle&voice=zundamon", list.Find(link.Id)!.Query);
+        Assert.Equal("zundamon", ShareLinks.VoiceOf(list.Find(link.Id)!).Id);
+        Assert.Equal("modes=normal,battle", list.SetVoice(link.Id, VoiceSettings.Default).Find(link.Id)!.Query);
+    }
+
+    [Theory]
+    [InlineData("battle_start")]
+    [InlineData("chi")]
+    [InlineData("pon")]
+    [InlineData("kan")]
+    [InlineData("riichi")]
+    [InlineData("ron")]
+    [InlineData("tsumo")]
+    [InlineData("ryukyoku")]
+    public void どの声にも掛け声がすべてそろっている(string effect)
+    {
+        string root = Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "src", "Mahjong.Web", "wwwroot");
+        foreach (var v in VoiceSettings.All)
+            Assert.True(File.Exists(Path.Combine(root, VoiceSettings.SoundOf(v, effect))), $"{v.Name} の {effect} が無い");
+    }
+}
