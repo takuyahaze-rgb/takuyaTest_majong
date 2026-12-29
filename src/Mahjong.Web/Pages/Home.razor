@@ -220,19 +220,27 @@ else
                 <div class="notice" @onclick="() => notice = null">@notice</div>
             }
 
-            @* ───── 他家の手牌(裏向き)と副露。席ごとに卓の中心を軸に回転させる ───── *@
+            @* ───── 他家の手牌(裏向き)と副露。席ごとに回転させ、画面の上下の真ん中を中心に置く ───── *@
             @foreach (int seat in new[] { 1, 2, 3 })
             {
                 var p = view.Players[seat];
-                <div class="table-layer pos-@seat">
+                bool active = Play.CurrentSeat == seat && Play.IsRunning && Play.RoundResult is null;
+                <div class="table-layer hand-layer pos-@seat">
                     <div class="opp-hand">
-                        <span class="opp-name">@Play.SeatNames[seat]@(mode == GameMode.Battle ? "" : $" Lv{(int)cpuLevels[seat - 1]}")</span>
                         @for (int i = 0; i < p.ClosedTileCount; i++)
                         {
                             <TileImage CssClass="back-tile" />
                         }
                         @foreach (var m in p.Melds) { <MeldView Meld="m" TileClass="opp-meld-tile" Marks="marks" /> }
                     </div>
+                </div>
+                @* 名札(名前と CPU の強さ)。回さずに読める向きで、手牌の外側に置く。手番の人は光らせる *@
+                <div class="opp-plate pos-@seat @(active ? "active" : "")" title="@(mode == GameMode.Battle ? Play.SeatNames[seat] : $"{Play.SeatNames[seat]}({CpuSettings.ShortName(cpuLevels[seat - 1])})")">
+                    <span class="opp-plate-name">@Play.SeatNames[seat]</span>
+                    @if (mode != GameMode.Battle)
+                    {
+                        <span class="opp-plate-level">Lv@((int)cpuLevels[seat - 1])</span>
+                    }
                 </div>
             }
 

@@ -149,11 +149,42 @@ img.tile.river-tile.riichi { transform: rotate(90deg); margin: 0 0.85cqh; } /* �
     gap: 0.1cqh;
     white-space: nowrap;
 }
-.opp-name { font-size: 1.8cqh; opacity: 0.8; margin-right: 1cqh; align-self: center; }
-img.tile.back-tile { width: 2.6cqh; }
-img.tile.opp-meld-tile { width: 2.8cqh; }
+/* 他家の手牌は、河(卓の中心 42cqh)とは別に、画面の上下の真ん中(50cqh)を中心に置く。
+   左右の手牌が画面の上下の真ん中に、対面の手牌が画面の上の端に来て、画面の中心を挟んでつり合う */
+.table-layer.hand-layer {
+    top: 50cqh;
+    width: 96cqh;
+    height: 96cqh;
+}
+/* 他家の手牌(対面も左右と同じ大きさ。自分の手牌ほどは大きくしない) */
+img.tile.back-tile { width: 3.6cqh; }
+img.tile.opp-meld-tile { width: 3.4cqh; }
 .opp-hand .meld { margin-left: 0.8cqh; }
 .meld { display: inline-flex; gap: 0.1cqh; }
+
+/* 他家の名札(名前と CPU の強さ)。回さずに読める向きで、手牌の外側に置く */
+.opp-plate {
+    position: absolute;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    max-width: 16cqh;
+    padding: 0.5cqh 1.2cqh;
+    border-radius: 1.2cqh;
+    border: 0.3cqh solid rgba(255, 255, 255, 0.18);
+    background: rgba(0, 0, 0, 0.5);
+    line-height: 1.2;
+    pointer-events: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+}
+.opp-plate-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 2.2cqh; font-weight: bold; }
+.opp-plate-level { font-size: 1.7cqh; font-weight: bold; color: var(--accent); }
+.opp-plate.active { border-color: var(--accent); box-shadow: 0 0 1.2cqh rgba(242, 193, 78, 0.7); }
+/* 上家(左)は手牌の左、下家(右)は手牌の右、対面は手牌の左(右上のボタンを避ける) */
+.opp-plate.pos-3 { right: calc(50cqw + 49.5cqh); top: 50cqh; transform: translateY(-50%); }
+.opp-plate.pos-1 { left: calc(50cqw + 49.5cqh); top: 50cqh; transform: translateY(-50%); }
+.opp-plate.pos-2 { right: calc(50cqw + 31cqh); top: 1cqh; }
 
 /* 中央パネル */
 .center-panel {
@@ -238,19 +269,19 @@ img.tile.opp-meld-tile { width: 2.8cqh; }
     background: var(--win);
 }
 
-/* 左上: ドラ・出来事 */
+/* 左上: ドラ・出来事。ドラは見やすいよう大きめ(牌 5.4cqh) */
 .dora-panel {
     position: absolute;
     left: 2cqh;
     top: 2cqh;
-    padding: 1cqh 1.4cqh;
-    background: rgba(0, 0, 0, 0.3);
+    padding: 1.2cqh 1.6cqh;
+    background: rgba(0, 0, 0, 0.42);   /* 牌と文字がはっきり見えるよう濃いめ */
     border-radius: 1.4cqh;
 }
-.panel-label { font-size: 1.8cqh; opacity: 0.8; margin-bottom: 0.5cqh; }
-.dora-tiles { display: flex; gap: 0.3cqh; }
-img.tile.dora-tile { width: 3.6cqh; }
-.log { margin-top: 0.8cqh; font-size: 1.8cqh; opacity: 0.85; max-width: 24cqh; }
+.panel-label { font-size: 2.4cqh; font-weight: bold; color: var(--accent); margin-bottom: 0.6cqh; letter-spacing: 0.1em; }
+.dora-tiles { display: flex; gap: 0.4cqh; }
+img.tile.dora-tile { width: 5.4cqh; }
+.log { margin-top: 1cqh; font-size: 2cqh; opacity: 0.85; max-width: 30cqh; }
 
 .quit {
     position: absolute;
@@ -613,7 +644,7 @@ button:disabled { opacity: 0.5; cursor: default; }
 .heroine-panel {
     position: absolute;
     left: 2cqh;
-    top: 20cqh;
+    top: 34cqh;   /* 大きくしたドラ・出来事の欄(下端 約 30cqh)の下 */
     width: 24cqh;
     padding: 1cqh;
     border-radius: 1.6cqh;
