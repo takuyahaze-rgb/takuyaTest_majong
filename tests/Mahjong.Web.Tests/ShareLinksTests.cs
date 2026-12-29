@@ -164,9 +164,47 @@ public class VoiceSettingsTests
     {
         var link = new ShareLink("abc234defg", DateTimeOffset.Now, true, "modes=normal,battle");
         var list = ShareLinkList.Empty.Add(link).SetVoice(link.Id, VoiceSettings.Parse("zundamon"));
-        Assert.Equal("modes=normal,battle&voice=zundamon", list.Find(link.Id)!.Query);
+        Assert.Equal("modes=normal,battle&voice=zundamon&yvoice=standard", list.Find(link.Id)!.Query);   // 役の声は標準のまま
         Assert.Equal("zundamon", ShareLinks.VoiceOf(list.Find(link.Id)!).Id);
         Assert.Equal("modes=normal,battle", list.SetVoice(link.Id, VoiceSettings.Default).Find(link.Id)!.Query);
+    }
+
+    [Fact]
+    public void 役の声は掛け声とは別に選べて無ければ掛け声と同じ()
+    {
+        var zundamon = VoiceSettings.Parse("zundamon");
+        var standard = VoiceSettings.Default;
+        // 役だけずんだもん・掛け声だけずんだもん・両方ずんだもん
+        Assert.Equal(BaseUri + "?yvoice=zundamon", GameModes.ShareUrl(BaseUri, [GameMode.Normal], yakuVoice: zundamon));
+        Assert.Equal(BaseUri + "?voice=zundamon&yvoice=standard", GameModes.ShareUrl(BaseUri, [GameMode.Normal], voice: zundamon, yakuVoice: standard));
+        Assert.Equal(BaseUri + "?voice=zundamon", GameModes.ShareUrl(BaseUri, [GameMode.Normal], voice: zundamon, yakuVoice: zundamon));
+        // 読むとき: yvoice= が無い(前に発行した URL)なら掛け声と同じ声
+        Assert.Equal(zundamon, VoiceSettings.ParseYaku(null, zundamon));
+        Assert.Equal(standard, VoiceSettings.ParseYaku("standard", zundamon));
+        Assert.Equal(zundamon, VoiceSettings.ParseYaku("zundamon", standard));
+    }
+
+    [Fact]
+    public void URL管理で役の声と掛け声を別々に変えられる()
+    {
+        var link = new ShareLink("abc234defg", DateTimeOffset.Now, true, "modes=normal,battle&voice=zundamon");
+        var list = ShareLinkList.Empty.Add(link);
+        Assert.Equal("zundamon", ShareLinks.YakuVoiceOf(link).Id);   // 前に発行した URL は掛け声と同じ
+
+        // 役の声だけを標準にする
+        var yakuStandard = list.SetYakuVoice(link.Id, VoiceSettings.Default).Find(link.Id)!;
+        Assert.Equal("modes=normal,battle&voice=zundamon&yvoice=standard", yakuStandard.Query);
+        Assert.Equal("standard", ShareLinks.YakuVoiceOf(yakuStandard).Id);
+        Assert.Equal("zundamon", ShareLinks.VoiceOf(yakuStandard).Id);
+
+        // 掛け声を標準にしても、役の声(ずんだもん)は変わらない
+        var callStandard = list.SetVoice(link.Id, VoiceSettings.Default).Find(link.Id)!;
+        Assert.Equal("modes=normal,battle&yvoice=zundamon", callStandard.Query);
+        Assert.Equal("zundamon", ShareLinks.YakuVoiceOf(callStandard).Id);
+
+        // 役の声を掛け声と同じにすると yvoice= を外す
+        Assert.Equal("modes=normal,battle&voice=zundamon", ShareLinkList.Empty.Add(yakuStandard)
+            .SetYakuVoice(link.Id, VoiceSettings.Parse("zundamon")).Find(link.Id)!.Query);
     }
 
     [Theory]

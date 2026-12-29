@@ -81,7 +81,8 @@ public static class GameModes
     /// </summary>
     public static string ShareUrl(string baseUri, IEnumerable<GameMode> modes, IReadOnlyList<Mahjong.AI.AiLevel>? cpuLevels = null, TableStyle? table = null,
         Mahjong.AI.AiLevel? autoLevel = null, int? seed = null, IEnumerable<string>? confessed = null,
-        IReadOnlyDictionary<string, int>? hearts = null, VoiceStyle? voice = null, IReadOnlyDictionary<string, HeroineVoice>? heroineVoices = null)
+        IReadOnlyDictionary<string, int>? hearts = null, VoiceStyle? voice = null, IReadOnlyDictionary<string, HeroineVoice>? heroineVoices = null,
+        VoiceStyle? yakuVoice = null)
     {
         var set = modes.ToHashSet();
         var list = All.Where(set.Contains).ToList();
@@ -94,6 +95,8 @@ public static class GameModes
         if (hasCpu && cpuLevels is not null && !CpuSettings.IsDefault(cpuLevels)) query.Add($"cpu={CpuSettings.ToQuery(cpuLevels)}");
         if (table is not null && !TableSettings.IsDefault(table)) query.Add($"table={table.Id}");
         if (voice is not null && !VoiceSettings.IsDefault(voice)) query.Add($"voice={voice.Id}");
+        // 役の読み上げの声(掛け声と同じなら付けない。付いていなければ掛け声と同じ声になる)
+        if (yakuVoice is not null && yakuVoice.Id != (voice ?? VoiceSettings.Default).Id) query.Add($"yvoice={yakuVoice.Id}");
         if (autoLevel is { } lv && lv != DefaultAutoLevel) query.Add($"autolv={(int)lv}");
         if (seed is { } s) query.Add($"seed={s}");
         // 告白済みにする女の子(ヒロインモードがあるときだけ)

@@ -392,7 +392,7 @@ else
             <div class="dialog">
                 <h2>@ResultTitle(r)</h2>
                 @* 役を 1 つずつ演出しながら点数を計算して見せる。終わるまで下の表示とボタンは出さない *@
-                <ResultReveal @key="r" Result="r" SoundOn="Play.SoundOn" Voice="voice" SeatNames="Play.SeatNames" OnDone="() => RevealDone(r)" />
+                <ResultReveal @key="r" Result="r" SoundOn="Play.SoundOn" Voice="yakuVoice" SeatNames="Play.SeatNames" OnDone="() => RevealDone(r)" />
                 @if (ReferenceEquals(revealedFor, r))
                 {
                 <div class="after-reveal">
@@ -523,6 +523,7 @@ else
     private bool albumOpen;          // 開始画面でアルバムを開いているか
     private TableStyle table = TableSettings.Default;   // 雀卓の画像(URL の ?table=… で決まる)
     private VoiceStyle voice = VoiceSettings.Default;   // 掛け声の声(URL の設定 voice=… で決まる)
+    private VoiceStyle yakuVoice = VoiceSettings.Default;   // 役の読み上げの声(URL の設定 yvoice=…。無ければ掛け声と同じ)
     private IReadOnlyDictionary<string, HeroineVoice> heroineVoices = new Dictionary<string, HeroineVoice>();   // 標準以外の声を使う女の子(URL の設定 hvoice=…)
 
     /// <summary>その女の子の声(標準なら null)。</summary>
@@ -565,6 +566,7 @@ else
         Affection.SetGranted(GameModes.ParseConfessed(query["confessed"]));
         table = TableSettings.Parse(query["table"]);
         voice = VoiceSettings.Parse(query["voice"]);   // 掛け声の声(管理者画面で選ぶ)
+        yakuVoice = VoiceSettings.ParseYaku(query["yvoice"], voice);   // 役の読み上げの声(無ければ掛け声と同じ声)
         heroineVoices = HeroineVoices.Parse(query["hvoice"]);   // 女の子の声(管理者画面で選ぶ)
         // オート(AI が代わりに打つ)の強さ。管理者画面で決めて URL の ?autolv=1〜5 に入れる(既定は Lv5)
         autoLevel = GameModes.ParseAutoLevel(query["autolv"]);

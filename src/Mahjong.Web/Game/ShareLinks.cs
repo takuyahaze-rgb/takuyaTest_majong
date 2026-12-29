@@ -44,6 +44,10 @@ public sealed record ShareLinkList(IReadOnlyList<ShareLink> Links)
     public ShareLinkList SetVoice(string id, VoiceStyle voice) =>
         new(Links.Select(l => l.Id == id ? ShareLinks.WithVoice(l, voice) : l).ToArray());
 
+    /// <summary>その URL の役の読み上げの声を変える(ほかの設定はそのまま)。</summary>
+    public ShareLinkList SetYakuVoice(string id, VoiceStyle voice) =>
+        new(Links.Select(l => l.Id == id ? ShareLinks.WithYakuVoice(l, voice) : l).ToArray());
+
     /// <summary>その URL で決める好感度を変える(ほかの設定はそのまま)。</summary>
     public ShareLinkList SetHearts(string id, IReadOnlyDictionary<string, int> hearts) =>
         new(Links.Select(l => l.Id == id ? ShareLinks.WithHearts(l, hearts) : l).ToArray());
@@ -182,9 +186,24 @@ public static class ShareLinks
     /// <summary>設定の中の掛け声の声。</summary>
     public static VoiceStyle VoiceOf(ShareLink link) => VoiceSettings.Parse(HttpUtility.ParseQueryString(link.Query)["voice"]);
 
-    /// <summary>掛け声の声だけを変えた URL(標準なら設定から外す)。</summary>
-    public static ShareLink WithVoice(ShareLink link, VoiceStyle voice) =>
-        WithSetting(link, "voice", VoiceSettings.IsDefault(voice) ? "" : voice.Id);
+    /// <summary>掛け声の声だけを変えた URL(標準なら設定から外す)。役の読み上げの声は変えない。</summary>
+    public static ShareLink WithVoice(ShareLink link, VoiceStyle voice)
+    {
+        var yaku = YakuVoiceOf(link);
+        var changed = WithSetting(link, "voice", VoiceSettings.IsDefault(voice) ? "" : voice.Id);
+        return WithYakuVoice(changed, yaku);
+    }
+
+    /// <summary>設定の中の、役の読み上げの声(yvoice= が無ければ掛け声と同じ声)。</summary>
+    public static VoiceStyle YakuVoiceOf(ShareLink link)
+    {
+        var q = HttpUtility.ParseQueryString(link.Query);
+        return VoiceSettings.ParseYaku(q["yvoice"], VoiceSettings.Parse(q["voice"]));
+    }
+
+    /// <summary>役の読み上げの声だけを変えた URL(掛け声と同じ声なら yvoice= を外す)。</summary>
+    public static ShareLink WithYakuVoice(ShareLink link, VoiceStyle yakuVoice) =>
+        WithSetting(link, "yvoice", yakuVoice.Id == VoiceOf(link).Id ? "" : yakuVoice.Id);
 
     /// <summary>設定の中の、女の子ごとの声(標準の子は入らない)。</summary>
     public static IReadOnlyDictionary<string, HeroineVoice> HeroineVoicesOf(ShareLink link) =>

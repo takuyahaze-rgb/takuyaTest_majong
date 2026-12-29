@@ -52,6 +52,13 @@ public static class VoiceSettings
 
     public static bool IsDefault(VoiceStyle voice) => voice.Id == Default.Id;
 
+    /// <summary>
+    /// 役の読み上げの声。URL の yvoice= があればその声、無ければ掛け声と同じ声
+    /// (役の声を別に選べるようにする前に発行した URL は、掛け声と同じ声のままにするため)。
+    /// </summary>
+    public static VoiceStyle ParseYaku(string? yakuValue, VoiceStyle callVoice) =>
+        string.IsNullOrWhiteSpace(yakuValue) ? callVoice : Parse(yakuValue);
+
     /// <summary>演出の掛け声のファイル。</summary>
     public static string SoundOf(VoiceStyle voice, string effectName) => $"{voice.Folder}/{effectName}.wav";
 
