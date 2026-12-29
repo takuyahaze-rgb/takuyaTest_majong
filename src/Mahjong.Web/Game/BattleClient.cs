@@ -219,6 +219,8 @@ public sealed class BattleClient(IKeyValueStorage storage) : IGameSession, IAsyn
     private void OnSnapshot(BattleSnapshot snapshot)
     {
         if (Room is null) return;   // 部屋を出たあとに届いたもの
+        // 対局が始まったら数える(画面の局の切り替わりの演出を、対局ごとに作り直すため)
+        if (snapshot.IsRunning && _snapshot?.IsRunning != true) GameCount++;
         // 新しい対局が始まったら(終局の結果を見ていても)対局画面に切り替える
         if (snapshot.IsRunning) _showGame = true;
         else if (_snapshot is null && snapshot.FinalResult is null) return;
@@ -231,6 +233,9 @@ public sealed class BattleClient(IKeyValueStorage storage) : IGameSession, IAsyn
     }
 
     // ───── 対局画面(IGameSession) ─────
+
+    /// <summary>この部屋で対局が始まった回数(続けて次の対局を始めたときも増える)。</summary>
+    public int GameCount { get; private set; }
 
     public bool HasGame => _showGame && _snapshot?.View is not null;
     public PlayerView? View => _snapshot?.View;
