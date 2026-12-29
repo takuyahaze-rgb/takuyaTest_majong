@@ -47,6 +47,12 @@
       "createdAt": "2026-12-30T02:03:15.818+09:00",
       "enabled": true,
       "query": "modes=normal,heroine,battle&bgm=kimidake"
+    },
+    {
+      "id": "c2tans6iyb",
+      "createdAt": "2026-12-30T03:12:45.423+09:00",
+      "enabled": true,
+      "query": "modes=normal,heroine,battle&confessed=rena,mitsuki,hiyori,miu&hearts=rena:5,mitsuki:5,hiyori:5,miu:5"
     }
   ]
 }
