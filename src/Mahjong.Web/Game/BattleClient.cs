@@ -143,14 +143,29 @@ public sealed class BattleClient(IKeyValueStorage storage) : IGameSession, IAsyn
     {
         if (_hub is null) return false;
         await SaveNameAsync();
-        return await HandleJoinAsync(await _hub.InvokeAsync<JoinResult>(BattleHubNames.CreateRoom, PlayerId, Name));
+        return await HandleJoinAsync(await TryJoinAsync(() => _hub.InvokeAsync<JoinResult>(BattleHubNames.CreateRoom, PlayerId, Name)));
     }
 
     public async Task<bool> JoinAsync(string code)
     {
         if (_hub is null) return false;
         await SaveNameAsync();
-        return await HandleJoinAsync(await _hub.InvokeAsync<JoinResult>(BattleHubNames.JoinRoom, code.Trim(), PlayerId, Name));
+        return await HandleJoinAsync(await TryJoinAsync(() => _hub.InvokeAsync<JoinResult>(BattleHubNames.JoinRoom, code.Trim(), PlayerId, Name)));
+    }
+
+    /// <summary>部屋を作る・入る。送れなかったら(接続が切れかけているときなど)、入れなかった理由として返す。</summary>
+    private static async Task<JoinResult> TryJoinAsync(Func<Task<JoinResult>> invoke)
+    {
+        try { return await invoke(); }
+        catch (Exception) { return new JoinResult(null, "サーバーと通信できませんでした。少し待ってから、もう一度試してください。"); }
+    }
+
+    /// <summary>返事を待たない操作を送る。送れなかったら何もしない(画面で例外のエラーを出さない。つなぎ直すと最新の様子が届く)。</summary>
+    private async Task TrySendAsync(Func<HubConnection, Task> invoke)
+    {
+        if (_hub is null) return;
+        try { await invoke(_hub); }
+        catch (Exception) { }
     }
 
     private async Task<bool> HandleJoinAsync(JoinResult result)
@@ -176,12 +191,12 @@ public sealed class BattleClient(IKeyValueStorage storage) : IGameSession, IAsyn
         Room = null;
         await storage.RemoveAsync(RoomKey);
         Notify();
-        if (_hub is not null && Connection == BattleConnection.Connected) await _hub.InvokeAsync(BattleHubNames.LeaveRoom);
+        if (Connection == BattleConnection.Connected) await TrySendAsync(h => h.InvokeAsync(BattleHubNames.LeaveRoom));
     }
 
     public async Task UpdateSettingsAsync(BattleSettings settings)
     {
-        if (_hub is not null) await _hub.InvokeAsync<bool>(BattleHubNames.UpdateSettings, settings);
+        await TrySendAsync(h => h.InvokeAsync<bool>(BattleHubNames.UpdateSettings, settings));
     }
 
     /// <summary>AI サポートを使うかを決める(この端末に保存し、サーバーにも伝えてほかの人に見えるようにする)。</summary>
@@ -190,7 +205,7 @@ public sealed class BattleClient(IKeyValueStorage storage) : IGameSession, IAsyn
         AiSupport = on;
         await storage.SetAsync(AiSupportKey, on ? "1" : "0");
         Notify();
-        if (_hub is not null && Room is not null) await _hub.InvokeAsync(BattleHubNames.SetAiSupport, on);
+        if (Room is not null) await TrySendAsync(h => h.InvokeAsync(BattleHubNames.SetAiSupport, on));
     }
 
     /// <summary>対局を始める(部屋主だけ)。<paramref name="seed"/> は管理者が URL で決めたシード(null ならランダム)。</summary>
