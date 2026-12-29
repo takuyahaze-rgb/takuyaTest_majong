@@ -58,7 +58,7 @@ img.tile.called { opacity: 0.35; }
 .start {
     max-width: 480px;
     margin: 0 auto;
-    padding: calc(32px + env(safe-area-inset-top, 0px)) 16px 32px;
+    padding: 32px 16px;
     text-align: center;
 }
 .start h1 { font-size: 2.6rem; margin: 0 0 4px; letter-spacing: 0.3em; }
@@ -1167,8 +1167,7 @@ button.mode-option .desc { font-size: 0.8rem; opacity: 0.85; }
 
 /* ───── モード選択画面に戻るボタン(開始画面・対戦の最初の画面の左上) ───── */
 .start { position: relative; }
-/* 全画面・ホーム画面から開いたとき、スマホの時計・日付(ステータスバー)やノッチと重ならないよう、安全領域(env(safe-area-inset-*))の分だけずらす */
-button.back-to-modes { position: absolute; top: calc(10px + env(safe-area-inset-top, 0px)); left: calc(10px + env(safe-area-inset-left, 0px)); z-index: 2; padding: 6px 12px; font-size: 0.9rem; border-radius: 999px; background: rgba(0, 0, 0, 0.45); color: #fff; border: 1px solid rgba(255, 255, 255, 0.5); }
+button.back-to-modes { position: absolute; top: 10px; left: 10px; z-index: 2; padding: 6px 12px; font-size: 0.9rem; border-radius: 999px; background: rgba(0, 0, 0, 0.45); color: #fff; border: 1px solid rgba(255, 255, 255, 0.5); }
 
 /* ───── URL 管理画面 ───── */
 a.admin-nav { color: var(--accent); font-weight: bold; }
@@ -1194,11 +1193,11 @@ a.admin-nav { color: var(--accent); font-weight: bold; }
 .heroine-url-row .voice-pick { display: inline-flex; gap: 4px; flex-wrap: wrap; }
 .link-list details.link-heroines summary { cursor: pointer; font-size: 0.85rem; opacity: 0.9; }
 /* 左上のボタンと題名が重ならないよう、ボタンがあるときは上を空ける */
-.start:has(> button.back-to-modes) { padding-top: calc(56px + env(safe-area-inset-top, 0px)); }
+.start:has(> button.back-to-modes) { padding-top: 56px; }
 
 /* 掛け声の音声ソフトのクレジット(開始画面などの右下に、目立たないよう薄く小さく) */
 /* クレジット: 右下の小さく薄いボタンと、押すと開く一覧 */
-button.credits-button { position: fixed; right: calc(8px + env(safe-area-inset-right, 0px)); bottom: calc(6px + env(safe-area-inset-bottom, 0px)); z-index: 5; padding: 2px 8px; font-size: 10px; letter-spacing: 0.02em; opacity: 0.4; background: transparent; color: inherit; border: 1px solid currentColor; border-radius: 999px; cursor: pointer; }
+button.credits-button { position: fixed; right: 8px; bottom: 6px; z-index: 5; padding: 2px 8px; font-size: 10px; letter-spacing: 0.02em; opacity: 0.4; background: transparent; color: inherit; border: 1px solid currentColor; border-radius: 999px; cursor: pointer; }
 button.credits-button:hover, button.credits-button:focus-visible { opacity: 0.8; }
 .dialog.credits { max-width: 420px; text-align: left; }
 .dialog.credits h3 { margin: 0.8em 0 0.3em; font-size: 0.95rem; opacity: 0.8; }
@@ -1281,8 +1280,8 @@ details.device-affection > summary h2 { display: inline; font-size: 1.05rem; }
 /* モード選択画面の BGM の ON/OFF(右上。左上は「モード選択へ」、右下は「クレジット」) */
 button.bgm-corner {
     position: fixed;
-    top: calc(12px + env(safe-area-inset-top, 0px));
-    right: calc(12px + env(safe-area-inset-right, 0px));
+    top: 12px;
+    right: 12px;
     z-index: 5;
     padding: 4px 10px;
     font-size: 0.85rem;
@@ -1378,3 +1377,28 @@ details.admin-help li { margin: 3px 0; }
 /* 管理者画面の BGM の見出しの右の ON/OFF */
 .admin-bgm-toggle { margin-left: auto; font-size: 0.85rem; }
 .admin-bgm-toggle.off { opacity: 0.75; }
+
+/* 全画面表示のときだけ(ブラウザの全画面・ホーム画面から開いたアプリ)、「‹ モード選択へ」(左上)・BGM ボタン(右上)・クレジット(右下)と
+   開始画面の上の余白を、安全領域(env(safe-area-inset-*))の分だけ内側に置く。スマホの時計・日付(ステータスバー)と重なって押せなくなるので。
+   ふつうの表示では今までの位置のまま。告白の場面の右上は告白の画面の中に置くので、ずらさない。
+   1 つのセレクターが使えないブラウザで全部が無効にならないよう、書き方ごとに分ける */
+@media (display-mode: fullscreen), (display-mode: standalone) {
+    button.back-to-modes { top: calc(10px + env(safe-area-inset-top, 0px)); left: calc(10px + env(safe-area-inset-left, 0px)); }
+    .start { padding-top: calc(32px + env(safe-area-inset-top, 0px)); }
+    .start:has(> button.back-to-modes) { padding-top: calc(56px + env(safe-area-inset-top, 0px)); }
+    button.bgm-corner { top: calc(12px + env(safe-area-inset-top, 0px)); right: calc(12px + env(safe-area-inset-right, 0px)); }
+    .confession-corner button.bgm-corner { top: 12px; right: 12px; }
+    button.credits-button { right: calc(8px + env(safe-area-inset-right, 0px)); bottom: calc(6px + env(safe-area-inset-bottom, 0px)); }
+}
+:root:fullscreen button.back-to-modes { top: calc(10px + env(safe-area-inset-top, 0px)); left: calc(10px + env(safe-area-inset-left, 0px)); }
+:root:fullscreen .start { padding-top: calc(32px + env(safe-area-inset-top, 0px)); }
+:root:fullscreen .start:has(> button.back-to-modes) { padding-top: calc(56px + env(safe-area-inset-top, 0px)); }
+:root:fullscreen button.bgm-corner { top: calc(12px + env(safe-area-inset-top, 0px)); right: calc(12px + env(safe-area-inset-right, 0px)); }
+:root:fullscreen .confession-corner button.bgm-corner { top: 12px; right: 12px; }
+:root:fullscreen button.credits-button { right: calc(8px + env(safe-area-inset-right, 0px)); bottom: calc(6px + env(safe-area-inset-bottom, 0px)); }
+:root:-webkit-full-screen button.back-to-modes { top: calc(10px + env(safe-area-inset-top, 0px)); left: calc(10px + env(safe-area-inset-left, 0px)); }
+:root:-webkit-full-screen .start { padding-top: calc(32px + env(safe-area-inset-top, 0px)); }
+:root:-webkit-full-screen .start:has(> button.back-to-modes) { padding-top: calc(56px + env(safe-area-inset-top, 0px)); }
+:root:-webkit-full-screen button.bgm-corner { top: calc(12px + env(safe-area-inset-top, 0px)); right: calc(12px + env(safe-area-inset-right, 0px)); }
+:root:-webkit-full-screen .confession-corner button.bgm-corner { top: 12px; right: 12px; }
+:root:-webkit-full-screen button.credits-button { right: calc(8px + env(safe-area-inset-right, 0px)); bottom: calc(6px + env(safe-area-inset-bottom, 0px)); }
