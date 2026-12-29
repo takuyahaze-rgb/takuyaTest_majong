@@ -12,12 +12,12 @@
 
 <div class="admin">
     <h1>管理者画面</h1>
-    <p class="sub">モードごとに CPU の強さを選び、URL をコピーして送ってください。遊ぶ人は CPU の強さを変えられません。</p>
+    <p class="sub">モードごとに CPU の強さと雀卓を選び、URL をコピーして送ってください。遊ぶ人はこれらを変えられません。</p>
 
     @foreach (var mode in GameModes.All)
     {
         var levels = cpuLevels[mode];
-        string url = GameModes.PlayUrl(Nav.BaseUri, mode, levels);
+        string url = GameModes.PlayUrl(Nav.BaseUri, mode, levels, tables[mode]);
         <section class="mode-card">
             <h2>@GameModes.DisplayName(mode)</h2>
             <p>@GameModes.Description(mode)</p>
@@ -35,6 +35,16 @@
                     </div>
                 }
             </div>
+            <div class="table-pick">
+                <span class="cpu-name">雀卓</span>
+                @foreach (var t in TableSettings.All)
+                {
+                    <button class="table-option @(tables[mode].Id == t.Id ? "on" : "")" @onclick="() => SetTable(mode, t)">
+                        <img src="@t.Image" alt="" draggable="false" />
+                        <span>@t.Name</span>
+                    </button>
+                }
+            </div>
             <div class="url-row">
                 <input readonly value="@url" />
                 <button class="primary" @onclick="() => CopyAsync(mode, url)">@(copied == mode ? "コピーしました" : "コピー")</button>
@@ -45,14 +55,30 @@
 
     <section class="mode-card">
         <h2>この端末の好感度</h2>
-        <p>好感度は遊んだ端末(ブラウザ)ごとに保存されます。ここで消せるのは、この端末の分だけです。</p>
+        <p>好感度は遊んだ端末(ブラウザ)ごとに保存されます。ここで変えられるのは、この端末の分だけです。
+           ハートを5個にして和了すると告白の場面が出ます(告白済みなら出ません。「告白を戻す」で未告白に戻せます)。</p>
         <ul class="affection-list">
             @foreach (var h in HeroineCatalog.All)
             {
-                <li><span class="name" style="color:@h.Color">@h.Name</span> <HeartMeter Hearts="Affection.GetHearts(h.Id)" /></li>
+                int hearts = Affection.GetHearts(h.Id);
+                <li>
+                    <span class="name" style="color:@h.Color">@h.Name</span>
+                    <button class="step" disabled="@(hearts <= 0)" @onclick="() => SetHeartsAsync(h, hearts - 1)">−</button>
+                    <HeartMeter Hearts="hearts" />
+                    <button class="step" disabled="@(hearts >= Heroine.MaxHearts)" @onclick="() => SetHeartsAsync(h, hearts + 1)">+</button>
+                    @if (Affection.IsConfessed(h.Id))
+                    {
+                        <span class="confessed">💌 告白済み</span>
+                        <button @onclick="() => ResetConfessionAsync(h)">告白を戻す</button>
+                    }
+                    else
+                    {
+                        <span class="confessed none">未告白</span>
+                    }
+                </li>
             }
         </ul>
-        <button @onclick="ResetAsync">@(resetDone ? "リセットしました" : "この端末の好感度をリセット")</button>
+        <button @onclick="ResetAsync">@(resetDone ? "リセットしました" : "この端末の好感度と告白をすべてリセット")</button>
     </section>
 
     <section class="mode-card">
@@ -74,10 +100,31 @@
     private readonly Dictionary<GameMode, Mahjong.AI.AiLevel[]> cpuLevels =
         GameModes.All.ToDictionary(m => m, _ => CpuSettings.Default.ToArray());
 
+    // モードごとの雀卓(最初は既定値)
+    private readonly Dictionary<GameMode, TableStyle> tables = GameModes.All.ToDictionary(m => m, _ => TableSettings.Default);
+
     private void SetLevel(GameMode mode, int cpu, Mahjong.AI.AiLevel level)
     {
         cpuLevels[mode][cpu] = level;
         copied = null;   // URL が変わったので「コピーしました」を消す
+    }
+
+    private void SetTable(GameMode mode, TableStyle table)
+    {
+        tables[mode] = table;
+        copied = null;
+    }
+
+    private async Task SetHeartsAsync(Heroine h, int hearts)
+    {
+        await Affection.SetHeartsAsync(h.Id, hearts);
+        resetDone = false;
+    }
+
+    private async Task ResetConfessionAsync(Heroine h)
+    {
+        await Affection.ResetConfessionAsync(h.Id);
+        resetDone = false;
     }
 
     protected override async Task OnInitializedAsync() => await Affection.LoadAsync();

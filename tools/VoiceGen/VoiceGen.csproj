@@ -3,13 +3,19 @@
   <!-- 麻雀Web版の掛け声(リーチ・ポンなど)の WAV を作る開発用ツール。Windows の音声合成を使う。 -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
-    <TargetFramework>net9.0-windows</TargetFramework>
+    <!-- 告白セリフの声に Windows の新しい音声合成(OneCore)を使うため、Windows 10 の API を使える指定にする -->
+    <TargetFramework>net9.0-windows10.0.19041.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
 
   <ItemGroup>
     <PackageReference Include="System.Speech" Version="9.0.0" />
+  </ItemGroup>
+
+  <!-- 告白セリフはアプリと同じファイルから読む(二重管理にしない) -->
+  <ItemGroup>
+    <Compile Include="..\..\src\Mahjong.Web\Game\Heroine.cs" Link="Heroine.cs" />
   </ItemGroup>
 
 </Project>

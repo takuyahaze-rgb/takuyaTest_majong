@@ -2,7 +2,7 @@ using Mahjong.Web.Game;
 
 namespace Mahjong.Web.Tests;
 
-/// <summary>ヒロインモードで使う画像が wwwroot に揃っているか(パスの書き間違い・入れ忘れを防ぐ)。</summary>
+/// <summary>ヒロインモードの画像・告白の音声・雀卓の画像が wwwroot に揃っているか(パスの書き間違い・入れ忘れを防ぐ)。</summary>
 public class HeroineAssetsTests
 {
     private static string WwwRoot()
@@ -19,6 +19,12 @@ public class HeroineAssetsTests
         foreach (var h in HeroineCatalog.All) data.Add(h.Image);
         foreach (var p in HeroinePictures.Backgrounds) data.Add(p);
         foreach (var p in HeroinePictures.Rewards) data.Add(p);
+        foreach (var h in HeroineCatalog.All)
+        {
+            foreach (var p in h.Specials) data.Add(p);
+            for (int i = 0; i < h.ConfessionLines.Count; i++) data.Add(h.ConfessionVoice(i));
+        }
+        foreach (var t in TableSettings.All) data.Add(t.Image);
         return data;
     }
 
@@ -30,4 +36,14 @@ public class HeroineAssetsTests
     [Fact]
     public void 女の子のIDは重ならない() =>
         Assert.Equal(HeroineCatalog.All.Count, HeroineCatalog.All.Select(h => h.Id).Distinct().Count());
+
+    [Fact]
+    public void 全員に告白セリフと特別な画像がある() =>
+        Assert.All(HeroineCatalog.All, h =>
+        {
+            Assert.NotEmpty(h.ConfessionLines);
+            Assert.NotEmpty(h.ConfessionIntro);
+            Assert.True(h.SpecialCount >= 1);
+            Assert.Equal(h.Specials[0], h.ConfessionImage);
+        });
 }

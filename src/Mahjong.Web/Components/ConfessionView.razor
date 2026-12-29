@@ -1,0 +1,68 @@
+@* ヒロインの告白の場面(全画面)。画面をタップするたびに次のセリフへ進み、セリフごとに音声を流す。
+   最後に「特別な画像を手に入れた!」と、手に入った画像を並べる。
+   音声は <audio autoplay> を @key で作り直して鳴らす(JavaScript は使わない)。 *@
+@using Mahjong.Web.Game
+
+<div class="confession" style="--heroine-color:@Heroine.Color" @onclick="Next">
+    <img class="confession-picture" src="@Heroine.ConfessionImage" alt="" draggable="false" />
+    <div class="confession-hearts">
+        @for (int i = 0; i < Heroine.MaxHearts; i++) { <span style="animation-delay:@(i * 0.15)s">♥</span> }
+    </div>
+
+    @if (step < 0)
+    {
+        @* 呼び出された場面の地の文 *@
+        <div class="confession-box narration" @key="@("intro")">
+            <p>@Heroine.ConfessionIntro</p>
+            <span class="next-mark">▼ タップ</span>
+        </div>
+    }
+    else if (step < Heroine.ConfessionLines.Count)
+    {
+        <div class="confession-box" @key="@("line" + step)">
+            <div class="speaker">@Heroine.Name</div>
+            <p>「@Heroine.ConfessionLines[step]」</p>
+            <span class="next-mark">▼</span>
+        </div>
+        @if (SoundOn)
+        {
+            <audio @key="@("voice" + step)" src="@Heroine.ConfessionVoice(step)" autoplay></audio>
+        }
+    }
+    else
+    {
+        @* 手に入った特別な画像 *@
+        <div class="confession-reward" @onclick:stopPropagation="true">
+            <h2>💌 特別な画像を手に入れた!</h2>
+            <p>@Heroine.Name との思い出が @Heroine.Specials.Count 枚、アルバムに追加されました。</p>
+            <div class="reward-thumbs">
+                @foreach (var src in Heroine.Specials)
+                {
+                    <img src="@src" alt="" draggable="false" />
+                }
+            </div>
+            <button class="primary" @onclick="Finish">@FinishLabel</button>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public Heroine Heroine { get; set; } = default!;
+
+    [Parameter] public bool SoundOn { get; set; } = true;
+
+    /// <summary>最後のボタンの文字。</summary>
+    [Parameter] public string FinishLabel { get; set; } = "対局に戻る";
+
+    /// <summary>最後のボタンを押したとき。</summary>
+    [Parameter] public EventCallback OnFinished { get; set; }
+
+    private int step = -1;   // -1: 地の文, 0〜: セリフ, セリフ数: ご褒美
+
+    private void Next()
+    {
+        if (step < Heroine.ConfessionLines.Count) step++;
+    }
+
+    private Task Finish() => OnFinished.InvokeAsync();
+}

@@ -34,7 +34,7 @@ public static class GameModes
 
     public static string Description(GameMode mode) => mode switch
     {
-        GameMode.Heroine => "専用の牌で遊ぶ。対局前に攻略する女の子を選び、和了するたびに好感度(ハート最大5個)が1つ増える。",
+        GameMode.Heroine => "専用の牌で遊ぶ。対局前に攻略する女の子を選び、和了するたびに好感度(ハート最大5個)が1つ増える。ハートが5個貯まると告白され、特別な画像が手に入る。",
         _ => "標準のリーチ麻雀。",
     };
 
@@ -48,13 +48,14 @@ public static class GameModes
     /// <summary>
     /// そのモードで遊ぶ URL。<paramref name="baseUri"/> はアプリの基準 URL(NavigationManager.BaseUri、末尾は /)。
     /// 通常モードは mode を付けない(今までの URL のままで遊べるようにする)。
-    /// CPU の強さは既定値(全員 Lv2)のときは付けない。
+    /// CPU の強さは既定値(全員 Lv2)のとき、雀卓は既定値(緑の羅紗)のときは付けない。
     /// </summary>
-    public static string PlayUrl(string baseUri, GameMode mode, IReadOnlyList<Mahjong.AI.AiLevel>? cpuLevels = null)
+    public static string PlayUrl(string baseUri, GameMode mode, IReadOnlyList<Mahjong.AI.AiLevel>? cpuLevels = null, TableStyle? table = null)
     {
         var query = new List<string>();
         if (mode != GameMode.Normal) query.Add($"mode={ToQuery(mode)}");
         if (cpuLevels is not null && !CpuSettings.IsDefault(cpuLevels)) query.Add($"cpu={CpuSettings.ToQuery(cpuLevels)}");
+        if (table is not null && !TableSettings.IsDefault(table)) query.Add($"table={table.Id}");
         return query.Count == 0 ? baseUri : $"{baseUri}?{string.Join("&", query)}";
     }
 }

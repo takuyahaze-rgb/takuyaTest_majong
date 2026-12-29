@@ -94,7 +94,11 @@ h1:focus { outline: none; }   /* Blazor が見出しに自動でフォーカス�
     container-type: size;
     overflow: hidden;
     font-size: 2.6cqh;
+    /* 卓の画像は管理者画面で選ぶ(Home.razor で background-image を指定する)。読み込み前はこの色 */
     background: radial-gradient(ellipse at 50% 44%, #2c7d55 0%, #21643f 45%, #174a31 100%);
+    background-color: #1e5d3f;
+    background-size: cover;
+    background-position: center;
 }
 .stage button {
     font-size: 2.6cqh;
@@ -625,3 +629,132 @@ button:disabled { opacity: 0.5; cursor: default; }
     from { opacity: 0; scale: 0.92; }
     to   { opacity: 1; scale: 1; }
 }
+
+/* ───── 告白・アルバム(ヒロインモード) ───── */
+/* 開始画面: 告白済みの印と、選んだ子のくわしい紹介 */
+button.heroine-card { position: relative; }
+.confessed-badge { position: absolute; top: 4px; right: 6px; font-size: 1.4rem; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.3)); }
+.heroine-detail {
+    margin: -8px auto 20px;
+    max-width: 520px;
+    padding: 10px 14px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.9);
+    color: #333;
+    border-left: 6px solid var(--heroine-color);
+    text-align: left;
+    font-size: 0.9rem;
+}
+.heroine-detail .catch { font-weight: bold; color: var(--heroine-color); margin-bottom: 2px; }
+.heroine-detail .hint { margin-top: 4px; color: #c05080; font-weight: bold; }
+.heroine-detail button.album-btn { margin-top: 6px; background: var(--heroine-color); color: #fff; font-weight: bold; }
+/* 結果ダイアログ: 告白の前ぶれ */
+.confession-hint { color: var(--heroine-color); font-weight: bold; animation: hint-blink 1.2s ease-in-out infinite alternate; }
+@keyframes hint-blink { from { opacity: 0.55; } to { opacity: 1; } }
+
+/* 告白の場面(全画面。タップで進む) */
+.confession {
+    position: fixed;
+    inset: 0;
+    z-index: 20;
+    background: #1a0f22;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    overflow: hidden;
+    animation: confession-in 0.8s ease-out both;
+}
+@keyframes confession-in { from { opacity: 0; } to { opacity: 1; } }
+.confession-picture {
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+    animation: confession-zoom 12s ease-out both;
+}
+@keyframes confession-zoom { from { scale: 1.08; } to { scale: 1; } }
+/* ふわふわ上っていくハート */
+.confession-hearts { position: absolute; inset: 0; pointer-events: none; display: flex; justify-content: space-around; align-items: flex-end; }
+.confession-hearts span {
+    color: var(--heroine-color);
+    font-size: 2rem;
+    opacity: 0;
+    animation: heart-float 4s ease-in infinite;
+    text-shadow: 0 0 8px #fff;
+}
+@keyframes heart-float {
+    0%   { translate: 0 0; opacity: 0; }
+    20%  { opacity: 0.9; }
+    100% { translate: 0 -90vh; opacity: 0; }
+}
+.confession-box {
+    position: absolute;
+    left: 50%;
+    bottom: 3vh;
+    translate: -50% 0;
+    width: min(760px, 94vw);
+    padding: 12px 18px 22px;
+    border-radius: 14px;
+    background: rgba(255, 255, 255, 0.93);
+    color: #333;
+    border: 3px solid var(--heroine-color);
+    box-shadow: 0 4px 18px rgba(0, 0, 0, 0.4);
+    font-size: clamp(1rem, 2.6vmin, 1.35rem);
+    line-height: 1.6;
+    animation: box-in 0.35s ease-out both;
+}
+@keyframes box-in { from { opacity: 0; translate: -50% 10px; } to { opacity: 1; translate: -50% 0; } }
+.confession-box p { margin: 0; }
+.confession-box .speaker {
+    position: absolute;
+    top: -0.9em;
+    left: 14px;
+    padding: 0 12px;
+    border-radius: 999px;
+    background: var(--heroine-color);
+    color: #fff;
+    font-weight: bold;
+    font-size: 0.9em;
+}
+.confession-box.narration { font-style: italic; color: #555; }
+.confession-box .next-mark { position: absolute; right: 14px; bottom: 4px; font-size: 0.75em; color: var(--heroine-color); animation: hint-blink 0.8s ease-in-out infinite alternate; }
+.confession-reward {
+    position: absolute;
+    width: min(620px, 94vw);
+    max-height: 92vh;
+    overflow-y: auto;
+    padding: 16px;
+    border-radius: 14px;
+    background: rgba(255, 248, 252, 0.96);
+    color: #333;
+    text-align: center;
+    cursor: default;
+    border: 3px solid var(--heroine-color);
+    animation: reward-in 0.6s ease-out both;
+}
+.confession-reward h2 { margin: 0 0 6px; color: var(--heroine-color); }
+.confession-reward p { margin: 0 0 10px; }
+.reward-thumbs { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+.reward-thumbs img { height: 110px; border-radius: 8px; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3); }
+.confession-reward button.primary { margin-top: 12px; background: var(--heroine-color); color: #fff; }
+
+/* アルバム */
+.album-overlay { z-index: 15; }
+.dialog.album { width: min(760px, 100%); }
+.dialog.album h2 { color: var(--heroine-color); }
+.album-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.album-grid img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 8px; cursor: zoom-in; }
+.album-zoom { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.88); display: flex; align-items: center; justify-content: center; cursor: zoom-out; z-index: 16; }
+.album-zoom img { max-width: 96vw; max-height: 96vh; object-fit: contain; }
+
+/* ───── 管理者画面: 雀卓・好感度の調整 ───── */
+.table-pick { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; }
+.table-pick .cpu-name { width: 3.5em; font-weight: bold; }
+button.table-option { flex-direction: column; gap: 2px; padding: 4px; font-size: 0.8rem; border: 3px solid transparent; }
+button.table-option.on { border-color: var(--accent); }
+button.table-option img { width: 84px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 4px; display: block; }
+.affection-list li { flex-wrap: wrap; }
+.affection-list button.step { width: 2em; padding: 4px 0; font-weight: bold; }
+.affection-list .confessed { font-size: 0.85rem; }
+.affection-list .confessed.none { opacity: 0.6; }
+.affection-list li button { padding: 4px 10px; }

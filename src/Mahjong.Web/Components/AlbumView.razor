@@ -1,0 +1,32 @@
+@* 告白されたヒロインの特別な画像を見るアルバム。画像をタップすると大きく表示する。 *@
+@using Mahjong.Web.Game
+
+<div class="overlay album-overlay">
+    <div class="dialog album" style="--heroine-color:@Heroine.Color">
+        <h2>💌 @Heroine.Name のアルバム</h2>
+        <div class="album-grid">
+            @foreach (var src in Heroine.Specials)
+            {
+                <img src="@src" alt="" draggable="false" @onclick="() => zoomed = src" />
+            }
+        </div>
+        <button @onclick="OnReplay">告白をもう一度見る</button>
+        <button class="primary" @onclick="OnClose">閉じる</button>
+    </div>
+    @if (zoomed is not null)
+    {
+        <div class="album-zoom" @onclick="() => zoomed = null">
+            <img src="@zoomed" alt="" draggable="false" />
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public Heroine Heroine { get; set; } = default!;
+
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    [Parameter] public EventCallback OnReplay { get; set; }
+
+    private string? zoomed;   // 大きく表示している画像
+}

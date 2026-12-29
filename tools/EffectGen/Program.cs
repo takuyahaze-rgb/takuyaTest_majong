@@ -44,6 +44,24 @@ using (var png = HeroineBack.Png(scale: 2))
     png.Save(backPng, ImageFormat.Png);
 Console.WriteLine(backPng);
 
+// ───── 雀卓の画像(管理者画面で選ぶ) ─────
+string tableDir = Path.Combine(root, "src", "Mahjong.Web", "wwwroot", "images", "tables");
+Directory.CreateDirectory(tableDir);
+for (int i = 0; i < Tables.Felts.Length; i++)
+{
+    var (id, center, edge) = Tables.Felts[i];
+    using var felt = Tables.Felt(center, edge, seed: i + 1);
+    string feltPath = Path.Combine(tableDir, id + ".jpg");
+    Tables.SaveJpeg(felt, feltPath);
+    Console.WriteLine(feltPath);
+}
+using (var sunset = Tables.Photo(Path.Combine(root, "src", "Mahjong.Web", "wwwroot", "images", "heroine", "backgrounds", "deck.jpg")))
+{
+    string sunsetPath = Path.Combine(tableDir, "sunset.jpg");
+    Tables.SaveJpeg(sunset, sunsetPath);
+    Console.WriteLine(sunsetPath);
+}
+
 // ───── バトルスタート ─────
 
 static Bitmap DrawBattleStart(FontFamily family)

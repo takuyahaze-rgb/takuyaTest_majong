@@ -41,6 +41,7 @@
                 @foreach (var h in HeroineCatalog.All)
                 {
                     <button class="heroine-card @(heroine?.Id == h.Id ? "on" : "")" style="--heroine-color:@h.Color" @onclick="() => SelectHeroine(h)">
+                        @if (Affection.IsConfessed(h.Id)) { <span class="confessed-badge" title="告白済み">💌</span> }
                         <img src="@h.Image" alt="" draggable="false" />
                         <span class="name">@h.Name</span>
                         <span class="profile">@h.Profile</span>
@@ -48,6 +49,22 @@
                     </button>
                 }
             </div>
+            @if (heroine is not null)
+            {
+                @* 選んだ子のくわしい紹介 *@
+                <div class="heroine-detail" style="--heroine-color:@heroine.Color">
+                    <div class="catch">「@heroine.Catchphrase」</div>
+                    <div>好きな役: @heroine.FavoriteYaku</div>
+                    @if (Affection.IsConfessed(heroine.Id))
+                    {
+                        <button class="album-btn" @onclick="() => albumOpen = true">💌 アルバムを見る</button>
+                    }
+                    else
+                    {
+                        <div class="hint">ハートを5個貯めると……?</div>
+                    }
+                </div>
+            }
         }
 
         <div class="settings">
@@ -75,6 +92,16 @@
         <button class="primary big" @onclick="Start" disabled="@(mode == GameMode.Heroine && heroine is null)">対局開始</button>
         <p class="help">捨てたい牌をタップすると持ち上がり、もう一度タップすると捨てます。</p>
     </div>
+
+    @if (albumOpen && heroine is not null && Affection.IsConfessed(heroine.Id))
+    {
+        <AlbumView Heroine="heroine" OnClose="() => albumOpen = false" OnReplay="ReplayConfession" />
+    }
+    @if (confessing is not null)
+    {
+        @* アルバムから告白をもう一度見る *@
+        <ConfessionView Heroine="confessing" SoundOn="Session.SoundOn" FinishLabel="アルバムに戻る" OnFinished="() => confessing = null" />
+    }
 }
 else
 {
@@ -85,7 +112,7 @@ else
 
     @* 16:9 の卓。中の大きさはすべて卓の高さ(cqh)を基準にして、端末の大きさに合わせて拡大・縮小する *@
     <div class="viewport">
-        <div class="stage">
+        <div class="stage" style="background-image:url('@table.Image')">
             @* ───── 左上: ドラ表示牌・出来事 ───── *@
             <div class="dora-panel">
                 <div class="panel-label">ドラ</div>
@@ -306,7 +333,11 @@ else
                             <div class="line">@heroine.Name「@heroine.Reaction(hearts)」</div>
                         </div>
                     </div>
-                    @if (heartGained && rewardPicture is not null)
+                    @if (pendingConfession)
+                    {
+                        <p class="confession-hint" style="--heroine-color:@heroine.Color">……@(heroine.Name)の様子が、なんだかおかしい?</p>
+                    }
+                    else if (heartGained && rewardPicture is not null)
                     {
                         @* ご褒美の絵(ランダム) *@
                         <img class="reward-picture" src="@rewardPicture" alt="" draggable="false" />
@@ -328,9 +359,14 @@ else
                         </tr>
                     }
                 </table>
-                <button class="primary" @onclick="Session.NextRound">次へ</button>
+                <button class="primary" @onclick="NextFromResult">次へ</button>
             </div>
         </div>
+        @if (confessing is not null)
+        {
+            @* ハートが 5 個貯まったときの告白 *@
+            <ConfessionView Heroine="confessing" SoundOn="Session.SoundOn" OnFinished="FinishConfessionAsync" />
+        }
     }
     else if (Session.RoundResult is null && Session.FinalResult is GameResult g && !Session.IsRunning)
     {
@@ -373,6 +409,10 @@ else
     private bool heartGained;      // 表示中の局でハートが増えたか
     private string? rewardPicture;   // ハートが増えたときに出すご褒美の絵(ランダム)
     private string? startBackground; // ヒロインモードの開始画面の背景(ランダム)
+    private bool pendingConfession;  // 表示中の局のあとに告白の場面を出すか
+    private Heroine? confessing;     // 告白の場面を表示中の女の子
+    private bool albumOpen;          // 開始画面でアルバムを開いているか
+    private TableStyle table = TableSettings.Default;   // 雀卓の画像(URL の ?table=… で決まる)
 
     protected override async Task OnInitializedAsync()
     {
@@ -382,6 +422,7 @@ else
         var query = System.Web.HttpUtility.ParseQueryString(new Uri(Nav.Uri).Query);
         mode = GameModes.Parse(query["mode"]);
         cpuLevels = CpuSettings.Parse(query["cpu"]);
+        table = TableSettings.Parse(query["table"]);
         if (int.TryParse(query["seed"], out int seed)) seedText = seed.ToString();
         // 画面確認用: &auto=N で最初の N 回の打牌を自動でツモ切りし、鳴きはパスする
         if (int.TryParse(query["auto"], out int auto)) autoDiscards = auto;
@@ -411,6 +452,7 @@ else
         if (Session.RoundResult is not RoundResult r || ReferenceEquals(r, heartCheckedFor)) return;
         heartCheckedFor = r;
         heartGained = false;
+        pendingConfession = false;
         if (AffectionStore.IsHumanWin(r)) _ = GainHeartAsync(heroine);
     }
 
@@ -418,8 +460,28 @@ else
     {
         heartGained = await Affection.AddHeartAsync(h.Id);
         if (heartGained) rewardPicture = HeroinePictures.Pick(HeroinePictures.Rewards);
+        // ハートが 5 個になったら(まだなら)告白される
+        pendingConfession = Affection.ShouldConfess(h.Id);
         await InvokeAsync(StateHasChanged);
     }
+
+    /// <summary>局の結果の「次へ」。告白が待っていれば先に告白の場面を出す。</summary>
+    private void NextFromResult()
+    {
+        if (pendingConfession && heroine is not null) confessing = heroine;
+        else Session.NextRound();
+    }
+
+    /// <summary>告白の場面が終わったら、特別な画像を手に入れたことを保存して次の局へ進む。</summary>
+    private async Task FinishConfessionAsync()
+    {
+        if (confessing is not null) await Affection.ConfessAsync(confessing.Id);
+        confessing = null;
+        pendingConfession = false;
+        Session.NextRound();
+    }
+
+    private void ReplayConfession() => confessing = heroine;
 
     private int autoDiscards;
 

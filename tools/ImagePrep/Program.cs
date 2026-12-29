@@ -50,12 +50,49 @@ foreach (var (source, name) in backgrounds)
     Save(Resize(img, 1600), Path.Combine(dst, "backgrounds", name + ".jpg"));
 }
 
+// ───── 特別画像(告白されたときにもらえる): Nichijou のシートをコマごとに分割する ─────
+// 分割した原寸の PNG を HerionImage/Nichijou/split_{ID}_{番号}.png に保存し、アプリ用には横 700 の JPEG にする。
+// 番号 1 は告白シーンで見せる絵。区切り線の位置は画像を見て決めた(斜めの区切りは内側で切る)
+string nichijou = Path.Combine(src, "Nichijou");
+string quartet = "放課後の後輩ヒロインズ四重奏.png";      // 2×2: 玲奈 / 美月(表記は氷見 美桜) / ひより / 美羽
+string charSheet = "パステル美少女キャラクターシート.png";      // 2×2: 玲奈 / 美月 / ひより / 美羽
+string expressions = "放課後の小悪魔ヒロイン表情シート.png"; // 上 2 コマ + 下 3 コマ: すべて玲奈
+(string File, string Name, Rectangle Area)[] specials =
+[
+    (quartet, "rena_1", new(0, 0, 655, 605)),
+    (quartet, "mitsuki_1", new(670, 0, 584, 605)),
+    (quartet, "hiyori_1", new(0, 622, 615, 632)),
+    (quartet, "miu_1", new(635, 622, 619, 632)),
+    (charSheet, "rena_2", new(0, 0, 605, 622)),
+    (charSheet, "mitsuki_2", new(632, 0, 622, 622)),
+    (charSheet, "hiyori_2", new(0, 630, 605, 624)),
+    (charSheet, "miu_2", new(632, 630, 622, 624)),
+    (expressions, "rena_3", new(0, 0, 785, 675)),
+    (expressions, "rena_4", new(808, 0, 446, 675)),
+    (expressions, "rena_5", new(0, 684, 380, 570)),
+    (expressions, "rena_6", new(415, 684, 340, 570)),
+    (expressions, "rena_7", new(790, 684, 464, 570)),
+];
+foreach (var group in specials.GroupBy(s => s.File))
+{
+    using var img = new Bitmap(Path.Combine(nichijou, group.Key));
+    foreach (var (_, name, area) in group)
+    {
+        string split = Path.Combine(nichijou, $"split_{name}.png");
+        using (var piece = Crop(img, area, area.Width, area.Height))
+            piece.Save(split, ImageFormat.Png);
+        Console.WriteLine($"{split} (分割)");
+
+        using var part = new Bitmap(split);
+        int width = Math.Min(700, part.Width);
+        Save(Resize(part, width), Path.Combine(dst, "specials", name + ".jpg"));
+    }
+}
+
 // ───── ご褒美の絵(好感度が上がったときに 1 枚ランダムに出す): 横 1000 に縮める ─────
+// Nichijou のシートは告白でもらえる特別画像にしたので、ここには入れない
 (string Source, string Name)[] pictures =
 [
-    (Path.Combine("Nichijou", "パステル美少女キャラクターシート.png"), "character_sheet"),
-    (Path.Combine("Nichijou", "放課後の小悪魔ヒロイン表情シート.png"), "rena_expressions"),
-    (Path.Combine("Nichijou", "放課後の後輩ヒロインズ四重奏.png"), "after_school"),
     (Path.Combine("Hatsuhinode", "桜灯りの四人、夕暮れの思い出.png"), "sunset_memories"),
     (Path.Combine("Hatsuhinode", "桜と灯籠の夕映えデッキ.png"), "sunset_deck"),
 ];

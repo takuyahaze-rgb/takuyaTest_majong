@@ -305,14 +305,20 @@ public interface IGameObserver
 - モードは URL の `?mode=` で決める(`GameMode`・`GameModes`)。指定なし・`normal` は通常モード、`heroine` はヒロインモード。開始画面ではモードを切り替えられず、管理者が発行した URL でモードが決まる
 - 管理者画面は `/admin`(画面上のどこにもリンクを置かない隠し URL。パスワードなし)。モードごとの URL を表示し、コピー・別タブで開くことができる。GitHub Pages では `404.html` を `index.html` と同じにしているため、`/admin` を直接開いても動く
 - CPU の強さ: 管理者画面でモードごとに CPU1〜CPU3 の強さを Lv1〜Lv3 から選ぶと、URL の `cpu=` に 3 桁で入る(例: `cpu=321` は CPU1 が Lv3、CPU2 が Lv2、CPU3 が Lv1。`CpuSettings`)。指定なし・不正な値は全員 Lv2 で、全員 Lv2 のときは URL に付けない。遊ぶ人は開始画面で強さを変えられず、表示だけされる(対局中も他家の名前の横に「Lv3」のように出す)
+- 雀卓: 管理者画面でモードごとに卓の画像を選ぶと、URL の `table=` に入る(`TableSettings`。緑の羅紗 `green`・紺の羅紗 `blue`・ワインレッド `wine`・さくら色 `pink`・漆黒 `black`・夕暮れのデッキ `sunset`)。指定なし・知らない値は緑の羅紗で、そのときは URL に付けない。画像は `wwwroot/images/tables/`(1280×720 の JPEG)で、羅紗は `tools/EffectGen` がグラデーションと細かいノイズで描き、夕暮れのデッキはヒロインモードの背景(`deck.jpg`)をぼかして暗くしたもの。`Home` が卓(`.stage`)の `background-image` に指定する
+- 好感度の調整: 管理者画面で、その端末の各ヒロインのハートを −/+ で 0〜5 に変えられる。告白済みかどうかも表示し、「告白を戻す」で未告白に戻せる(告白の場面を確かめるときは、ハートを5個・未告白にして和了する)
 - 通常モード: これまでと同じ
 - ヒロインモード:
   - 牌は `wwwroot/images/heroine/tiles/`(ファイル名は通常の牌と同じ)。`Home` が `CascadingValue`(名前 `TileFolder`)で牌のフォルダを渡し、`TileImage` が受け取る。表の画像は通常の牌をピンク系に色替えした仮のもの。裏面(`back.svg`)はピンク地の真ん中にハートを置いた専用の絵で、`tools/EffectGen` が通常の裏面と同じ形・模様で描く(素材として `mahjong_tiles/svg/back_heroine.svg`・`mahjong_tiles/png/back_heroine.png` にも書き出す。通常の `back.*` は上書きしない)
-  - 開始画面で攻略する女の子を選ぶ(選ぶまで対局開始できない)。女の子の名前・紹介文・絵・好感度ごとの一言は `HeroineCatalog`(`Game/Heroine.cs`)にまとめる。女の子は4人(月城 玲奈・白河 美月・天野 ひより・望月 美羽。名前と性格は `HerionImage` のキャラクターシートから、一言は仮)。顔は丸いアイコンで表示する
+  - 開始画面で攻略する女の子を選ぶ(選ぶまで対局開始できない)。女の子の名前・紹介文・口ぐせ・好きな役・絵・好感度ごとの一言・告白セリフは `HeroineCatalog`(`Game/Heroine.cs`)にまとめる。女の子は4人(月城 玲奈・白河 美月・天野 ひより・望月 美羽)。性格は `HerionImage/ヒロイン プロフィール.txt` に合わせ、ゲーム用に足した設定(口ぐせ・好きな役・打ち方・一言・告白セリフ)もその資料に書く。顔は丸いアイコンで表示し、選んだ子の口ぐせと好きな役をカードの下に出す
   - 自分が和了した局(ダブロンで他家と同時の場合も含む)ごとに、好感度(ハート)が1つ増える。最大5個。結果ダイアログに「好感度アップ!」とハート、女の子の一言を出す。対局中は卓の左に女の子とハートを表示する
-  - 絵は `HerionImage/`(元画像。素材としてリポジトリで管理する)から開発用ツール `tools/ImagePrep`(C#、Windows 専用、ソリューション外)で切り抜き・縮小し、`wwwroot/images/heroine/` に JPEG で置く(元は 1 枚 2〜4MB、加工後は全部で約 1.6MB)。`girls/` は顔(アイコン画像を4分割したもので、分割した原寸の PNG は `HerionImage/icon/icon_{ID}.png` にも保存する)、`backgrounds/` は開始画面の背景、`pictures/` はご褒美の絵
+  - 絵は `HerionImage/`(元画像。素材としてリポジトリで管理する)から開発用ツール `tools/ImagePrep`(C#、Windows 専用、ソリューション外)で切り抜き・縮小し、`wwwroot/images/heroine/` に JPEG で置く(元は 1 枚 2〜4MB、加工後は全部で約 1.6MB)。`girls/` は顔(アイコン画像を4分割したもので、分割した原寸の PNG は `HerionImage/icon/icon_{ID}.png` にも保存する)、`backgrounds/` は開始画面の背景、`pictures/` はご褒美の絵(夕暮れの絵 2 枚)、`specials/` は告白で手に入る特別な画像
   - 開始画面の背景は開くたびに `HeroinePictures.Backgrounds` からランダムに選ぶ。好感度が上がったときは、結果ダイアログに `HeroinePictures.Rewards` からランダムに選んだご褒美の絵を出す
-  - 好感度と最後に選んだ子は、ブラウザの `localStorage` に保存する(`AffectionStore`。キーは `mahjong.affection.{ID}`・`mahjong.heroine.selected`)。サーバーが無いため端末(ブラウザ)ごとの保存で、別の端末には引き継がれない。管理者画面から、その端末の好感度をリセットできる
+  - 告白: 自分が和了した局でハートが5個になっていて、まだ告白されていなければ(`AffectionStore.ShouldConfess`)、結果ダイアログに「……の様子が、なんだかおかしい?」と出し、「次へ」で告白の場面(`ConfessionView`)を全画面で出す。呼び出された場面の地の文 → 告白セリフ(4 行。タップで 1 行ずつ進み、行ごとに音声を流す)→「特別な画像を手に入れた!」と画像を並べる。「対局に戻る」で告白済みを保存して次の局へ進む
+  - 特別な画像: `HerionImage/Nichijou` の 3 枚のシート(四重奏・キャラクターシート・玲奈の表情シート)を `tools/ImagePrep` でヒロインごとに切り分け、`wwwroot/images/heroine/specials/{ID}_{番号}.jpg`(幅 700 以下)に置く。切り分けた原寸の PNG は `HerionImage/Nichijou/split_{ID}_{番号}.png` にも保存する。玲奈 7 枚、ほかの 3 人は 2 枚ずつ。1 枚目(四重奏から切り出した絵)を告白の場面に使う。四重奏の右上の子(シートでは「氷見 美桜」)は性格が同じ美月として扱う
+  - アルバム: 告白済みの子はカードに 💌 が付き、開始画面の「アルバムを見る」で特別な画像を一覧・拡大でき、告白をもう一度見られる(`AlbumView`)
+  - 告白の音声: `tools/VoiceGen` が `Heroine.cs` をそのまま読み込み(ファイルをリンクしてコンパイルする。セリフを二重管理しない)、Windows の新しい音声合成(OneCore。`Windows.Media.SpeechSynthesis`)で `wwwroot/sounds/confession/{ID}_{行番号}.wav` に書き出す。System.Speech では声を 1 種類しか選べないため、OneCore の声(玲奈・ひよりは Haruka、美月・美羽は Ayumi)と高さ・速さの組み合わせでヒロインごとに声を変える(玲奈: 少し高く甘く、美月: 低めで落ち着いて、ひより: 高く早口、美羽: 高めでとてもゆっくり)。読み間違えやすい言葉(美羽→みう など)は読み方を置き換えてから読ませる。このため VoiceGen の対象は `net9.0-windows10.0.19041.0`
+  - 好感度・告白済み・最後に選んだ子は、ブラウザの `localStorage` に保存する(`AffectionStore`。キーは `mahjong.affection.{ID}`・`mahjong.confessed.{ID}`・`mahjong.heroine.selected`)。サーバーが無いため端末(ブラウザ)ごとの保存で、別の端末には引き継がれない。管理者画面から、その端末の好感度と告白を変更・リセットできる
 
 ## 9. テスト・ディレクトリ構成・マイルストーン
 
@@ -333,12 +339,12 @@ Mahjong.sln
 │   ├─ Mahjong.Console/     # コンソールUI
 │   └─ Mahjong.Web/         # Blazor WebAssembly(ブラウザ版)
 ├─ tools/
-│   ├─ VoiceGen/            # 掛け声 WAV を作る開発用ツール(ソリューション外)
-│   ├─ EffectGen/           # 演出画像(バトルスタート)を作る開発用ツール(ソリューション外)
-│   └─ ImagePrep/           # ヒロインの絵を HerionImage から切り抜き・縮小する開発用ツール(ソリューション外)
+│   ├─ VoiceGen/            # 掛け声・告白セリフの WAV を作る開発用ツール(ソリューション外)
+│   ├─ EffectGen/           # 演出画像(バトルスタート)・ヒロイン用の牌の裏面・雀卓の画像を作る開発用ツール(ソリューション外)
+│   └─ ImagePrep/           # ヒロインの絵・特別な画像を HerionImage から切り抜き・縮小する開発用ツール(ソリューション外)
 ├─ mahjong_tiles/           # 素材: 牌の画像(png/・svg/。ヒロイン用の裏面 back_heroine.* も)
 ├─ mahjong_effects/         # 素材: 演出画像(リーチ・ロンなど。バトルスタートも)
-├─ HerionImage/             # 素材: ヒロインモードの元画像(アイコン・シート・背景。4 分割したアイコンも)
+├─ HerionImage/             # 素材: ヒロインモードの元画像(アイコン・シート・背景。4 分割したアイコン、Nichijou の切り分けた画像、プロフィール資料も)
 └─ tests/
     ├─ Mahjong.Core.Tests/
     └─ Mahjong.Engine.Tests/

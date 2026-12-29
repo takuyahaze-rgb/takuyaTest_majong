@@ -90,6 +90,60 @@ public class HeroineModeTests
     }
 
     [Fact]
+    public async Task ハートが5個で未告白なら告白され告白は保存される()
+    {
+        var storage = new MemoryStorage();
+        var store = new AffectionStore(storage);
+        await store.LoadAsync();
+        string id = HeroineCatalog.All[1].Id;
+
+        await store.SetHeartsAsync(id, Heroine.MaxHearts - 1);
+        Assert.False(store.ShouldConfess(id));
+        await store.AddHeartAsync(id);
+        Assert.True(store.ShouldConfess(id));
+
+        await store.ConfessAsync(id);
+        Assert.False(store.ShouldConfess(id));   // 告白は 1 回だけ
+
+        var next = new AffectionStore(storage);
+        await next.LoadAsync();
+        Assert.True(next.IsConfessed(id));
+        Assert.False(next.IsConfessed(HeroineCatalog.All[0].Id));
+
+        // 管理者画面で告白を戻すと、もう一度告白される
+        await next.ResetConfessionAsync(id);
+        Assert.True(next.ShouldConfess(id));
+    }
+
+    [Fact]
+    public async Task 管理者画面でハートの数を直接変えられる()
+    {
+        var storage = new MemoryStorage();
+        var store = new AffectionStore(storage);
+        await store.LoadAsync();
+        string id = HeroineCatalog.All[3].Id;
+
+        await store.SetHeartsAsync(id, 3);
+        Assert.Equal(3, store.GetHearts(id));
+        await store.SetHeartsAsync(id, 99);
+        Assert.Equal(Heroine.MaxHearts, store.GetHearts(id));
+        await store.SetHeartsAsync(id, -1);
+        Assert.Equal(0, store.GetHearts(id));
+
+        await store.SetHeartsAsync(id, 2);
+        await store.ConfessAsync(id);
+        var next = new AffectionStore(storage);
+        await next.LoadAsync();
+        Assert.Equal(2, next.GetHearts(id));
+
+        // すべてリセットすると告白も消える
+        await next.ResetAsync();
+        Assert.Equal(0, next.GetHearts(id));
+        Assert.False(next.IsConfessed(id));
+        Assert.DoesNotContain(storage.Data.Keys, k => !k.EndsWith("selected"));
+    }
+
+    [Fact]
     public void 自分が和了した局だけをハートの対象にする()
     {
         RoundResult Result(RoundEndType type, params int[] winners) => new()

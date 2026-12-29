@@ -1,6 +1,7 @@
 // 麻雀 Web 版の掛け声 WAV を作るツール。
 // Windows の日本語音声合成(Haruka)で掛け声を読み上げ、短い効果音と重ねて
 // src/Mahjong.Web/wwwroot/sounds/*.wav に書き出す。
+// ヒロインの告白セリフも sounds/confession/ に書き出す(Confession.cs)。
 //
 // 使い方(麻雀フォルダで): dotnet run --project tools/VoiceGen
 // 出力先を変えるときは引数にフォルダを渡す。
@@ -49,6 +50,9 @@ foreach (var (name, text, sfx) in voices)
     WriteWav(path, mixed);
     Console.WriteLine($"{path} ({mixed.Length / (double)SampleRate:0.00} 秒)");
 }
+
+// ヒロインの告白セリフ(sounds/confession/{ID}_{番号}.wav)
+await Confession.GenerateAsync(Path.Combine(outDir, "confession"));
 
 // ───── 声 ─────
 

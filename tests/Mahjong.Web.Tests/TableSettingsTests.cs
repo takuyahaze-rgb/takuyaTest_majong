@@ -1,0 +1,39 @@
+using Mahjong.Web.Game;
+
+namespace Mahjong.Web.Tests;
+
+/// <summary>管理者画面で選ぶ雀卓(URL の ?table=…)のテスト。</summary>
+public class TableSettingsTests
+{
+    private const string BaseUri = "https://example.github.io/repo/";
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("unknown")]
+    public void 指定が無いか知らない値なら緑の羅紗(string? value) =>
+        Assert.Equal("green", TableSettings.Parse(value).Id);
+
+    [Fact]
+    public void 発行したURLを読み戻すと同じ卓になる()
+    {
+        foreach (var table in TableSettings.All)
+        {
+            string url = GameModes.PlayUrl(BaseUri, GameMode.Heroine, null, table);
+            string? value = System.Web.HttpUtility.ParseQueryString(new Uri(url).Query)["table"];
+            Assert.Equal(table, TableSettings.Parse(value));
+        }
+    }
+
+    [Fact]
+    public void 既定の卓ならURLに付けない()
+    {
+        Assert.Equal(BaseUri, GameModes.PlayUrl(BaseUri, GameMode.Normal, null, TableSettings.Default));
+        Assert.Equal(BaseUri + "?mode=heroine&table=pink",
+            GameModes.PlayUrl(BaseUri, GameMode.Heroine, CpuSettings.Default, TableSettings.Parse("pink")));
+    }
+
+    [Fact]
+    public void 卓のIDは重ならない() =>
+        Assert.Equal(TableSettings.All.Count, TableSettings.All.Select(t => t.Id).Distinct().Count());
+}

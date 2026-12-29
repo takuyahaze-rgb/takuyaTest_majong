@@ -36,13 +36,15 @@ public sealed class BrowserStorage(IJSRuntime js) : IKeyValueStorage
     }
 }
 
-/// <summary>ヒロインモードの好感度と、最後に選んだ女の子を覚えておく。</summary>
+/// <summary>ヒロインモードの好感度・告白されたか・最後に選んだ女の子を覚えておく。</summary>
 public sealed class AffectionStore(IKeyValueStorage storage)
 {
     private const string KeyPrefix = "mahjong.affection.";
+    private const string ConfessedPrefix = "mahjong.confessed.";
     private const string SelectedKey = "mahjong.heroine.selected";
 
     private readonly Dictionary<string, int> _hearts = new();
+    private readonly HashSet<string> _confessed = new();
     private bool _loaded;
 
     /// <summary>最後に選んだ女の子の ID。</summary>
@@ -57,6 +59,7 @@ public sealed class AffectionStore(IKeyValueStorage storage)
             _hearts[h.Id] = int.TryParse(await storage.GetAsync(KeyPrefix + h.Id), out int n)
                 ? Math.Clamp(n, 0, Heroine.MaxHearts)
                 : 0;
+            if (await storage.GetAsync(ConfessedPrefix + h.Id) == "1") _confessed.Add(h.Id);
         }
         SelectedId = HeroineCatalog.Find(await storage.GetAsync(SelectedKey))?.Id;
         _loaded = true;
@@ -81,13 +84,45 @@ public sealed class AffectionStore(IKeyValueStorage storage)
         return true;
     }
 
-    /// <summary>この端末の好感度をすべて 0 に戻す。</summary>
+    /// <summary>ハートの数を直接決める(管理者画面用)。0〜5 に収める。</summary>
+    public async Task SetHeartsAsync(string heroineId, int hearts)
+    {
+        hearts = Math.Clamp(hearts, 0, Heroine.MaxHearts);
+        _hearts[heroineId] = hearts;
+        if (hearts == 0) await storage.RemoveAsync(KeyPrefix + heroineId);
+        else await storage.SetAsync(KeyPrefix + heroineId, hearts.ToString());
+    }
+
+    /// <summary>もう告白されたか(告白されると特別な画像が見られる)。</summary>
+    public bool IsConfessed(string heroineId) => _confessed.Contains(heroineId);
+
+    /// <summary>
+    /// 自分が和了した局で、告白の場面を出すべきか。
+    /// ハートが最大になっていて、まだ告白されていないとき(管理者画面でハートを 5 にした場合も含む)。
+    /// </summary>
+    public bool ShouldConfess(string heroineId) => GetHearts(heroineId) >= Heroine.MaxHearts && !IsConfessed(heroineId);
+
+    /// <summary>告白された(特別な画像が手に入った)ことを保存する。</summary>
+    public async Task ConfessAsync(string heroineId)
+    {
+        _confessed.Add(heroineId);
+        await storage.SetAsync(ConfessedPrefix + heroineId, "1");
+    }
+
+    /// <summary>告白を「まだ」に戻す(管理者画面用)。</summary>
+    public async Task ResetConfessionAsync(string heroineId)
+    {
+        _confessed.Remove(heroineId);
+        await storage.RemoveAsync(ConfessedPrefix + heroineId);
+    }
+
+    /// <summary>この端末の好感度と告白をすべて最初に戻す。</summary>
     public async Task ResetAsync()
     {
         foreach (var h in HeroineCatalog.All)
         {
-            _hearts[h.Id] = 0;
-            await storage.RemoveAsync(KeyPrefix + h.Id);
+            await SetHeartsAsync(h.Id, 0);
+            await ResetConfessionAsync(h.Id);
         }
     }
 
