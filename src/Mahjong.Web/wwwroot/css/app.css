@@ -1036,7 +1036,65 @@ button.intro-bubble .replay { flex: none; font-size: 1.2rem; }
 /* 持ち時間の残り(鳴きのポップアップと、自分の番の右下に出す) */
 .countdown { position: relative; height: 3.2cqh; min-width: 30cqh; border-radius: 999px; background: rgba(0, 0, 0, 0.45); overflow: hidden; }
 .countdown .bar { position: absolute; inset: 0 auto 0 0; background: #4fc36b; transition: width 0.2s linear; }
+.countdown.bank .bar { background: #f39c12; }
 .countdown.hurry .bar { background: #e74c3c; }
 .countdown .sec { position: relative; display: block; text-align: center; font-size: 2.4cqh; line-height: 3.2cqh; font-weight: bold; color: #fff; text-shadow: 0 0.1cqh 0.3cqh rgba(0, 0, 0, 0.8); }
 .call-popup .countdown { margin-bottom: 1.2cqh; }
 .actions .countdown { margin-bottom: 1cqh; align-self: stretch; }
+
+/* 告白のセリフを自動で進める(セリフの枠の右上) */
+.confession-box .auto-toggle {
+    position: absolute; top: -14px; right: 12px;
+    font-size: 0.8rem; padding: 4px 12px; border-radius: 999px;
+    background: #fff; color: var(--heroine-color); border: 2px solid var(--heroine-color); font-weight: bold;
+}
+.confession-box .auto-toggle.on { background: var(--heroine-color); color: #fff; }
+
+/* ───── ドラのキラキラ ───── */
+.tile-wrap { position: relative; display: inline-block; line-height: 0; }
+.tile-wrap.sparkle > img.tile:not(.dim) { animation: dora-glow 2.4s ease-in-out infinite; }
+@keyframes dora-glow {
+    0%, 100% { filter: drop-shadow(0 0 0.15cqh rgba(255, 215, 0, 0.55)); }
+    50% { filter: drop-shadow(0 0 0.9cqh rgba(255, 232, 90, 0.95)) brightness(1.08); }
+}
+/* 4 つの角の星(牌の大きさに合わせて % で決める) */
+.tile-wrap.sparkle::before, .tile-wrap.sparkle::after {
+    content: ""; position: absolute; width: 42%; aspect-ratio: 1; pointer-events: none; z-index: 1;
+    background: radial-gradient(circle, #fff 0 18%, #fff3a8 40%, rgba(255, 215, 0, 0) 72%);
+    clip-path: polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%);
+    animation: twinkle 1.8s ease-in-out infinite;
+}
+.tile-wrap.sparkle::before { top: -12%; left: -10%; }
+.tile-wrap.sparkle::after { bottom: 8%; right: -12%; animation-delay: 0.9s; width: 32%; }
+.tile-wrap.sparkle:has(> img.selected)::before, .tile-wrap.sparkle:has(> img.selected)::after { translate: 0 -2.4cqh; }
+@keyframes twinkle {
+    0%, 100% { opacity: 0; transform: scale(0.3) rotate(0deg); }
+    50% { opacity: 1; transform: scale(1) rotate(45deg); }
+}
+
+/* ───── 選んでいる牌と同じ種類の牌(河・副露・ドラ表示牌) ───── */
+img.tile.same {
+    outline: 0.45cqh solid #ffe94d; outline-offset: -0.15cqh; border-radius: 0.4cqh;
+    filter: brightness(1.12) drop-shadow(0 0 0.9cqh rgba(255, 233, 77, 0.95));
+    animation: same-pulse 1s ease-in-out infinite alternate;
+}
+.tile-wrap.sparkle > img.tile.same { animation: same-pulse 1s ease-in-out infinite alternate; }
+@keyframes same-pulse { from { outline-color: #ffe94d; } to { outline-color: #ff9d2e; } }
+.seat-list .tag.ai { background: #7d5fff; color: #fff; }
+
+/* ───── AI サポート(おすすめを四角い枠で教える)・オート ───── */
+.actions .assist-btn { font-size: 2.4cqh; padding: 0.8cqh 2cqh; background: rgba(0, 0, 0, 0.45); color: #fff; font-weight: bold; }
+.actions .assist-btn.on { background: #00a8c6; }
+.actions .advice-text {
+    font-size: 2.6cqh; font-weight: bold; color: #7ff3ff; padding: 0.4cqh 1.4cqh; border-radius: 1cqh;
+    background: rgba(0, 0, 0, 0.55);
+}
+img.tile.hand-tile.advice { outline: 0.6cqh solid #00e5ff; outline-offset: 0.2cqh; animation: advice-pulse 0.9s ease-in-out infinite alternate; }
+.stage button.advice, .call-popup button.advice { outline: 0.6cqh solid #00e5ff; outline-offset: 0.4cqh; animation: advice-pulse 0.9s ease-in-out infinite alternate; }
+@keyframes advice-pulse { from { outline-color: #00e5ff; } to { outline-color: #b4fbff; } }
+.stage button.autoplay { right: 38cqh; }
+.stage button.autoplay.on { background: #00a8c6; color: #fff; }
+.autoplay-banner {
+    position: absolute; top: 7cqh; right: 2cqh; padding: 0.6cqh 1.6cqh; border-radius: 1cqh;
+    background: rgba(0, 168, 198, 0.85); color: #fff; font-weight: bold; font-size: 2.2cqh; pointer-events: none;
+}

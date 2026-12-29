@@ -1,7 +1,15 @@
-@* 牌 1 枚の画像(wwwroot/images/tiles/*.svg)。Tile が null なら裏向き。 *@
+@* 牌 1 枚の画像(wwwroot/images/tiles/*.svg)。Tile が null なら裏向き。
+   Sparkle を付けると、ドラとしてキラキラ光らせる(星の飾りを重ねるため、画像を span で包む)。 *@
 @using Mahjong.Core
 
-<img class="tile @CssClass" src="@Src" alt="@Label" title="@Label" draggable="false" @onclick="OnClick" />
+@if (Sparkle)
+{
+    <span class="tile-wrap sparkle"><img class="tile @CssClass" src="@Src" alt="@Label" title="@Label" draggable="false" @onclick="OnClick" /></span>
+}
+else
+{
+    <img class="tile @CssClass" src="@Src" alt="@Label" title="@Label" draggable="false" @onclick="OnClick" />
+}
 
 @code {
     /// <summary>表示する牌(null なら裏向き)。</summary>
@@ -9,6 +17,9 @@
 
     /// <summary>大きさ・状態を表す CSS クラス(例: "small", "selected", "dim")。</summary>
     [Parameter] public string? CssClass { get; set; }
+
+    /// <summary>ドラとしてキラキラ光らせるか。</summary>
+    [Parameter] public bool Sparkle { get; set; }
 
     [Parameter] public EventCallback OnClick { get; set; }
 

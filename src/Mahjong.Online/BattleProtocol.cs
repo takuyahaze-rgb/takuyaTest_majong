@@ -6,17 +6,22 @@ namespace Mahjong.Online;
 
 /// <summary>対戦の設定(待機画面で部屋を作った人が選ぶ)。</summary>
 /// <param name="Length">東風戦・東南戦。</param>
-/// <param name="TimeLimitSeconds">打牌・鳴き・ロンを考えられる秒数(0 なら制限なし)。</param>
+/// <param name="TimeLimitSeconds">1 手ごとに、打牌・鳴き・ロンを考えられる秒数(0 なら制限なし)。</param>
 /// <param name="CpuLevel">空いた席に入る CPU の強さ。</param>
-public sealed record BattleSettings(GameLength Length = GameLength.Tonpuu, int TimeLimitSeconds = 15, AiLevel CpuLevel = AiLevel.Efficiency)
+/// <param name="BankSeconds">1 人ごとの持ち時間(秒)。1 手の制限時間を超えた分をここから減らし、なくなったら時間切れ。対局ごとに戻る。</param>
+public sealed record BattleSettings(GameLength Length = GameLength.Tonpuu, int TimeLimitSeconds = 15, AiLevel CpuLevel = AiLevel.Efficiency, int BankSeconds = 60)
 {
     /// <summary>待機画面で選べる制限時間(秒)。0 は制限なし。</summary>
     public static readonly int[] TimeLimitChoices = [10, 15, 20, 30, 0];
+
+    /// <summary>待機画面で選べる持ち時間(秒)。0 は持ち時間なし。</summary>
+    public static readonly int[] BankChoices = [0, 30, 60, 90, 120, 180];
 
     /// <summary>選べない値が来たら直す。</summary>
     public BattleSettings Normalize() => this with
     {
         TimeLimitSeconds = TimeLimitChoices.Contains(TimeLimitSeconds) ? TimeLimitSeconds : 15,
+        BankSeconds = BankChoices.Contains(BankSeconds) ? BankSeconds : 60,
         CpuLevel = Enum.IsDefined(CpuLevel) ? CpuLevel : AiLevel.Efficiency,
         Length = Enum.IsDefined(Length) ? Length : GameLength.Tonpuu,
     };
@@ -27,7 +32,8 @@ public sealed record BattleSettings(GameLength Length = GameLength.Tonpuu, int T
 /// <param name="Name">座っている人の名前(空席なら null。対局中は CPU)。</param>
 /// <param name="IsHost">部屋を作った人か。</param>
 /// <param name="IsConnected">接続中か(切断中は CPU が代わりに打つ)。</param>
-public sealed record SeatInfo(int Seat, string? Name, bool IsHost, bool IsConnected);
+/// <param name="AiSupport">AI サポート(おすすめの牌を枠で教える)を使うか。人ごとに待機画面で選び、ほかの人にも見える。</param>
+public sealed record SeatInfo(int Seat, string? Name, bool IsHost, bool IsConnected, bool AiSupport = false);
 
 /// <summary>待機画面に出す部屋の様子。</summary>
 /// <param name="Code">部屋番号(4 桁)。</param>
@@ -63,6 +69,15 @@ public sealed record BattleSnapshot
 
     /// <summary>制限時間(秒。0 なら制限なし)。</summary>
     public int TimeLimitSeconds { get; init; }
+
+    /// <summary>自分の持ち時間の残り(ミリ秒。入力待ちの間は、1 手の制限時間を過ぎてから減っていく)。</summary>
+    public int BankMs { get; init; }
+
+    /// <summary>持ち時間の設定(秒。0 なら持ち時間なし)。</summary>
+    public int BankSeconds { get; init; }
+
+    /// <summary>自分が AI サポートを使うか。</summary>
+    public bool AiSupport { get; init; }
 
     /// <summary>手番の席(席 0 が自分)。</summary>
     public int CurrentSeat { get; init; }
@@ -108,6 +123,7 @@ public static class BattleHubNames
     public const string SubmitCall = nameof(SubmitCall);
     public const string Ready = nameof(Ready);
     public const string LeaveRoom = nameof(LeaveRoom);
+    public const string SetAiSupport = nameof(SetAiSupport);
 
     // サーバー → ブラウザ
     public const string RoomUpdated = nameof(RoomUpdated);

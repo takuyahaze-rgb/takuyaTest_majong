@@ -1,4 +1,5 @@
 @* ヒロインの告白の場面(全画面)。画面をタップするたびに次のセリフへ進み、セリフごとに音声を流す。
+   セリフの右上の「オート」を押すと、音声が終わったら自動で次のセリフへ進む(音が OFF のときは文字の長さに合わせて待つ)。
    最後に「特別な画像を手に入れた!」と、手に入った画像を並べる。
    音声は <audio autoplay> を @key で作り直して鳴らす(JavaScript は使わない)。 *@
 @using Mahjong.Web.Game
@@ -13,6 +14,7 @@
     {
         @* 呼び出された場面の地の文 *@
         <div class="confession-box narration" @key="@("intro")">
+            @AutoToggle
             <p>@Heroine.ConfessionIntro</p>
             <span class="next-mark">▼ タップ</span>
         </div>
@@ -20,13 +22,14 @@
     else if (step < Heroine.ConfessionLines.Count)
     {
         <div class="confession-box" @key="@("line" + step)">
+            @AutoToggle
             <div class="speaker">@Heroine.Name</div>
             <p>「@Heroine.ConfessionLines[step]」</p>
             <span class="next-mark">▼</span>
         </div>
         @if (SoundOn)
         {
-            <audio @key="@("voice" + step)" src="@Heroine.ConfessionVoice(step)" autoplay></audio>
+            <audio @key="@("voice" + step)" src="@Heroine.ConfessionVoice(step)" autoplay @onended="OnVoiceEnded"></audio>
         }
     }
     else
@@ -61,7 +64,50 @@
 
     private void Next()
     {
-        if (step < Heroine.ConfessionLines.Count) step++;
+        if (step >= Heroine.ConfessionLines.Count) return;
+        step++;
+        if (auto) ScheduleFallback();
+    }
+
+    private bool auto;   // セリフを自動で進めるか
+
+    /// <summary>セリフの右上の「オート」ボタン。</summary>
+    private RenderFragment AutoToggle => __builder =>
+    {
+        <button class="auto-toggle @(auto ? "on" : "")" @onclick="ToggleAuto" @onclick:stopPropagation="true">@(auto ? "■ オート中" : "▶ オート")</button>
+    };
+
+    private void ToggleAuto()
+    {
+        auto = !auto;
+        if (auto) ScheduleFallback();
+    }
+
+    /// <summary>音声が終わったら、少し間をおいて次のセリフへ。</summary>
+    private void OnVoiceEnded()
+    {
+        if (auto) _ = AdvanceLaterAsync(step, 700);
+    }
+
+    /// <summary>
+    /// 音声の終わりが届かないとき(音が OFF・地の文・音声が鳴り終わってからオートにした)のための時間切れ。
+    /// 文字の長さから読み終わるころを見積もる。音声があるときは、音声より先に進まないよう長めにする。
+    /// </summary>
+    private void ScheduleFallback()
+    {
+        if (step >= Heroine.ConfessionLines.Count) return;
+        bool voice = SoundOn && step >= 0;
+        int length = step < 0 ? Heroine.ConfessionIntro.Length : Heroine.ConfessionLines[step].Length;
+        _ = AdvanceLaterAsync(step, voice ? 4000 + length * 250 : 1800 + length * 120);
+    }
+
+    private async Task AdvanceLaterAsync(int forStep, int delayMs)
+    {
+        await Task.Delay(delayMs);
+        // その間にタップで進んだ・オートをやめたときは何もしない
+        if (!auto || step != forStep || step >= Heroine.ConfessionLines.Count) return;
+        Next();
+        await InvokeAsync(StateHasChanged);
     }
 
     private Task Finish() => OnFinished.InvokeAsync();

@@ -13,10 +13,17 @@ using Mahjong.Web.Game;
 
 const int SampleRate = 22050;
 
-string outDir = args.Length > 0
-    ? args[0]
-    : Path.Combine(FindRepoRoot(), "src", "Mahjong.Web", "wwwroot", "sounds");
+// --alerts を付けると、対戦モードの持ち時間の警告音だけを書き出す(声は作り直さない)
+bool alertsOnly = args.Contains("--alerts");
+string outDir = args.FirstOrDefault(a => !a.StartsWith("--"))
+    ?? Path.Combine(FindRepoRoot(), "src", "Mahjong.Web", "wwwroot", "sounds");
 Directory.CreateDirectory(outDir);
+
+// 対戦モードの持ち時間の警告音: 持ち時間を使い始めたとき(time_alert)と、残り 10 秒からの 1 秒ごと(time_tick)
+WriteWav(Path.Combine(outDir, "time_alert.wav"), Alert());
+WriteWav(Path.Combine(outDir, "time_tick.wav"), Tick());
+Console.WriteLine("警告音: time_alert.wav, time_tick.wav");
+if (alertsOnly) return;
 
 // (ファイル名, 読み上げる文字, 効果音の種類)
 (string Name, string Text, Sfx Sfx)[] calls =
@@ -186,6 +193,29 @@ static float[] Render(double seconds, Func<double, double> f)
     // 終わりがプツッと切れないよう、最後の 20ms で消す
     int fade = SampleRate / 50;
     for (int i = 0; i < fade && i < s.Length; i++) s[s.Length - 1 - i] *= i / (float)fade;
+    return s;
+}
+
+// ───── 警告音 ─────
+
+/// <summary>「ピポッ」と高い音から低い音へ 2 回鳴らす警告(倍音を少し足して、スマホの小さいスピーカーでも聞こえるように)。</summary>
+static float[] Alert()
+{
+    float[] Tone(double hz, double seconds) => Render(seconds, t =>
+        Math.Exp(-t * 9) * (Math.Sin(2 * Math.PI * hz * t) + 0.35 * Math.Sin(4 * Math.PI * hz * t) + 0.15 * Math.Sin(6 * Math.PI * hz * t)));
+    var high = Tone(1046.5, 0.22);
+    var low = Tone(784.0, 0.32);
+    var s = Mix(high, 1f, low, 1f, (int)(SampleRate * 0.16));
+    s = Mix(s, 1f, Mix(high, 1f, low, 1f, (int)(SampleRate * 0.16)), 1f, (int)(SampleRate * 0.5));
+    Normalize(s, 0.85f);
+    return s;
+}
+
+/// <summary>「ピッ」と短く鳴らす秒読みの音。</summary>
+static float[] Tick()
+{
+    var s = Render(0.09, t => Math.Min(1, t * 400) * Math.Exp(-t * 30) * (Math.Sin(2 * Math.PI * 1568 * t) + 0.3 * Math.Sin(4 * Math.PI * 1568 * t)));
+    Normalize(s, 0.8f);
     return s;
 }
 

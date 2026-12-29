@@ -37,6 +37,12 @@ public sealed class BattleTiming
 
     /// <summary>制限時間(ミリ秒。0 なら制限なし)。</summary>
     public int TimeLimitMs(BattleSettings settings) => TimeLimitMsOverride ?? settings.TimeLimitSeconds * 1000;
+
+    /// <summary>テスト用: 持ち時間をミリ秒で上書きする(null なら設定の秒数を使う)。</summary>
+    public int? BankMsOverride { get; init; }
+
+    /// <summary>持ち時間(ミリ秒)。制限時間なしのときは使わない。</summary>
+    public int BankMs(BattleSettings settings) => TimeLimitMs(settings) <= 0 ? 0 : BankMsOverride ?? settings.BankSeconds * 1000;
 }
 
 /// <summary>部屋にいる人 1 人。</summary>
@@ -53,6 +59,12 @@ public sealed class BattleMember(string playerId, string name, int seat)
 
     /// <summary>局の結果で「次へ」を押した。</summary>
     public bool IsReady { get; set; }
+
+    /// <summary>持ち時間の残り(ミリ秒)。</summary>
+    public int BankMs { get; set; }
+
+    /// <summary>AI サポートを使うか。</summary>
+    public bool AiSupport { get; set; }
 
     internal RemotePlayerAgent? Agent { get; set; }
 }
@@ -225,6 +237,7 @@ public sealed class BattleRoom
                 if (member is not null)
                 {
                     member.IsReady = false;
+                    member.BankMs = Timing.BankMs(Settings);
                     member.Agent = new RemotePlayerAgent(this, member, _factory.Create(AiLevel.Efficiency));
                     agents[seat] = member.Agent;
                     _seatNames[seat] = member.Name;
@@ -255,6 +268,20 @@ public sealed class BattleRoom
     {
         Touch();
         AgentOf(playerId)?.Submit(decision);
+    }
+
+    /// <summary>AI サポートを使うかを決める(人ごと。対局中でも変えられる)。</summary>
+    public void SetAiSupport(string playerId, bool on)
+    {
+        lock (_lock)
+        {
+            Touch();
+            var m = _members.FirstOrDefault(x => x.PlayerId == playerId);
+            if (m is null) return;
+            m.AiSupport = on;
+        }
+        BroadcastRoom();
+        Broadcast();
     }
 
     /// <summary>局の結果で「次へ」を押した。全員が押したら次の局へ進む。</summary>
@@ -289,7 +316,7 @@ public sealed class BattleRoom
             var seats = Enumerable.Range(0, 4).Select(s =>
             {
                 var m = _members.FirstOrDefault(x => x.Seat == s && !x.HasLeft);
-                return new SeatInfo(s, m?.Name, m?.IsHost ?? false, m?.IsConnected ?? false);
+                return new SeatInfo(s, m?.Name, m?.IsHost ?? false, m?.IsConnected ?? false, m?.AiSupport ?? false);
             }).ToArray();
             return new RoomState(Code, seats, Settings, me.Seat, IsPlaying);
         }
@@ -478,6 +505,9 @@ public sealed class BattleRoom
             Call = agent?.PendingCall is { } c ? rot.Call(c) : null,
             RemainingMs = deadline is DateTime d ? Math.Max(0, (int)(d - DateTime.UtcNow).TotalMilliseconds) : null,
             TimeLimitSeconds = Settings.TimeLimitSeconds,
+            BankMs = m.BankMs,
+            BankSeconds = Timing.BankMs(Settings) > 0 ? Settings.BankSeconds : 0,
+            AiSupport = m.AiSupport,
             CurrentSeat = rot.Rel(_currentSeat),
             SeatNames = rot.List(_seatNames),
             RoundResult = _roundResult is null ? null : rot.Result(_roundResult),

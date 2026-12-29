@@ -24,6 +24,9 @@ public sealed class GameSession(AgentFactory factory, ScoreCalculator calculator
     public DateTime? Deadline => null;   // ひとりで遊ぶときは制限時間なし
     public int TimeLimitSeconds => 0;
     public bool WaitingForOthers => false;
+    public int BankMs => 0;
+    public int BankSeconds => 0;
+    public bool CanUseAiSupport => true;
 
     private readonly Gate _gate = new();
     private int[] _scores = new int[4];

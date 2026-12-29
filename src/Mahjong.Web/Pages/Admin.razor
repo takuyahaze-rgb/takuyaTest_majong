@@ -12,12 +12,12 @@
 
 <div class="admin">
     <h1>管理者画面</h1>
-    <p class="sub">モードごとに CPU の強さと雀卓を選び、URL をコピーして送ってください。遊ぶ人はこれらを変えられません。</p>
+    <p class="sub">モードごとに CPU の強さ・雀卓・オート(AI が代わりに打つ)の強さを選び、URL をコピーして送ってください。遊ぶ人はこれらを変えられません。</p>
 
     @foreach (var mode in GameModes.All)
     {
         var levels = cpuLevels[mode];
-        string url = GameModes.PlayUrl(Nav.BaseUri, mode, levels, tables[mode]);
+        string url = GameModes.PlayUrl(Nav.BaseUri, mode, levels, tables[mode], autoLevels[mode]);
         <section class="mode-card">
             <h2>@GameModes.DisplayName(mode)</h2>
             <p>@GameModes.Description(mode)</p>
@@ -46,6 +46,14 @@
                         <img src="@t.Image" alt="" draggable="false" />
                         <span>@t.Name</span>
                     </button>
+                }
+            </div>
+            <div class="cpu-row">
+                <span class="cpu-name" title="対局画面の「オート」で AI が代わりに打つときの強さ">オート</span>
+                @foreach (var level in CpuSettings.Levels)
+                {
+                    <button class="toggle @(autoLevels[mode] == level ? "on" : "")" title="@CpuSettings.Description(level)"
+                            @onclick="() => SetAutoLevel(mode, level)">@CpuSettings.ShortName(level)</button>
                 }
             </div>
             <div class="url-row">
@@ -77,6 +85,7 @@
                     else
                     {
                         <span class="confessed none">未告白</span>
+                        <button @onclick="() => ConfessAsync(h)">告白済みにする</button>
                     }
                 </li>
             }
@@ -106,6 +115,15 @@
     // モードごとの雀卓(最初は既定値)
     private readonly Dictionary<GameMode, TableStyle> tables = GameModes.All.ToDictionary(m => m, _ => TableSettings.Default);
 
+    // モードごとのオート(AI が代わりに打つ)の強さ(最初は Lv5)
+    private readonly Dictionary<GameMode, Mahjong.AI.AiLevel> autoLevels = GameModes.All.ToDictionary(m => m, _ => GameModes.DefaultAutoLevel);
+
+    private void SetAutoLevel(GameMode mode, Mahjong.AI.AiLevel level)
+    {
+        autoLevels[mode] = level;
+        copied = null;
+    }
+
     private void SetLevel(GameMode mode, int cpu, Mahjong.AI.AiLevel level)
     {
         cpuLevels[mode][cpu] = level;
@@ -127,6 +145,13 @@
     private async Task ResetConfessionAsync(Heroine h)
     {
         await Affection.ResetConfessionAsync(h.Id);
+        resetDone = false;
+    }
+
+    /// <summary>告白の場面を見なくても、告白済み(特別な画像をアルバムで見られる)にする。</summary>
+    private async Task ConfessAsync(Heroine h)
+    {
+        await Affection.ConfessAsync(h.Id);
         resetDone = false;
     }
 

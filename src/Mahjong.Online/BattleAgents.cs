@@ -176,14 +176,21 @@ public sealed class RemotePlayerAgent(BattleRoom room, BattleMember member, IPla
         return ms > 0 ? DateTime.UtcNow.AddMilliseconds(ms) : null;
     }
 
-    /// <summary>操作が届くか、制限時間が過ぎるまで待つ。過ぎたら <paramref name="onTimeout"/> の手にする。</summary>
+    /// <summary>
+    /// 操作が届くか、制限時間と持ち時間が過ぎるまで待つ。過ぎたら <paramref name="onTimeout"/> の手にする。
+    /// 1 手の制限時間を超えて考えた分は、持ち時間から減らす。
+    /// </summary>
     private async Task<T> WaitAsync<T>(Task<T> input, Func<T> onTimeout)
     {
         int limitMs = room.Timing.TimeLimitMs(room.Settings);
         if (limitMs <= 0) return await input.WaitAsync(room.Token);
-        var timeout = Task.Delay(limitMs + room.Timing.TimeLimitGraceMs, room.Token);
+        var started = DateTime.UtcNow;
+        var timeout = Task.Delay(limitMs + member.BankMs + room.Timing.TimeLimitGraceMs, room.Token);
         var done = await Task.WhenAny(input, timeout);
         room.Token.ThrowIfCancellationRequested();
+        int overMs = (int)(DateTime.UtcNow - started).TotalMilliseconds - limitMs;
+        if (overMs > 0) member.BankMs = Math.Max(0, member.BankMs - overMs);
+        if (done != input) member.BankMs = 0;   // 時間切れなら持ち時間は使い切った
         return done == input ? await input : onTimeout();
     }
 

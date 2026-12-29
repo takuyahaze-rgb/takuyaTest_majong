@@ -60,12 +60,22 @@ public static class GameModes
     /// 通常モードは mode を付けない(今までの URL のままで遊べるようにする)。
     /// CPU の強さは既定値(全員 Lv2)のとき、雀卓は既定値(緑の羅紗)のときは付けない。
     /// </summary>
-    public static string PlayUrl(string baseUri, GameMode mode, IReadOnlyList<Mahjong.AI.AiLevel>? cpuLevels = null, TableStyle? table = null)
+    /// <remarks>オートの強さ(<paramref name="autoLevel"/>)は既定値(Lv5)のときは付けない。</remarks>
+    public static string PlayUrl(string baseUri, GameMode mode, IReadOnlyList<Mahjong.AI.AiLevel>? cpuLevels = null, TableStyle? table = null,
+        Mahjong.AI.AiLevel? autoLevel = null)
     {
         var query = new List<string>();
         if (mode != GameMode.Normal) query.Add($"mode={ToQuery(mode)}");
         if (mode != GameMode.Battle && cpuLevels is not null && !CpuSettings.IsDefault(cpuLevels)) query.Add($"cpu={CpuSettings.ToQuery(cpuLevels)}");
         if (table is not null && !TableSettings.IsDefault(table)) query.Add($"table={table.Id}");
+        if (autoLevel is { } lv && lv != DefaultAutoLevel) query.Add($"autolv={(int)lv}");
         return query.Count == 0 ? baseUri : $"{baseUri}?{string.Join("&", query)}";
     }
+
+    /// <summary>オート(AI が代わりに打つ)の強さの既定値。</summary>
+    public const Mahjong.AI.AiLevel DefaultAutoLevel = Mahjong.AI.AiLevel.Strongest;
+
+    /// <summary>URL の autolv= の値からオートの強さを決める。1〜5 でなければ既定値(Lv5)。</summary>
+    public static Mahjong.AI.AiLevel ParseAutoLevel(string? value) =>
+        int.TryParse(value, out int lv) && CpuSettings.Levels.Contains((Mahjong.AI.AiLevel)lv) ? (Mahjong.AI.AiLevel)lv : DefaultAutoLevel;
 }

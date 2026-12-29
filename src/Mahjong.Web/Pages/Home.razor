@@ -6,6 +6,7 @@
 @using Mahjong.Web.Components
 @inject GameSession Session
 @inject BattleClient Battle
+@inject AgentFactory Factory
 @inject AffectionStore Affection
 @implements IDisposable
 
@@ -131,6 +132,9 @@ else
 {
     var turn = Play.Turn;
     var call = Play.Call;
+    // ドラ(光らせる)と、手牌で選んでいる牌の種類(河・副露・ドラ表示牌で同じ牌を目立たせる)
+    var marks = TileMarks.From(view, view.Closed.Where(t => t.Id == selectedId).Select(t => (int?)t.Kind).FirstOrDefault());
+    EnsureAdvice(view, turn, call);
 
     @* ゲーム画面全体(卓・結果・告白)。縦向きのときは CSS で 90° 回して、端末の向きに関係なく横画面で表示する *@
     <div class="game-root">
@@ -143,7 +147,8 @@ else
                 <div class="dora-tiles">
                     @for (int i = 0; i < 5; i++)
                     {
-                        <TileImage Tile="@(i < view.DoraIndicators.Count ? view.DoraIndicators[i] : null)" CssClass="dora-tile" />
+                        var indicator = i < view.DoraIndicators.Count ? view.DoraIndicators[i] : (Tile?)null;
+                        <TileImage Tile="@indicator" CssClass="@("dora-tile" + (indicator is Tile it ? marks.SameClass(it) : ""))" Sparkle="@(indicator is not null)" />
                     }
                 </div>
                 <div class="log">
@@ -162,6 +167,11 @@ else
             <button class="quit" @onclick="Play.Quit">@(mode == GameMode.Battle ? "退出" : "やめる")</button>
             <button class="quit fullscreen" @onclick="() => EnterFullscreenAsync(showNotice: true)">全画面</button>
             <button class="quit sound" @onclick="() => Play.SoundOn = !Play.SoundOn">@(Play.SoundOn ? "音 ON" : "音 OFF")</button>
+            <button class="quit autoplay @(autoPlay ? "on" : "")" title="AI(@CpuSettings.ShortName(autoLevel))が代わりに打つ" @onclick="ToggleAutoPlay">@(autoPlay ? "オート中" : "オート")</button>
+            @if (autoPlay)
+            {
+                <div class="autoplay-banner">オート中(@CpuSettings.ShortName(autoLevel))</div>
+            }
             @if (notice is not null)
             {
                 <div class="notice" @onclick="() => notice = null">@notice</div>
@@ -178,7 +188,7 @@ else
                         {
                             <TileImage CssClass="back-tile" />
                         }
-                        @foreach (var m in p.Melds) { <MeldView Meld="m" TileClass="opp-meld-tile" /> }
+                        @foreach (var m in p.Melds) { <MeldView Meld="m" TileClass="opp-meld-tile" Marks="marks" /> }
                     </div>
                 </div>
             }
@@ -191,7 +201,7 @@ else
                     <div class="river">
                         @foreach (var d in p.River)
                         {
-                            <TileImage Tile="d.Tile" CssClass="@($"river-tile {(d.IsRiichiTile ? "riichi" : "")} {(d.IsCalled ? "called" : "")}")" />
+                            <TileImage Tile="d.Tile" CssClass="@($"river-tile {(d.IsRiichiTile ? "riichi" : "")} {(d.IsCalled ? "called" : "")}{marks.SameClass(d.Tile)}")" Sparkle="@(!d.IsCalled && marks.IsDora(d.Tile))" />
                         }
                     </div>
                 </div>
@@ -222,7 +232,7 @@ else
             @if (call is not null)
             {
                 <div class="call-popup" @key="@($"call-{call.FromSeat}-{call.Tile.Id}")">
-                    <CountdownBar Deadline="Play.Deadline" Seconds="Play.TimeLimitSeconds" />
+                    <CountdownBar Deadline="Play.Deadline" Seconds="Play.TimeLimitSeconds" BankMs="Play.BankMs" BankSeconds="Play.BankSeconds" SoundOn="Play.SoundOn" />
                     <div class="call-ask">
                         <span>@Play.SeatNames[call.FromSeat] の@(call.IsChankan ? "加槓" : "打牌")</span>
                         <TileImage Tile="call.Tile" CssClass="ask-tile" />
@@ -230,18 +240,18 @@ else
                     <div class="call-buttons">
                         @foreach (var pair in call.ChiCandidates)
                         {
-                            <button class="call-btn chi" @onclick="() => Play.Submit(CallDecision.Chi(pair))">
+                            <button class="call-btn chi@(Adv(IsAdvised(CallDecision.Chi(pair))))" @onclick="() => Play.Submit(CallDecision.Chi(pair))">
                                 <span>チー</span>
                                 <span class="call-tiles">@foreach (var t in pair) { <TileImage Tile="t" CssClass="btn-tile" /> }</span>
                             </button>
                         }
-                        @if (call.CanPon) { <button class="call-btn pon" @onclick="() => Play.Submit(CallDecision.Pon())">ポン</button> }
-                        @if (call.CanDaiminkan) { <button class="call-btn kan" @onclick="() => Play.Submit(CallDecision.Daiminkan())">カン</button> }
+                        @if (call.CanPon) { <button class="call-btn pon@(Adv(IsAdvised(CallDecision.Pon())))" @onclick="() => Play.Submit(CallDecision.Pon())">ポン</button> }
+                        @if (call.CanDaiminkan) { <button class="call-btn kan@(Adv(IsAdvised(CallDecision.Daiminkan())))" @onclick="() => Play.Submit(CallDecision.Daiminkan())">カン</button> }
                         @if (call.CanRon)
                         {
-                            <button class="call-btn ron" @onclick="() => Play.Submit(CallDecision.Ron)">ロン <small>@(call.RonScore!.Payment)</small></button>
+                            <button class="call-btn ron@(Adv(IsAdvised(CallDecision.Ron)))" @onclick="() => Play.Submit(CallDecision.Ron)">ロン <small>@(call.RonScore!.Payment)</small></button>
                         }
-                        <button class="call-btn skip" @onclick="() => Play.Submit(CallDecision.Pass)">パス</button>
+                        <button class="call-btn skip@(Adv(IsAdvised(CallDecision.Pass)))" @onclick="() => Play.Submit(CallDecision.Pass)">パス</button>
                     </div>
                 </div>
             }
@@ -252,19 +262,19 @@ else
                     <div class="call-buttons">
                         @foreach (int k in turn.AnkanKinds)
                         {
-                            <button class="call-btn kan" @onclick="() => Play.Submit(TurnAction.Ankan(k))"><span>暗槓</span> <TileImage Tile="@(new Tile(k * 4 + 3))" CssClass="btn-tile" /></button>
+                            <button class="call-btn kan@(Adv(IsAdvised(TurnAction.Ankan(k))))" @onclick="() => Play.Submit(TurnAction.Ankan(k))"><span>暗槓</span> <TileImage Tile="@(new Tile(k * 4 + 3))" CssClass="btn-tile" /></button>
                         }
                         @foreach (int k in turn.KakanKinds)
                         {
-                            <button class="call-btn kan" @onclick="() => Play.Submit(TurnAction.Kakan(k))"><span>加槓</span> <TileImage Tile="@(new Tile(k * 4 + 3))" CssClass="btn-tile" /></button>
+                            <button class="call-btn kan@(Adv(IsAdvised(TurnAction.Kakan(k))))" @onclick="() => Play.Submit(TurnAction.Kakan(k))"><span>加槓</span> <TileImage Tile="@(new Tile(k * 4 + 3))" CssClass="btn-tile" /></button>
                         }
                         @if (turn.CanKyuushu)
                         {
-                            <button class="call-btn skip" @onclick="() => Play.Submit(TurnAction.Kyuushu())">九種九牌</button>
+                            <button class="call-btn skip@(Adv(IsAdvised(TurnAction.Kyuushu())))" @onclick="() => Play.Submit(TurnAction.Kyuushu())">九種九牌</button>
                         }
                         @if (turn.CanTsumo)
                         {
-                            <button class="call-btn ron" @onclick="() => Play.Submit(TurnAction.Tsumo())">ツモ <small>@(turn.TsumoScore!.Payment)</small></button>
+                            <button class="call-btn ron@(Adv(IsAdvised(TurnAction.Tsumo())))" @onclick="() => Play.Submit(TurnAction.Tsumo())">ツモ <small>@(turn.TsumoScore!.Payment)</small></button>
                         }
                     </div>
                     <div class="call-note">見送るときは、そのまま牌を捨ててください</div>
@@ -273,9 +283,18 @@ else
 
             @* ───── リーチ・ツモ切り(右下) ───── *@
             <div class="actions">
+                @if (Play.CanUseAiSupport && !autoPlay)
+                {
+                    @* AI サポート: 最強の AI(Lv5)のおすすめを枠で教える *@
+                    <button class="assist-btn @(AiSupportOn ? "on" : "")" @onclick="ToggleAiSupport">AI サポート @(AiSupportOn ? "ON" : "OFF")</button>
+                }
+                @if (ShowAdvice && AdviceText() is string adviceText)
+                {
+                    <div class="advice-text">@adviceText</div>
+                }
                 @if (call is null && turn is not null)
                 {
-                    <CountdownBar Deadline="Play.Deadline" Seconds="Play.TimeLimitSeconds" />
+                    <CountdownBar Deadline="Play.Deadline" Seconds="Play.TimeLimitSeconds" BankMs="Play.BankMs" BankSeconds="Play.BankSeconds" SoundOn="Play.SoundOn" />
                     <div class="ask">
                         @if (riichiMode) { <span>宣言する牌をタップ</span> }
                         else if (view.IsRiichi) { <span>リーチ中</span> }
@@ -283,11 +302,11 @@ else
                     <div class="buttons">
                         @if (turn.DrawnTile is Tile drawnTile && turn.Discards.Any(t => t.Id == drawnTile.Id) && !riichiMode)
                         {
-                            <button class="pass" @onclick="() => Discard(drawnTile)">ツモ切り</button>
+                            <button class="pass@(Adv(TsumogiriAdvised(drawnTile)))" @onclick="() => Discard(drawnTile)">ツモ切り</button>
                         }
                         @if (turn.CanRiichi)
                         {
-                            <button class="riichi-btn @(riichiMode ? "on" : "")" @onclick="ToggleRiichi">@(riichiMode ? "取消" : "リーチ")</button>
+                            <button class="@("riichi-btn" + (riichiMode ? " on" : "") + Adv(RiichiAdvised))" @onclick="ToggleRiichi">@(riichiMode ? "取消" : "リーチ")</button>
                         }
                     </div>
                 }
@@ -312,18 +331,18 @@ else
             <div class="my-hand @(turn is not null ? "my-turn" : "")">
                 @foreach (var t in display)
                 {
-                    <TileImage Tile="t" CssClass="@HandClass(turn, t)" OnClick="() => TileTapped(t)" />
+                    <TileImage Tile="t" CssClass="@HandClass(turn, t)" Sparkle="@marks.IsDora(t)" OnClick="() => TileTapped(t)" />
                 }
                 @if (drawn is Tile dt)
                 {
                     <span class="draw-gap"></span>
-                    <TileImage Tile="dt" CssClass="@HandClass(turn, dt)" OnClick="() => TileTapped(dt)" />
+                    <TileImage Tile="dt" CssClass="@HandClass(turn, dt)" Sparkle="@marks.IsDora(dt)" OnClick="() => TileTapped(dt)" />
                 }
             </div>
             @if (view.Melds.Count > 0)
             {
                 <div class="my-melds">
-                    @foreach (var m in view.Melds) { <MeldView Meld="m" TileClass="my-meld-tile" /> }
+                    @foreach (var m in view.Melds) { <MeldView Meld="m" TileClass="my-meld-tile" Marks="marks" /> }
                 </div>
             }
         </div>
@@ -336,7 +355,7 @@ else
             <div class="dialog">
                 <h2>@ResultTitle(r)</h2>
                 @* 役を 1 つずつ演出しながら点数を計算して見せる。終わるまで下の表示とボタンは出さない *@
-                <ResultReveal @key="r" Result="r" SoundOn="Play.SoundOn" SeatNames="Play.SeatNames" OnDone="() => revealedFor = r" />
+                <ResultReveal @key="r" Result="r" SoundOn="Play.SoundOn" SeatNames="Play.SeatNames" OnDone="() => RevealDone(r)" />
                 @if (ReferenceEquals(revealedFor, r))
                 {
                 <div class="after-reveal">
@@ -467,6 +486,8 @@ else
         mode = GameModes.Parse(query["mode"]);
         cpuLevels = CpuSettings.Parse(query["cpu"]);
         table = TableSettings.Parse(query["table"]);
+        // オート(AI が代わりに打つ)の強さ。管理者画面で決めて URL の ?autolv=1〜5 に入れる(既定は Lv5)
+        autoLevel = GameModes.ParseAutoLevel(query["autolv"]);
         if (int.TryParse(query["seed"], out int seed)) seedText = seed.ToString();
         // 画面確認用: &auto=N で最初の N 回の打牌を自動でツモ切りし、鳴きはパスする
         if (int.TryParse(query["auto"], out int auto)) autoDiscards = auto;
@@ -548,6 +569,131 @@ else
 
     private void ReplayConfession(Heroine h) => confessing = h;
 
+    // ───── AI サポート(おすすめを枠で教える) ─────
+
+    private bool aiSupport;            // AI サポートを表示するか(対局画面の右下のボタン。対戦モードでは待機画面の選択が既定)
+    private bool aiSupportTouched;     // 対戦モードで、対局画面のボタンで切り替えたか
+    private object? adviceFor;         // おすすめを計算した問い合わせ(TurnOptions か CallOptions)
+    private TurnAction? turnAdvice;    // 自分の番のおすすめ
+    private CallDecision? callAdvice;  // 鳴き・ロンのおすすめ
+    private IPlayerAgent? advisor;     // おすすめを考える AI(Lv5 最強)
+
+    /// <summary>AI サポートが ON か(対戦モードでは、待機画面で「使う」を選んだら最初から ON)。</summary>
+    private bool AiSupportOn => mode == GameMode.Battle && !aiSupportTouched ? Battle.AiSupport : aiSupport;
+
+    private void ToggleAiSupport()
+    {
+        aiSupport = !AiSupportOn;
+        aiSupportTouched = true;
+    }
+
+    /// <summary>おすすめを出すか(対戦モードでは、待機画面で AI サポートを選んだ人だけ)。オート中は出さない。</summary>
+    private bool ShowAdvice => AiSupportOn && Play.CanUseAiSupport && !autoPlay;
+
+    /// <summary>問い合わせが変わったら、最強の AI にこの場面のおすすめを考えさせる。</summary>
+    private void EnsureAdvice(PlayerView view, TurnOptions? turn, CallOptions? call)
+    {
+        object? key = (object?)call ?? turn;
+        if (!ShowAdvice || key is null)
+        {
+            adviceFor = null;
+            turnAdvice = null;
+            callAdvice = null;
+            return;
+        }
+        if (ReferenceEquals(key, adviceFor)) return;
+        adviceFor = key;
+        advisor ??= Factory.Create(AiLevel.Strongest);
+        turnAdvice = null;
+        callAdvice = null;
+        // AI は同期で計算し終えるので、結果をそのまま取り出す
+        if (call is not null) callAdvice = advisor.ChooseCallAsync(view, call).GetAwaiter().GetResult();
+        else if (turn is not null) turnAdvice = advisor.ChooseTurnActionAsync(view, turn).GetAwaiter().GetResult();
+    }
+
+    private static string Adv(bool advised) => advised ? " advice" : "";
+
+    private bool TsumogiriAdvised(Tile drawn) => ShowAdvice && turnAdvice is { Type: TurnActionType.Discard, Riichi: false } a && a.Tile?.Id == drawn.Id;
+
+    private bool RiichiAdvised => ShowAdvice && !riichiMode && turnAdvice is { Riichi: true };
+
+    private bool IsAdvised(CallDecision d) => ShowAdvice && callAdvice is { } a && a.Type == d.Type
+        && (d.Type != CallType.Chi || (a.Tiles ?? []).Select(t => t.Id).Order().SequenceEqual((d.Tiles ?? []).Select(t => t.Id).Order()));
+
+    private bool IsAdvised(TurnAction t) => ShowAdvice && turnAdvice is { } a && a.Type == t.Type
+        && (t.Type is not (TurnActionType.Ankan or TurnActionType.Kakan) || a.Kind == t.Kind);
+
+    /// <summary>おすすめを言葉で(右下に出す)。</summary>
+    private string? AdviceText()
+    {
+        if (callAdvice is { } c && Play.Call is not null)
+        {
+            return "AI: " + c.Type switch
+            {
+                CallType.Ron => "ロン!",
+                CallType.Pon => "ポン",
+                CallType.Chi => "チー",
+                CallType.Daiminkan => "カン",
+                _ => "パス",
+            };
+        }
+        if (turnAdvice is { } t && Play.Turn is not null)
+        {
+            if (t.Type == TurnActionType.Tsumo) return "AI: ツモ!";
+            if (t.Type is TurnActionType.Ankan or TurnActionType.Kakan) return "AI: カン";
+            if (t.Type == TurnActionType.KyuushuKyuuhai) return "AI: 九種九牌で流す";
+            if (t.Tile is Tile tile)
+                return "AI: " + (tile.IsRed ? "赤" : "") + TileKinds.ToDisplay(tile.Kind) + " を切る" + (t.Riichi ? "(リーチ)" : "");
+        }
+        return null;
+    }
+
+    // ───── オート(AI が代わりに打つ) ─────
+
+    private bool autoPlay;                            // オート中か
+    private AiLevel autoLevel = AiLevel.Strongest;    // オートの強さ(URL の ?autolv=…)
+    private IPlayerAgent? autoAgent;
+    private object? autoFor;                          // オートで答えた(答えている)問い合わせ
+
+    private void ToggleAutoPlay()
+    {
+        autoPlay = !autoPlay;
+        autoFor = null;
+        selectedId = null;
+        riichiMode = false;
+        if (autoPlay) _ = AutoStepAsync();
+    }
+
+    /// <summary>オート中に問い合わせが来たら、少し間をおいて AI の手を送る。</summary>
+    private async Task AutoStepAsync()
+    {
+        if (!autoPlay || Play.View is null) return;
+        object? key = (object?)Play.Call ?? Play.Turn;
+        if (key is null || ReferenceEquals(key, autoFor)) return;
+        autoFor = key;
+        autoAgent ??= Factory.Create(autoLevel, Random.Shared.Next());
+        await Task.Delay(450);
+        // その間にオートをやめた・別の問い合わせに変わったときは送らない(新しい問い合わせで、もう一度ここに来る)
+        if (!autoPlay || Play.View is not PlayerView view) return;
+        if (Play.Call is { } c && ReferenceEquals(c, key)) Play.Submit(await autoAgent.ChooseCallAsync(view, c));
+        else if (Play.Turn is { } t && ReferenceEquals(t, key)) Play.Submit(await autoAgent.ChooseTurnActionAsync(view, t));
+    }
+
+    /// <summary>点数計算の演出が終わった。オート中は少し見せてから次の局へ進む(告白があるときは止まる)。</summary>
+    private void RevealDone(RoundResult r)
+    {
+        revealedFor = r;
+        if (autoPlay) _ = AutoNextAsync(r);
+    }
+
+    private async Task AutoNextAsync(RoundResult r)
+    {
+        await Task.Delay(2500);
+        if (!autoPlay || !ReferenceEquals(Play.RoundResult, r) || Play.WaitingForOthers || pendingConfession || confessing is not null) return;
+        NextFromResult();
+        await InvokeAsync(StateHasChanged);
+    }
+
     private int autoDiscards;
 
     private void AutoPlayIfRequested()
@@ -578,6 +724,7 @@ else
         }
         CheckHeart();
         AutoPlayIfRequested();
+        _ = AutoStepAsync();
         InvokeAsync(StateHasChanged);
     }
 
@@ -664,6 +811,7 @@ else
         var css = "hand-tile";
         if (o is null) return css + " idle";
         if (!CanDiscard(o, t)) return css + " dim";
+        if (ShowAdvice && turnAdvice is { Type: TurnActionType.Discard } a && a.Tile?.Id == t.Id) css += " advice";
         return selectedId == t.Id ? css + " selected" : css;
     }
 

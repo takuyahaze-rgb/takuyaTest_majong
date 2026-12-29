@@ -48,6 +48,11 @@ public sealed class BattleHub(RoomRegistry rooms) : Hub
         if (rooms.Current(Context.ConnectionId) is var (room, id)) room.Ready(id);
     }
 
+    public void SetAiSupport(bool on)
+    {
+        if (rooms.Current(Context.ConnectionId) is var (room, id)) room.SetAiSupport(id, on);
+    }
+
     public void LeaveRoom() => rooms.Leave(Context.ConnectionId);
 
     public override Task OnDisconnectedAsync(Exception? exception)

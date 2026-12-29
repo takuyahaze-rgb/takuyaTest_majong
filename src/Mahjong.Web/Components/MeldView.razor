@@ -1,11 +1,14 @@
-@* 副露 1 組の表示。暗槓は両端を裏向きにする。 *@
+@* 副露 1 組の表示。暗槓は両端を裏向きにする。
+   ドラは光らせ、選んでいる牌と同じ種類の牌は目立たせる(Marks)。 *@
 @using Mahjong.Core
+@using Mahjong.Web.Game
 
 <span class="meld">
     @for (int i = 0; i < Meld.Tiles.Count; i++)
     {
         bool back = Meld.Type == MeldType.Ankan && (i == 0 || i == Meld.Tiles.Count - 1);
-        <TileImage Tile="@(back ? null : Meld.Tiles[i])" CssClass="@TileClass" />
+        var t = Meld.Tiles[i];
+        <TileImage Tile="@(back ? null : t)" CssClass="@(back ? TileClass : TileClass + Marks?.SameClass(t))" Sparkle="@(!back && Marks?.IsDora(t) == true)" />
     }
 </span>
 
@@ -14,4 +17,7 @@
 
     /// <summary>牌に付ける CSS クラス(大きさの指定)。</summary>
     [Parameter] public string TileClass { get; set; } = "small";
+
+    /// <summary>ドラと、選んでいる牌の種類(null なら印を付けない)。</summary>
+    [Parameter] public TileMarks? Marks { get; set; }
 }

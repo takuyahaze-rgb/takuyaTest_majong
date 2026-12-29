@@ -140,11 +140,49 @@ public class BattleRoomTests
         {
             CpuDelayMs = 0, AutoDiscardDelayMs = 0, StartEffectMs = 0, ResultDelayMs = 0, ReadyTimeoutMs = 1, TimeLimitGraceMs = 0,
             TimeLimitMsOverride = 5,
+            BankMsOverride = 0,
         });
         room.Join("a", "A");   // 何も操作しない
         Assert.True(room.Start("a", seed: 7));
         await WaitUntilAsync(() => !room.IsPlaying);
         Assert.NotNull(sender.Snapshots["a"].FinalResult);
+    }
+
+    [Fact]
+    public async Task 制限時間を超えた分は持ち時間から減り_なくなったら時間切れになる()
+    {
+        var (room, sender) = NewRoom(new BattleTiming
+        {
+            CpuDelayMs = 0, AutoDiscardDelayMs = 0, StartEffectMs = 0, ResultDelayMs = 0, ReadyTimeoutMs = 1, TimeLimitGraceMs = 0,
+            TimeLimitMsOverride = 20, BankMsOverride = 300,
+        });
+        room.Join("a", "A");   // 何も操作しない
+        Assert.True(room.Start("a", seed: 7));
+        await WaitUntilAsync(() => sender.Snapshots.TryGetValue("a", out var s) && (s.Turn is not null || s.Call is not null));
+        var first = sender.Snapshots["a"];
+        Assert.Equal(300, first.BankMs);   // 最初は持ち時間がまるごと残っている
+        Assert.True(first.BankSeconds > 0);
+
+        // 1 回目の問い合わせは、制限時間 + 持ち時間を待ってから時間切れになる
+        var started = DateTime.UtcNow;
+        await WaitUntilAsync(() => sender.Snapshots["a"].BankMs == 0);
+        Assert.True(DateTime.UtcNow - started >= TimeSpan.FromMilliseconds(250));
+
+        // 持ち時間を使い切ったあとは、制限時間だけで進んで最後まで終わる
+        await WaitUntilAsync(() => !room.IsPlaying);
+        Assert.NotNull(sender.Snapshots["a"].FinalResult);
+    }
+
+    [Fact]
+    public void AIサポートを使うかは人ごとに決めてほかの人にも見える()
+    {
+        var (room, sender) = NewRoom();
+        room.Join("a", "A");
+        room.Join("b", "B");
+        room.SetAiSupport("b", true);
+        Assert.False(sender.Rooms["a"].Seats[0].AiSupport);
+        Assert.True(sender.Rooms["a"].Seats[1].AiSupport);
+        Assert.True(sender.Rooms["b"].Seats[1].AiSupport);
     }
 
     [Fact]

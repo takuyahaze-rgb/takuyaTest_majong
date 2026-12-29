@@ -1,29 +1,52 @@
 @* 対戦モードの考える時間の残り。締め切りが無い(ひとり用・制限なし)ときは何も出さない。
-   時間切れになるとサーバーが代わりに打つ(打牌はツモ切り、鳴き・ロンはパス)。 *@
+   1 手の制限時間を過ぎたら、自分の持ち時間を減らしていく(バーの色を橙に変える)。
+   持ち時間を使い始めたときに警告音を 1 回、持ち時間が残り 10 秒を切ったら 1 秒ごとに音を鳴らす。
+   持ち時間もなくなるとサーバーが代わりに打つ(打牌はツモ切り、鳴き・ロンはパス)。 *@
 @implements IDisposable
 
 @if (Deadline is DateTime deadline && Seconds > 0)
 {
-    double remain = Math.Max(0, (deadline - DateTime.UtcNow).TotalSeconds);
-    double ratio = Math.Clamp(remain / Seconds, 0, 1);
-    <div class="countdown @(remain <= 5 ? "hurry" : "")">
+    var now = DateTime.UtcNow;
+    double turnLeft = (deadline - now).TotalSeconds;
+    bool inBank = turnLeft <= 0 && BankMs > 0;
+    double bankLeft = Math.Max(0, BankMs / 1000.0 + Math.Min(0, turnLeft));
+    double remain = inBank ? bankLeft : Math.Max(0, turnLeft);
+    double total = inBank ? Math.Max(1, BankSeconds) : Seconds;
+    double ratio = Math.Clamp(remain / total, 0, 1);
+    <div class="countdown @(inBank ? "bank" : "") @(remain <= (inBank ? 10 : 5) ? "hurry" : "")">
         <div class="bar" style="width:@((ratio * 100).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture))%"></div>
-        <span class="sec">@Math.Ceiling(remain)</span>
+        <span class="sec">@(inBank ? "持ち時間 " : "")@Math.Ceiling(remain)@(inBank || BankMs <= 0 ? "" : $" + 持ち時間 {Math.Ceiling(BankMs / 1000.0)}")</span>
     </div>
+    @if (SoundOn && sound is not null)
+    {
+        <audio @key="soundCount" src="@sound" autoplay></audio>
+    }
 }
 
 @code {
-    /// <summary>締め切り(UTC)。</summary>
+    /// <summary>1 手の制限時間の締め切り(UTC)。</summary>
     [Parameter] public DateTime? Deadline { get; set; }
 
     /// <summary>制限時間(秒。0 なら制限なし)。</summary>
     [Parameter] public int Seconds { get; set; }
 
+    /// <summary>持ち時間の残り(ミリ秒。締め切りを過ぎてから減っていく)。</summary>
+    [Parameter] public int BankMs { get; set; }
+
+    /// <summary>持ち時間の設定(秒。バーの長さに使う)。</summary>
+    [Parameter] public int BankSeconds { get; set; }
+
+    [Parameter] public bool SoundOn { get; set; } = true;
+
     private readonly CancellationTokenSource _cts = new();
+    private string? sound;          // 鳴らす音(time_alert / time_tick)
+    private int soundCount;         // 鳴らすたびに増やして、同じ音でも最初から鳴らす
+    private DateTime? alertedFor;   // 警告音を鳴らした締め切り(1 手につき 1 回)
+    private int lastTick = int.MaxValue;
 
     protected override void OnInitialized() => _ = TickAsync();
 
-    /// <summary>0.2 秒ごとに描き直して、残り時間のバーを縮める。</summary>
+    /// <summary>0.2 秒ごとに描き直して、残り時間のバーを縮め、音を鳴らす。</summary>
     private async Task TickAsync()
     {
         using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(200));
@@ -31,10 +54,42 @@
         {
             while (await timer.WaitForNextTickAsync(_cts.Token))
             {
-                if (Deadline is not null) await InvokeAsync(StateHasChanged);
+                if (Deadline is null) continue;
+                UpdateSound();
+                await InvokeAsync(StateHasChanged);
             }
         }
         catch (OperationCanceledException) { }
+    }
+
+    private void UpdateSound()
+    {
+        if (Deadline is not DateTime deadline || Seconds <= 0 || BankMs <= 0) return;
+        double turnLeft = (deadline - DateTime.UtcNow).TotalSeconds;
+        if (turnLeft > 0) { lastTick = int.MaxValue; return; }
+
+        double bankLeft = BankMs / 1000.0 + turnLeft;
+        if (bankLeft <= 0) return;
+        if (alertedFor != deadline)
+        {
+            // 持ち時間を使い始めた
+            alertedFor = deadline;
+            Play("sounds/time_alert.wav");
+            lastTick = (int)Math.Ceiling(bankLeft);
+            return;
+        }
+        int sec = (int)Math.Ceiling(bankLeft);
+        if (sec <= 10 && sec < lastTick)
+        {
+            lastTick = sec;
+            Play("sounds/time_tick.wav");
+        }
+    }
+
+    private void Play(string src)
+    {
+        sound = src;
+        soundCount++;
     }
 
     public void Dispose() => _cts.Cancel();

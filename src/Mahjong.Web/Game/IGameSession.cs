@@ -51,6 +51,15 @@ public interface IGameSession
     /// <summary>制限時間(秒。0 なら制限なし)。</summary>
     int TimeLimitSeconds { get; }
 
+    /// <summary>持ち時間の残り(ミリ秒)。入力待ちの間は、締め切り(Deadline)を過ぎてから減っていく。対戦モードだけ。</summary>
+    int BankMs { get; }
+
+    /// <summary>持ち時間の設定(秒。0 なら持ち時間なし)。</summary>
+    int BankSeconds { get; }
+
+    /// <summary>AI サポートを使えるか(対戦モードでは、待機画面で選んだ人だけ)。</summary>
+    bool CanUseAiSupport { get; }
+
     /// <summary>「次へ」を押して、ほかの人を待っているか(対戦モードだけ)。</summary>
     bool WaitingForOthers { get; }
 

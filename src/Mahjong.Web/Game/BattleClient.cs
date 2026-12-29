@@ -19,6 +19,7 @@ public sealed class BattleClient(IKeyValueStorage storage) : IGameSession, IAsyn
     private const string PlayerIdKey = "mahjong.battle.playerId";
     private const string NameKey = "mahjong.battle.name";
     private const string RoomKey = "mahjong.battle.room";
+    private const string AiSupportKey = "mahjong.battle.aiSupport";
 
     private HubConnection? _hub;
     private BattleSnapshot? _snapshot;
@@ -43,6 +44,9 @@ public sealed class BattleClient(IKeyValueStorage storage) : IGameSession, IAsyn
     /// <summary>自分の名前(ブラウザに保存する)。</summary>
     public string Name { get; set; } = "";
 
+    /// <summary>AI サポートを使うか(この端末の希望。部屋に入ったときにサーバーへ送る)。</summary>
+    public bool AiSupport { get; private set; }
+
     /// <summary>サーバーの URL。</summary>
     public string ServerUrl { get; private set; } = "";
 
@@ -64,6 +68,7 @@ public sealed class BattleClient(IKeyValueStorage storage) : IGameSession, IAsyn
             await storage.SetAsync(PlayerIdKey, PlayerId);
         }
         Name = await storage.GetAsync(NameKey) ?? "";
+        AiSupport = await storage.GetAsync(AiSupportKey) == "1";
     }
 
     /// <summary>前に入っていた部屋の番号(読み込み直したときに戻るため)。</summary>
@@ -161,6 +166,7 @@ public sealed class BattleClient(IKeyValueStorage storage) : IGameSession, IAsyn
         Message = null;
         OnRoom(result.Room);
         await storage.SetAsync(RoomKey, result.Room.Code);
+        if (result.Room.Seats[result.Room.YourSeat].AiSupport != AiSupport) await SetAiSupportAsync(AiSupport);
         return true;
     }
 
@@ -176,6 +182,15 @@ public sealed class BattleClient(IKeyValueStorage storage) : IGameSession, IAsyn
     public async Task UpdateSettingsAsync(BattleSettings settings)
     {
         if (_hub is not null) await _hub.InvokeAsync<bool>(BattleHubNames.UpdateSettings, settings);
+    }
+
+    /// <summary>AI サポートを使うかを決める(この端末に保存し、サーバーにも伝えてほかの人に見えるようにする)。</summary>
+    public async Task SetAiSupportAsync(bool on)
+    {
+        AiSupport = on;
+        await storage.SetAsync(AiSupportKey, on ? "1" : "0");
+        Notify();
+        if (_hub is not null && Room is not null) await _hub.InvokeAsync(BattleHubNames.SetAiSupport, on);
     }
 
     public async Task<bool> StartGameAsync() => _hub is not null && await _hub.InvokeAsync<bool>(BattleHubNames.StartGame);
@@ -235,6 +250,9 @@ public sealed class BattleClient(IKeyValueStorage storage) : IGameSession, IAsyn
     public DateTime? Deadline { get; private set; }
     public int TimeLimitSeconds => _snapshot?.TimeLimitSeconds ?? Room?.Settings.TimeLimitSeconds ?? 0;
     public bool WaitingForOthers => _sentReady || (_snapshot?.WaitingForOthers ?? false);
+    public int BankMs => _snapshot?.BankMs ?? 0;
+    public int BankSeconds => _snapshot?.BankSeconds ?? 0;
+    public bool CanUseAiSupport => _snapshot?.AiSupport ?? AiSupport;
 
     public void Submit(TurnAction action)
     {

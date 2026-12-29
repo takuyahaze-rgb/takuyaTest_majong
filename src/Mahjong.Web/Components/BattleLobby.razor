@@ -87,6 +87,7 @@
                         <span class="seat-name">@s.Name@(s.Seat == room.YourSeat ? "(あなた)" : "")</span>
                         @if (s.IsHost) { <span class="tag host">部屋主</span> }
                         @if (!s.IsConnected) { <span class="tag off">切断中</span> }
+                        @if (s.AiSupport) { <span class="tag ai">AI サポート</span> }
                     }
                 </li>
             }
@@ -103,11 +104,19 @@
                 }
             </div>
             <div class="setting">
-                <span class="label">持ち時間</span>
+                <span class="label">制限時間</span>
                 @foreach (int sec in BattleSettings.TimeLimitChoices)
                 {
                     <button class="toggle @(settings.TimeLimitSeconds == sec ? "on" : "")" disabled="@(!host)"
                             @onclick="() => UpdateAsync(settings with { TimeLimitSeconds = sec })">@(sec == 0 ? "なし" : $"{sec}秒")</button>
+                }
+            </div>
+            <div class="setting">
+                <span class="label">持ち時間</span>
+                @foreach (int sec in BattleSettings.BankChoices)
+                {
+                    <button class="toggle @(settings.BankSeconds == sec ? "on" : "")" disabled="@(!host || settings.TimeLimitSeconds == 0)"
+                            @onclick="() => UpdateAsync(settings with { BankSeconds = sec })">@(sec == 0 ? "なし" : $"{sec}秒")</button>
                 }
             </div>
             <div class="setting">
@@ -119,7 +128,16 @@
                 }
             </div>
         </div>
-        <p class="help">持ち時間は、打牌・鳴き・ロンを考えられる時間です。過ぎるとツモ切り・パスになります。</p>
+        <p class="help">制限時間は 1 手ごとに考えられる時間です。超えた分は自分の持ち時間(対局ごとに 1 人ずつ)から減っていき、持ち時間もなくなるとツモ切り・パスになります。持ち時間を使い始めると警告音が 1 回、残り 10 秒からは 1 秒ごとに音が鳴ります。</p>
+
+        <div class="settings">
+            <div class="setting">
+                <span class="label">AI サポート</span>
+                <button class="toggle @(Client.AiSupport ? "on" : "")" @onclick="() => Client.SetAiSupportAsync(true)">使う</button>
+                <button class="toggle @(!Client.AiSupport ? "on" : "")" @onclick="() => Client.SetAiSupportAsync(false)">使わない</button>
+            </div>
+        </div>
+        <p class="help">AI サポートは自分だけの設定です。使うと、対局中に最強の AI(Lv5)がおすすめの牌を枠で教えてくれます(ほかの人にも「AI サポート」と表示されます)。</p>
 
         @if (room.IsPlaying)
         {
