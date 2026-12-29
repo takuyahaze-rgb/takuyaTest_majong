@@ -40,7 +40,7 @@
       "id": "a3zeyv6rmr",
       "createdAt": "2026-12-30T01:26:39.29+09:00",
       "enabled": true,
-      "query": "modes=normal,heroine,battle&voice=zundamon&hvoice=rena:metan"
+      "query": "modes=normal,heroine,battle&voice=zundamon&confessed=rena,mitsuki,hiyori,miu&hearts=rena:5,mitsuki:5,hiyori:5,miu:5&hvoice=rena:metan"
     }
   ]
 }
