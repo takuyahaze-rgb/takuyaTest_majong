@@ -60,7 +60,7 @@ public sealed record SeatInfo(int Seat, string? Name, bool IsHost, bool IsConnec
 /// <param name="IsPlaying">対局中か。</param>
 public sealed record RoomState(string Code, IReadOnlyList<SeatInfo> Seats, BattleSettings Settings, int YourSeat, bool IsPlaying)
 {
-    public bool IsHost => Seats[YourSeat].IsHost;
+    public bool IsHost => Seats.FirstOrDefault(s => s.Seat == YourSeat)?.IsHost ?? false;   // 席が並びに無いとき(人数を減らした直後など)も落ちない
 
     public int HumanCount => Seats.Count(s => s.Name is not null);
 }
