@@ -294,11 +294,16 @@ public sealed class GitHubLinkRepository(IKeyValueStorage storage, IConfiguratio
 
     public async Task LoadAsync() => Token ??= await storage.GetAsync(TokenKey);
 
-    public async Task SetTokenAsync(string? token)
+    /// <summary>
+    /// 鍵を設定する(null なら消す)。この端末に保存できたかを返す
+    /// (プライベートブラウズや「閉じたらサイトのデータを消す」設定では保存されず、次に開いたときに消えている)。
+    /// </summary>
+    public async Task<bool> SetTokenAsync(string? token)
     {
         Token = string.IsNullOrWhiteSpace(token) ? null : token.Trim();
-        if (Token is null) await storage.RemoveAsync(TokenKey);
-        else await storage.SetAsync(TokenKey, Token);
+        if (Token is null) { await storage.RemoveAsync(TokenKey); return true; }
+        await storage.SetAsync(TokenKey, Token);
+        return await storage.GetAsync(TokenKey) == Token;
     }
 
     /// <summary>

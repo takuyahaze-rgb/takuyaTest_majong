@@ -94,10 +94,13 @@
                 <li>Permissions の Repository permissions で <strong>Contents</strong> を <strong>Read and write</strong> にする</li>
                 <li>Generate token を押し、表示された鍵(github_pat_… で始まる文字)をコピーして下に貼る</li>
             </ol>
-            <div class="url-row">
-                <input type="password" placeholder="github_pat_…" @bind="tokenInput" @bind:event="oninput" />
-                <button class="primary" disabled="@(busy || string.IsNullOrWhiteSpace(tokenInput))" @onclick="() => SetTokenAsync(tokenInput)">設定する</button>
-            </div>
+            @* ブラウザのパスワード保存に対応させる(「パスワードを保存しますか?」で保存しておけば、鍵が消えても自動入力で戻せる) *@
+            <form class="url-row" @onsubmit="() => SetTokenAsync(tokenInput)" @onsubmit:preventDefault="true">
+                <input type="text" name="username" autocomplete="username" value="麻雀 URL 管理(GitHub の鍵)" readonly hidden />
+                <input type="password" name="password" autocomplete="current-password" placeholder="github_pat_…" @bind="tokenInput" @bind:event="oninput" />
+                <button type="submit" class="primary" disabled="@(busy || string.IsNullOrWhiteSpace(tokenInput))">設定する</button>
+            </form>
+            <p class="help">「設定する」のあとにブラウザが「パスワードを保存しますか?」と聞いてきたら、保存しておくと便利です。鍵が消えても、この欄をタップすれば自動で入ります。</p>
             <p class="help">鍵を知っている人は一覧を書き換えられます。人に見せないでください。期限が切れたら作り直して設定し直します。</p>
         }
     </section>
@@ -233,9 +236,15 @@ ShareLink link, string memo)
 
     private async Task SetTokenAsync(string? token)
     {
-        await Repo.SetTokenAsync(token);
+        bool saved = await Repo.SetTokenAsync(token);
         tokenInput = "";
         await ReloadAsync();
+        if (!saved)
+        {
+            message = "鍵をこの端末に保存できませんでした。プライベートブラウズ(シークレットモード)や、" +
+                      "「閉じたらサイトのデータを消す」設定のブラウザでは、開き直すたびに鍵が消えます。普通のウィンドウで開いてください。";
+            messageIsError = true;
+        }
     }
 
     private void ShowError(Exception ex)

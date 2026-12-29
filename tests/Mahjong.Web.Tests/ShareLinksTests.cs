@@ -185,3 +185,38 @@ public class VoiceSettingsTests
             Assert.True(File.Exists(Path.Combine(root, VoiceSettings.SoundOf(v, effect))), $"{v.Name} の {effect} が無い");
     }
 }
+
+/// <summary>GitHub の鍵をこの端末に保存する。</summary>
+public class GitHubTokenTests
+{
+    private sealed class Storage(bool canSave) : IKeyValueStorage
+    {
+        private readonly Dictionary<string, string> _data = new();
+        public Task<string?> GetAsync(string key) => Task.FromResult(_data.GetValueOrDefault(key));
+        public Task SetAsync(string key, string value) { if (canSave) _data[key] = value; return Task.CompletedTask; }
+        public Task RemoveAsync(string key) { _data.Remove(key); return Task.CompletedTask; }
+    }
+
+    private static readonly Microsoft.Extensions.Configuration.IConfiguration Config =
+        new Microsoft.Extensions.Configuration.ConfigurationBuilder().Build();
+
+    [Fact]
+    public async Task 保存できたら次に開いても鍵が残る()
+    {
+        var storage = new Storage(canSave: true);
+        Assert.True(await new GitHubLinkRepository(storage, Config).SetTokenAsync("  github_pat_x  "));
+        var reopened = new GitHubLinkRepository(storage, Config);
+        await reopened.LoadAsync();
+        Assert.Equal("github_pat_x", reopened.Token);
+    }
+
+    [Fact]
+    public async Task 保存できない端末では分かるようにする()
+    {
+        var repo = new GitHubLinkRepository(new Storage(canSave: false), Config);
+        Assert.False(await repo.SetTokenAsync("github_pat_x"));
+        Assert.True(repo.HasToken);   // 開いている間は使える
+        Assert.True(await repo.SetTokenAsync(null));
+        Assert.False(repo.HasToken);
+    }
+}
