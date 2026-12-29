@@ -166,7 +166,7 @@ public sealed class BattleClient(IKeyValueStorage storage) : IGameSession, IAsyn
         Message = null;
         OnRoom(result.Room);
         await storage.SetAsync(RoomKey, result.Room.Code);
-        if (result.Room.Seats[result.Room.YourSeat].AiSupport != AiSupport) await SetAiSupportAsync(AiSupport);
+        if (result.Room.Seats.FirstOrDefault(s => s.Seat == result.Room.YourSeat)?.AiSupport != AiSupport) await SetAiSupportAsync(AiSupport);
         return true;
     }
 
