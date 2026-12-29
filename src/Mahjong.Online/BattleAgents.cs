@@ -222,6 +222,7 @@ public sealed class RemotePlayerAgent(BattleRoom room, BattleMember member, IPla
         TurnActionType.Ankan => o.AnkanKinds.Contains(a.Kind),
         TurnActionType.Kakan => o.KakanKinds.Contains(a.Kind),
         TurnActionType.KyuushuKyuuhai => o.CanKyuushu,
+        TurnActionType.Kita => o.CanKita,   // 3 人打ちの北抜き
         _ => false,
     };
 

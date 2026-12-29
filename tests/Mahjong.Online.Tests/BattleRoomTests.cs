@@ -15,6 +15,10 @@ internal sealed class FakeSender : IBattleSender
 {
     public BattleRoom? Room { get; set; }
     public HashSet<string> AutoPlay { get; } = new();
+    /// <summary>北を抜けるときは北抜きを押す人(AutoPlay の人のうち)。</summary>
+    public HashSet<string> KitaPlayers { get; } = new();
+    /// <summary>自分が北を抜いた画面が届いた人。</summary>
+    public ConcurrentDictionary<string, bool> OwnKitaSeen { get; } = new();
     public ConcurrentDictionary<string, BattleSnapshot> Snapshots { get; } = new();
     public ConcurrentDictionary<string, RoomState> Rooms { get; } = new();
     public ConcurrentQueue<string> Json { get; } = new();
@@ -25,10 +29,12 @@ internal sealed class FakeSender : IBattleSender
     public void SendSnapshot(string playerId, BattleSnapshot s)
     {
         Snapshots[playerId] = s;
+        if (s.View?.Players[0].KitaCount > 0) OwnKitaSeen[playerId] = true;
         if (RecordJson) Json.Enqueue(JsonSerializer.Serialize(s, BattleJson.Options));
         if (Room is not { } room || !AutoPlay.Contains(playerId)) return;
         // 送ってきたスレッドの中で操作すると入れ子になるので、別のスレッドで操作する
-        if (s.Turn is { } t) _ = Task.Run(() => room.SubmitTurn(playerId, RemoteDiscard(t)));
+        if (s.Turn is { CanKita: true } && KitaPlayers.Contains(playerId)) _ = Task.Run(() => room.SubmitTurn(playerId, TurnAction.Kita()));
+        else if (s.Turn is { } t) _ = Task.Run(() => room.SubmitTurn(playerId, RemoteDiscard(t)));
         else if (s.Call is not null) _ = Task.Run(() => room.SubmitCall(playerId, CallDecision.Pass));
         else if (s.RoundResult is not null && s.IsResultReady && !s.WaitingForOthers) _ = Task.Run(() => room.Ready(playerId));
     }
@@ -358,5 +364,29 @@ public class BattleRoomTests
         Assert.True(RemotePlayerAgent.IsLegal(c, CallDecision.Pass));
         Assert.False(RemotePlayerAgent.IsLegal(c, CallDecision.Ron));
         Assert.False(RemotePlayerAgent.IsLegal(c, CallDecision.Pon()));
+    }
+
+    [Fact]
+    public void 北を抜けるときだけブラウザからの北抜きを受け付ける()
+    {
+        var north = new Tile((int)TileKind.North * 4);
+        var can = new TurnOptions(north, null, [north], [], [], [], false, CanKita: true);
+        var cannot = can with { CanKita = false };
+        Assert.True(RemotePlayerAgent.IsLegal(can, TurnAction.Kita()));
+        Assert.False(RemotePlayerAgent.IsLegal(cannot, TurnAction.Kita()));
+    }
+
+    [Fact]
+    public async Task 三人打ちで人が北抜きを押すと北を抜ける()
+    {
+        var (room, sender) = NewRoom();
+        sender.AutoPlay.Add("a");
+        sender.KitaPlayers.Add("a");
+        room.Join("a", "A");
+        room.UpdateSettings("a", new BattleSettings(GameLength.Tonpuu, 0) with { PlayerCount = 3 });
+        Assert.True(room.Start("a", seed: 42));
+        await WaitUntilAsync(() => !room.IsPlaying || sender.OwnKitaSeen.ContainsKey("a"));
+        Assert.True(sender.OwnKitaSeen.ContainsKey("a"), "人の北抜きが受け付けられませんでした");
+        room.Close();
     }
 }
