@@ -262,3 +262,31 @@ public class LoveBgmTests
         Assert.True(File.Exists(Path.Combine(root, LoveBgm.Default("rena").File!)));
     }
 }
+
+/// <summary>告白の曲を管理者画面に並べるとき(その子のフォルダの曲だけ。全曲からも選べる)。</summary>
+public class LoveBgmFolderTests
+{
+    [Fact]
+    public void その子のフォルダの曲だけを並べる()
+    {
+        Assert.Equal("LoveScene/Rena", LoveBgm.Folder("rena"));
+        Assert.Equal("LoveScene/Mitsuki", LoveBgm.Folder("mitsuki"));
+        Assert.Equal(["none", "margaret"], LoveBgm.TracksFor("rena").Select(t => t.Id));
+        Assert.Equal(["none"], LoveBgm.TracksFor("mitsuki").Select(t => t.Id));   // 曲を用意していない子は「なし」だけ
+        Assert.Equal(BgmSettings.All, LoveBgm.TracksFor("mitsuki", all: true));
+    }
+
+    [Fact]
+    public void フォルダの外の曲を選んでいるか分かる()
+    {
+        Assert.True(LoveBgm.IsInFolder("rena", BgmSettings.Find("margaret")!));
+        Assert.True(LoveBgm.IsInFolder("mitsuki", BgmSettings.None));
+        Assert.False(LoveBgm.IsInFolder("mitsuki", BgmSettings.Find("margaret")!));
+    }
+
+    [Fact]
+    public void どの子の既定の曲もその子のフォルダにある()
+    {
+        foreach (var h in HeroineCatalog.All) Assert.True(LoveBgm.IsInFolder(h.Id, LoveBgm.Default(h.Id)), h.Id);
+    }
+}

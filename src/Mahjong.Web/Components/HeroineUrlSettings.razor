@@ -35,21 +35,36 @@
             }
             @if (OnSetBgm.HasDelegate)
             {
-                @* 告白の場面の BGM(どの曲でも選べる。既定はその子のオリジナルの曲) *@
+                @* 告白の場面の BGM。最初は「なし」とその子のフォルダ(BGM/LoveScene/…)の曲だけ。「＋ 全曲から選ぶ」か、フォルダの外の曲を選んでいたらすべての曲 *@
                 var currentBgm = Bgms.TryGetValue(hh.Id, out var b) ? b : LoveBgm.Default(hh.Id);
-                <select value="@currentBgm.Id" disabled="@Disabled" title="告白の場面で流す BGM(最後まで流れたら最初から繰り返す)"
-                        @onchange="e => OnSetBgm.InvokeAsync((hh.Id, BgmSettings.Find(e.Value?.ToString()) ?? LoveBgm.Default(hh.Id)))">
-                    @foreach (var t in BgmSettings.All)
+                bool inFolder = LoveBgm.IsInFolder(hh.Id, currentBgm);
+                bool showAll = bgmShowAll.Contains(hh.Id) || !inFolder;
+                <span class="voice-pick">
+                    <select value="@currentBgm.Id" disabled="@Disabled" title="告白の場面で流す BGM(最後まで流れたら最初から繰り返す)"
+                            @onchange="e => OnSetBgm.InvokeAsync((hh.Id, BgmSettings.Find(e.Value?.ToString()) ?? LoveBgm.Default(hh.Id)))">
+                        @foreach (var t in LoveBgm.TracksFor(hh.Id, showAll))
+                        {
+                            <option value="@t.Id">告白BGM: @t.Name@(t.Id == LoveBgm.Default(hh.Id).Id ? "(既定)" : "")</option>
+                        }
+                    </select>
+                    @if (inFolder)
                     {
-                        <option value="@t.Id">告白BGM: @t.Name@(t.Id == LoveBgm.Default(hh.Id).Id ? "(既定)" : "")</option>
+                        <button class="toggle small more-tracks" disabled="@Disabled" @onclick="() => ToggleBgmShowAll(hh.Id)">@(showAll ? "‹ この子の曲だけ" : "＋ 全曲から選ぶ")</button>
                     }
-                </select>
+                </span>
             }
         </div>
     }
 </div>
 
 @code {
+    private readonly HashSet<string> bgmShowAll = [];   // 告白BGM で「全曲から選ぶ」を押した女の子
+
+    private void ToggleBgmShowAll(string heroineId)
+    {
+        if (!bgmShowAll.Remove(heroineId)) bgmShowAll.Add(heroineId);
+    }
+
     /// <summary>告白済みにする女の子。</summary>
     [Parameter] public IReadOnlyCollection<string> Confessed { get; set; } = [];
 

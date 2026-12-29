@@ -162,6 +162,20 @@ public static class LoveBgm
             .Where(h => bgms.TryGetValue(h.Id, out var t) && t.Id != Default(h.Id).Id)
             .Select(h => $"{h.Id}:{bgms[h.Id].Id}"));
 
+    /// <summary>その女の子の告白の曲を入れる素材フォルダ(BGM/ の中。玲奈なら LoveScene/Rena)。</summary>
+    public static string Folder(string heroineId) =>
+        "LoveScene/" + (heroineId.Length == 0 ? "" : char.ToUpperInvariant(heroineId[0]) + heroineId[1..]);
+
+    /// <summary>
+    /// 管理者画面でその女の子に並べる曲。「なし」と、その子のフォルダ(<see cref="Folder"/>)の曲だけ(<paramref name="all"/> が true ならすべての曲)。
+    /// 曲を用意していない子は「なし」だけになる。
+    /// </summary>
+    public static IReadOnlyList<BgmTrack> TracksFor(string heroineId, bool all = false) =>
+        all ? BgmSettings.All : BgmSettings.All.Where(t => t.File is null || t.Folder == Folder(heroineId)).ToArray();
+
+    /// <summary>その曲が、その子のフォルダの曲だけを並べたときに入っているか(入っていない曲を選んでいたら、すべての曲を並べる)。</summary>
+    public static bool IsInFolder(string heroineId, BgmTrack track) => TracksFor(heroineId).Any(t => t.Id == track.Id);
+
     /// <summary>その女の子の告白の曲(なしなら null)。</summary>
     public static BgmTrack? TrackOf(IReadOnlyDictionary<string, BgmTrack> bgms, string heroineId) =>
         (bgms.TryGetValue(heroineId, out var t) ? t : Default(heroineId)) is var track && !BgmSettings.IsNone(track) ? track : null;
