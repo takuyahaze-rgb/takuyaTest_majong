@@ -4,7 +4,7 @@
 // すべての役の掛け声も sounds/yaku/ に書き出す。
 // ヒロインの告白セリフ・自己紹介・選んだときのセリフも書き出す(Confession.cs)。
 //
-// 使い方(麻雀フォルダで): dotnet run --project tools/VoiceGen(VOICEVOX の声を写すだけなら -- --voicevox、効果音だけなら -- --se)
+// 使い方(麻雀フォルダで): dotnet run --project tools/VoiceGen(VOICEVOX の声を写すだけなら -- --voicevox、効果音だけなら -- --se、足した役 1 つの標準の声だけなら -- --only {ID})
 // 出力先を変えるときは引数にフォルダを渡す。
 
 using System.Speech.AudioFormat;
@@ -12,6 +12,25 @@ using System.Speech.Synthesis;
 using Mahjong.Web.Game;
 
 const int SampleRate = 22050;
+
+// --only {ID} を付けると、その役の標準の掛け声(sounds/yaku/{ID}.wav)だけを作る(ほかの声は書き換えない)
+int onlyAt = Array.IndexOf(args, "--only");
+if (onlyAt >= 0)
+{
+    string id = args.ElementAtOrDefault(onlyAt + 1) ?? throw new ArgumentException("--only のあとに役の ID を書いてください。");
+    var only = YakuEffects.All.FirstOrDefault(e => e.Id == id) ?? throw new ArgumentException($"{id} という役の ID はありません。");
+    string soundsDir = Path.Combine(FindRepoRoot(), "src", "Mahjong.Web", "wwwroot", "sounds");
+    using var onlySynth = new SpeechSynthesizer();
+    onlySynth.SelectVoice(onlySynth.GetInstalledVoices().Select(v => v.VoiceInfo).First(v => v.Culture.Name == "ja-JP").Name);
+    var onlySfx = only.Tier switch { YakuTier.High => Sfx.Riichi, YakuTier.Yakuman => Sfx.Start, YakuTier.Limit => Sfx.Win, _ => Sfx.Yaku };
+    float[] onlyMixed = Mix(MakeSfx(onlySfx), 0.55f, Speak(onlySynth, only.Reading, onlySfx), 1.0f,
+        (int)(SampleRate * (onlySfx switch { Sfx.Win => 0.08, Sfx.Start => 0.35, _ => 0.04 })));
+    Normalize(onlyMixed, 0.9f);
+    string onlyPath = Path.Combine(soundsDir, "yaku", only.Id + ".wav");
+    WriteWav(onlyPath, onlyMixed);
+    Console.WriteLine($"{onlyPath} ({onlyMixed.Length / (double)SampleRate:0.00} 秒)");
+    return;
+}
 
 // --alerts を付けると、対戦モードの持ち時間の警告音だけを書き出す(声は作り直さない)
 bool alertsOnly = args.Contains("--alerts");

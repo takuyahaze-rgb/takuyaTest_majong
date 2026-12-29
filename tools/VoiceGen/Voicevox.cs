@@ -15,6 +15,9 @@ static class Voicevox
         ("リーチ", "riichi"), ("ロンッ", "ron"), ("リュウキョク", "ryukyoku"), ("ツモッ", "tsumo"),
     ];
 
+    // まだ素材フォルダに無くてもよい声(無ければ飛ばす)
+    private static readonly HashSet<string> Optional = ["nukidora"];
+
     // 役の掛け声(→ YakuEffects の ID。役牌は「ヤクハイ」1 つで白・發・中・自風・場風を読む)。
     // ここを変えたら、アプリの VoiceSettings の ZundamonYaku も合わせる
     private static readonly (string Kana, string Id)[] Yaku =
@@ -33,6 +36,8 @@ static class Voicevox
         ("ドラ", "dora"), ("アカドラ", "akadora"), ("ウラドラ", "uradora"),
         ("マンガン", "mangan"), ("ハネマン", "haneman"), ("バイマン", "baiman"), ("サンバイマン", "sanbaiman"),
         ("カゾエヤクマン", "kazoe_yakuman"), ("ヤクマン", "yakuman"), ("ダブルヤクマン", "double_yakuman"), ("トリプルヤクマン", "triple_yakuman"),
+        // 3 人打ちの抜きドラ。声は用意してもらうもの(まだ無ければ飛ばし、アプリは標準の声で鳴らす)
+        ("ヌキドラ", "nukidora"),
     ];
 
     public static void Copy(string repoRoot, string soundsDir)
@@ -110,8 +115,13 @@ static class Voicevox
         var files = Directory.GetFiles(sourceDir, "*.wav");
         foreach (var (kana, id) in names)
         {
-            string source = files.SingleOrDefault(f => Path.GetFileNameWithoutExtension(f).EndsWith("_" + kana))
-                ?? throw new FileNotFoundException($"{sourceDir} に「{kana}」の声がありません。");
+            string? source = files.SingleOrDefault(f => Path.GetFileNameWithoutExtension(f).EndsWith("_" + kana));
+            if (source is null && Optional.Contains(id))
+            {
+                Console.WriteLine($"{sourceDir} に「{kana}」の声がまだありません(飛ばします)。");
+                continue;
+            }
+            if (source is null) throw new FileNotFoundException($"{sourceDir} に「{kana}」の声がありません。");
             var (rate, samples) = ReadWav(source);
             short[] trimmed = Trim(samples, rate);
             string path = Path.Combine(outDir, id + ".wav");

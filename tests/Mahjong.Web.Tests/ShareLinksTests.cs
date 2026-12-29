@@ -252,8 +252,9 @@ public class VoiceSettingsTests
         Assert.Equal("sounds/voices/zundamon/yaku/dora.wav", VoiceSettings.YakuSoundOf(zundamon, YakuEffects.Find("ドラ")!));
         Assert.Equal("sounds/voices/zundamon/yaku/uradora.wav", VoiceSettings.YakuSoundOf(zundamon, YakuEffects.Find("裏ドラ")!));
         Assert.Equal("sounds/voices/zundamon/yaku/mangan.wav", VoiceSettings.YakuSoundOf(zundamon, YakuEffects.Find("満貫")!));
-        // ずんだもんの声はすべての役・ドラ・区切りにある(標準の声に戻るものが無い)
-        Assert.All(YakuEffects.All, y => Assert.StartsWith("sounds/voices/zundamon/yaku/", VoiceSettings.YakuSoundOf(zundamon, y)));
+        // ずんだもんの声はすべての役・ドラ・区切りにある(標準の声に戻るものが無い)。抜きドラ(3 人打ち)の声は用意してもらうまで標準の声で読む
+        Assert.All(YakuEffects.All.Where(y => y.Id != "nukidora"), y => Assert.StartsWith("sounds/voices/zundamon/yaku/", VoiceSettings.YakuSoundOf(zundamon, y)));
+        Assert.Equal("sounds/yaku/nukidora.wav", VoiceSettings.YakuSoundOf(zundamon, YakuEffects.Find("抜きドラ")!));
         Assert.Equal("sounds/yaku/tanyao.wav", VoiceSettings.YakuSoundOf(VoiceSettings.Standard, YakuEffects.Find("断么九")!));
     }
 

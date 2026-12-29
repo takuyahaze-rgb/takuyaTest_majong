@@ -102,6 +102,8 @@ public static class YakuEffects
         new("ダブル役満", "double_yakuman", "ダブルヤクマン", YakuTier.Limit),
         new("トリプル役満", "triple_yakuman", "トリプルヤクマン", YakuTier.Limit),
         new("流し満貫", "nagashi_mangan", "ナガシマンガン", YakuTier.Limit),
+        // 3 人打ちの抜きドラ(画像の模様の乱数は並び順で決まるので、ほかの役の画像が変わらないよう最後に足す)
+        new("抜きドラ", "nukidora", "ヌキドラ", YakuTier.Normal),
     ];
 
     /// <summary>役の名前から演出を探す(無ければ null。文字だけの演出にする)。</summary>

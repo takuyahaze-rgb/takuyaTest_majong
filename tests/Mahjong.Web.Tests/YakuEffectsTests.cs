@@ -10,7 +10,7 @@ public class YakuEffectsTests
     /// <summary>点数計算の結果に出てくる名前(すべての役・ドラ・満貫などの区切り・流し満貫)。</summary>
     public static TheoryData<string> AllNames()
     {
-        var names = new HashSet<string>(StandardYaku.Create().Select(y => y.Name)) { "ドラ", "赤ドラ", "裏ドラ", "流し満貫" };
+        var names = new HashSet<string>(StandardYaku.Create().Select(y => y.Name)) { "ドラ", "赤ドラ", "裏ドラ", "抜きドラ", "流し満貫" };
         // 区切りの名前は点数表から集める(1〜13 翻と、役満の倍数 1〜3)
         for (int han = 1; han <= 13; han++)
             if (ScoreTable.BasePoints(han, 30).LimitName is string limit) names.Add(limit);

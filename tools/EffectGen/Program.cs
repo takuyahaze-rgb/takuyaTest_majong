@@ -3,7 +3,7 @@
 // 1024×576 の透過 PNG を src/Mahjong.Web/wwwroot/images/effects/ に書き出す。
 // すべての役の演出画像も mahjong_yaku_effects/ と wwwroot/images/yaku/ に書き出す(役の一覧は Mahjong.Web の YakuEffects.cs)。
 //
-// 使い方(麻雀フォルダで): dotnet run --project tools/EffectGen
+// 使い方(麻雀フォルダで): dotnet run --project tools/EffectGen(足した役 1 つだけなら -- --only {ID})
 // 出力先を変えるときは引数にフォルダを渡す。
 
 using System.Drawing;
@@ -14,6 +14,25 @@ using Mahjong.Web.Game;
 
 const int Width = 1024;
 const int Height = 576;
+
+// --only {ID} を付けると、その役の演出画像だけを書き出す(足した役だけを作り、ほかの画像は書き換えない)
+int onlyAt = Array.IndexOf(args, "--only");
+if (onlyAt >= 0)
+{
+    string id = args.ElementAtOrDefault(onlyAt + 1) ?? throw new ArgumentException("--only のあとに役の ID を書いてください。");
+    int index = YakuEffects.All.ToList().FindIndex(e => e.Id == id);
+    if (index < 0) throw new ArgumentException($"{id} という役の ID はありません。");
+    var only = YakuEffects.All[index];
+    string repo = FindRepoRoot();
+    string? onlySub = only.Label == only.Reading ? null : only.Reading;
+    using var onlyBanner = DrawBanner(PickFont(), only.Label, onlySub, Palettes.For(only.Tier), seed: 100 + index);   // 全部を作るときと同じ模様
+    foreach (var dir in new[] { Path.Combine(repo, "mahjong_yaku_effects"), Path.Combine(repo, "src", "Mahjong.Web", "wwwroot", "images", "yaku") })
+    {
+        onlyBanner.Save(Path.Combine(dir, only.Id + ".png"), ImageFormat.Png);
+        Console.WriteLine(Path.Combine(dir, only.Id + ".png"));
+    }
+    return;
+}
 
 string outDir = args.Length > 0
     ? args[0]
