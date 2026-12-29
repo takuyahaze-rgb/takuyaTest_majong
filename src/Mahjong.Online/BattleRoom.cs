@@ -14,8 +14,8 @@ public interface IBattleSender
 /// <summary>待ち時間(テストでは 0 にして速く回す)。</summary>
 public sealed class BattleTiming
 {
-    /// <summary>CPU が打牌する前の待ち時間。</summary>
-    public int CpuDelayMs { get; init; } = 500;
+    /// <summary>CPU が打牌・鳴き(パス以外)をする前の待ち時間。</summary>
+    public int CpuDelayMs { get; init; } = 1000;
 
     /// <summary>リーチ中の自動ツモ切りで、ツモ牌を見せておく時間。</summary>
     public int AutoDiscardDelayMs { get; init; } = 600;

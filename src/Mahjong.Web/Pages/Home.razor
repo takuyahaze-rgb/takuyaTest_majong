@@ -862,6 +862,9 @@ else
     }
 
     /// <summary>オート中に問い合わせが来たら、少し間をおいて AI の手を送る。</summary>
+    private const int AutoDelayMs = 1000;      // オートが打牌・鳴きをする前の待ち時間(CPU と同じ)
+    private const int AutoPassDelayMs = 450;   // オートがパスする前の待ち時間
+
     private async Task AutoStepAsync()
     {
         if (!autoPlay || Play.View is null) return;
@@ -869,11 +872,16 @@ else
         if (key is null || ReferenceEquals(key, autoFor)) return;
         autoFor = key;
         autoAgent ??= Factory.Create(autoLevel, Random.Shared.Next());
-        await Task.Delay(450);
+        if (Play.View is not PlayerView view) return;
+        // 打牌と、ポン・チー・カン・ロンは CPU と同じく 1 秒待ってから。パスは少しだけ待つ
+        object decision = Play.Call is { } c0 && ReferenceEquals(c0, key)
+            ? await autoAgent.ChooseCallAsync(view, c0)
+            : await autoAgent.ChooseTurnActionAsync(view, (TurnOptions)key);
+        await Task.Delay(decision is CallDecision { Type: CallType.Pass } ? AutoPassDelayMs : AutoDelayMs);
         // その間にオートをやめた・別の問い合わせに変わったときは送らない(新しい問い合わせで、もう一度ここに来る)
-        if (!autoPlay || Play.View is not PlayerView view) return;
-        if (Play.Call is { } c && ReferenceEquals(c, key)) Play.Submit(await autoAgent.ChooseCallAsync(view, c));
-        else if (Play.Turn is { } t && ReferenceEquals(t, key)) Play.Submit(await autoAgent.ChooseTurnActionAsync(view, t));
+        if (!autoPlay) return;
+        if (decision is CallDecision d && ReferenceEquals(Play.Call, key)) Play.Submit(d);
+        else if (decision is TurnAction a && ReferenceEquals(Play.Turn, key)) Play.Submit(a);
     }
 
     /// <summary>点数計算の演出が終わった。オート中は少し見せてから次の局へ進む(告白があるときは止まる)。</summary>

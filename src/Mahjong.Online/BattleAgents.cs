@@ -43,7 +43,10 @@ internal sealed class RoomCpuAgent(IPlayerAgent inner, BattleRoom room) : IPlaye
     {
         await room.Gate.WaitAsync();
         room.Token.ThrowIfCancellationRequested();
-        return await inner.ChooseCallAsync(view, options);
+        var decision = await inner.ChooseCallAsync(view, options);
+        // ポン・チー・カン・ロンをするときは間をあけてから(パスはすぐ)
+        if (decision.Type != CallType.Pass) await Task.Delay(room.Timing.CpuDelayMs, room.Token);
+        return decision;
     }
 }
 
@@ -108,7 +111,12 @@ public sealed class RemotePlayerAgent(BattleRoom room, BattleMember member, IPla
     {
         await room.Gate.WaitAsync();
         room.CaptureViews();
-        if (!member.IsConnected) return await cpu.ChooseCallAsync(view, options);
+        if (!member.IsConnected)
+        {
+            var decision = await cpu.ChooseCallAsync(view, options);
+            if (decision.Type != CallType.Pass) await Task.Delay(room.Timing.CpuDelayMs, room.Token);
+            return decision;
+        }
 
         var tcs = new TaskCompletionSource<CallDecision>(TaskCreationOptions.RunContinuationsAsynchronously);
         lock (_lock)

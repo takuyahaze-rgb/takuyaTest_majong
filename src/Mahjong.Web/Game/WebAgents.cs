@@ -97,7 +97,7 @@ public sealed class WebHumanAgent(Gate gate, Func<int>? autoDiscardDelayMs = nul
 }
 
 /// <summary>
-/// CPU。打牌の前に少し間をあけ、画面が固まらず、打牌の流れが目で追えるようにする。
+/// CPU。打牌・鳴き(ポン・チー・カン・ロン)の前に間(既定 1 秒)をあけ、画面が固まらず、打牌の流れが目で追えるようにする。
 /// </summary>
 public sealed class CpuAgent(IPlayerAgent inner, Gate gate, Func<int> delayMs, CancellationToken token) : IPlayerAgent
 {
@@ -113,7 +113,10 @@ public sealed class CpuAgent(IPlayerAgent inner, Gate gate, Func<int> delayMs, C
         await gate.WaitAsync();
         token.ThrowIfCancellationRequested();
         await Task.Yield();
-        return await inner.ChooseCallAsync(view, options);
+        var decision = await inner.ChooseCallAsync(view, options);
+        // ポン・チー・カン・ロンをするときは 1 秒待ってから(パスはすぐ。待つと鳴けることが分かってしまい、対局も遅くなる)
+        if (decision.Type != CallType.Pass) await Task.Delay(delayMs(), token);
+        return decision;
     }
 }
 

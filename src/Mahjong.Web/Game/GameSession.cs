@@ -44,8 +44,8 @@ public sealed class GameSession(AgentFactory factory, ScoreCalculator calculator
     public int Seed { get; private set; }
     public string? Error { get; private set; }
 
-    /// <summary>CPU が打牌する前の待ち時間(ミリ秒)。</summary>
-    public int CpuDelayMs { get; set; } = 400;
+    /// <summary>CPU が打牌・鳴き(パス以外)をする前の待ち時間(ミリ秒)。</summary>
+    public int CpuDelayMs { get; set; } = 1000;
 
     /// <summary>リーチ中の自動ツモ切りで、ツモ牌を見せておく時間(ミリ秒)。</summary>
     public int AutoDiscardDelayMs { get; set; } = 600;
