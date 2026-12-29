@@ -1,11 +1,12 @@
-// ずんだもん(VOICEVOX)の声を、アプリで鳴らすファイルに写す。
-// 元のファイルは素材フォルダ(mahjong_effects/voice・mahjong_yaku_effects/voice)のまま変えず、
-// 前後の無音を削って、演出の名前(英字の ID)を付けて wwwroot/sounds/voices/zundamon/ に書き出す。
+// VOICEVOX で作った声を、アプリで鳴らすファイルに写す。
+// - ずんだもん: 掛け声(mahjong_effects/voice)と役(mahjong_yaku_effects/voice)→ wwwroot/sounds/voices/zundamon/
+// - 四国めたん: 月城玲奈のセリフ(HerionImage/RenaVoice)→ wwwroot/sounds/voices/metan/rena/
+// 元のファイルは素材フォルダのまま変えず、前後の無音を削って、アプリで使う名前を付けて書き出す。
 // 頭の無音(0.1〜0.4 秒)があると、演出の画像より声が遅れて聞こえ、役の掛け声は次の役に切り替わるときに途中で切れるため。
 //
-// 使い方(麻雀フォルダで): dotnet run --project tools/VoiceGen -- --zundamon
+// 使い方(麻雀フォルダで): dotnet run --project tools/VoiceGen -- --voicevox
 
-static class Zundamon
+static class Voicevox
 {
     // 掛け声(元のファイル名の最後の「_」より後ろ → 演出の名前)
     private static readonly (string Kana, string Id)[] Calls =
@@ -35,7 +36,49 @@ static class Zundamon
         string outDir = Path.Combine(soundsDir, "voices", "zundamon");
         CopyAll(Path.Combine(repoRoot, "mahjong_effects", "voice"), outDir, Calls);
         CopyAll(Path.Combine(repoRoot, "mahjong_yaku_effects", "voice"), Path.Combine(outDir, "yaku"), Yaku);
+        CopyHeroine(Path.Combine(repoRoot, "HerionImage", "RenaVoice"), Path.Combine(soundsDir, "voices", "metan", "rena"), "rena");
     }
+
+    /// <summary>
+    /// 女の子のセリフの声を写す。元のファイル名には VOICEVOX がセリフの書き出しを入れる(「001_四国めたん(あまあま)_「はじめまして、月….wav」)ので、
+    /// それを Heroine.cs のセリフ(自己紹介・選んだとき・ハートの一言・告白)の書き出しと照らし合わせて、どのセリフの声かを決める。
+    /// 同じセリフの声が 2 つ以上あるときは、番号の大きい方(あとで作った方)を使う。
+    /// </summary>
+    private static void CopyHeroine(string sourceDir, string outDir, string heroineId)
+    {
+        var heroine = Mahjong.Web.Game.HeroineCatalog.Find(heroineId) ?? throw new ArgumentException($"{heroineId} という女の子はいません。");
+        var lines = new List<(string Text, string Id)> { (heroine.SelfIntro, "intro"), (heroine.SelectLine, "select") };
+        lines.AddRange(heroine.Reactions.Select((t, i) => (t, $"reaction_{i + 1}")));
+        lines.AddRange(heroine.ConfessionLines.Select((t, i) => (t, $"confession_{i + 1}")));
+
+        var files = Directory.GetFiles(sourceDir, "*.wav").OrderBy(f => Path.GetFileName(f), StringComparer.Ordinal).ToArray();
+        Directory.CreateDirectory(outDir);
+        foreach (var (text, id) in lines)
+        {
+            string? source = files.LastOrDefault(f => Normalize(text).StartsWith(LineHead(f)));
+            if (source is null)
+            {
+                Console.WriteLine($"{heroine.Name}の「{text[..Math.Min(12, text.Length)]}…」({id})の声がありません。標準の声のままになります。");
+                continue;
+            }
+            var (rate, samples) = ReadWav(source);
+            short[] trimmed = Trim(samples, rate);
+            string path = Path.Combine(outDir, id + ".wav");
+            WriteWav(path, rate, trimmed);
+            Console.WriteLine($"{path} ← {Path.GetFileName(source)} ({samples.Length / (double)rate:0.00} 秒 → {trimmed.Length / (double)rate:0.00} 秒)");
+        }
+    }
+
+    /// <summary>ファイル名に入っているセリフの書き出し(「 と 最後の … を除く)。</summary>
+    private static string LineHead(string path)
+    {
+        string name = Path.GetFileNameWithoutExtension(path);
+        string head = name[(name.LastIndexOf('_') + 1)..].TrimStart('「').TrimEnd('…');
+        return Normalize(head);
+    }
+
+    /// <summary>全角と半角の違い(? と ？ など。ファイル名には ? を使えないため全角になる)をなくす。</summary>
+    private static string Normalize(string s) => s.Replace('？', '?').Replace('！', '!').Replace('　', ' ').Replace('（', '(').Replace('）', ')');
 
     private static void CopyAll(string sourceDir, string outDir, (string Kana, string Id)[] names)
     {

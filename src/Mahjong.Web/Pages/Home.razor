@@ -143,12 +143,12 @@
     {
         <HeroineProfileView Heroine="profileHeroine" Hearts="Affection.GetHearts(profileHeroine.Id)"
                             Confessed="Affection.IsConfessed(profileHeroine.Id)" IsSelected="@(heroine?.Id == profileHeroine.Id)"
-                            SoundOn="Play.SoundOn" OnSelect="() => SelectHeroine(profileHeroine)" OnClose="() => profileHeroine = null" />
+                            SoundOn="Play.SoundOn" Voice="VoiceOf(profileHeroine)" OnSelect="() => SelectHeroine(profileHeroine)" OnClose="() => profileHeroine = null" />
     }
     @if (justSelected && heroine is not null && Play.SoundOn)
     {
         @* 選んだときのセリフ(選び直すたびに最初から流す) *@
-        <audio @key="selectCount" src="@heroine.SelectVoice" autoplay></audio>
+        <audio @key="selectCount" src="@(VoiceOf(heroine)?.Select ?? heroine.SelectVoice)" autoplay></audio>
     }
     @if (albumOpen)
     {
@@ -157,7 +157,7 @@
     @if (confessing is not null)
     {
         @* アルバムから告白をもう一度見る *@
-        <ConfessionView Heroine="confessing" SoundOn="Play.SoundOn" FinishLabel="アルバムに戻る" OnFinished="() => confessing = null" />
+        <ConfessionView Heroine="confessing" SoundOn="Play.SoundOn" Voice="VoiceOf(confessing)" FinishLabel="アルバムに戻る" OnFinished="() => confessing = null" />
     }
     }
 }
@@ -407,6 +407,11 @@ else
                             <div class="line">@heroine.Name「@heroine.Reaction(hearts)」</div>
                         </div>
                     </div>
+                    @if (Play.SoundOn && VoiceOf(heroine) is { } reactionVoice)
+                    {
+                        @* ハートの数に合わせた一言の声(標準の声には無い) *@
+                        <audio src="@reactionVoice.Reaction(hearts)" autoplay></audio>
+                    }
                     @if (pendingConfession)
                     {
                         <p class="confession-hint" style="--heroine-color:@heroine.Color">……@(heroine.Name)の様子が、なんだかおかしい?</p>
@@ -448,7 +453,7 @@ else
         @if (confessing is not null)
         {
             @* ハートが 5 個貯まったときの告白 *@
-            <ConfessionView Heroine="confessing" SoundOn="Play.SoundOn" OnFinished="FinishConfessionAsync" />
+            <ConfessionView Heroine="confessing" SoundOn="Play.SoundOn" Voice="VoiceOf(confessing)" OnFinished="FinishConfessionAsync" />
         }
     }
     else if (Play.RoundResult is null && Play.FinalResult is GameResult g && !Play.IsRunning)
@@ -482,9 +487,9 @@ else
     }
     </div>
 }
-@if (voice.Credit is { } credit && linkChecked && linkError is null && !Play.HasGame)
+@if (VoiceCredits() is { Length: > 0 } credit && linkChecked && linkError is null && !Play.HasGame)
 {
-    @* 掛け声の音声ソフトのクレジット(VOICEVOX の利用規約で表記が要る)。開始画面・モード選択・待機画面の右下に薄く出し、対局中は出さない *@
+    @* 掛け声・女の子の声の音声ソフトのクレジット(VOICEVOX の利用規約で表記が要る)。開始画面・モード選択・待機画面の右下に薄く出し、対局中は出さない *@
     <div class="voice-credit">@credit</div>
 }
 </CascadingValue>
@@ -518,6 +523,21 @@ else
     private bool albumOpen;          // 開始画面でアルバムを開いているか
     private TableStyle table = TableSettings.Default;   // 雀卓の画像(URL の ?table=… で決まる)
     private VoiceStyle voice = VoiceSettings.Default;   // 掛け声の声(URL の設定 voice=… で決まる)
+    private IReadOnlyDictionary<string, HeroineVoice> heroineVoices = new Dictionary<string, HeroineVoice>();   // 標準以外の声を使う女の子(URL の設定 hvoice=…)
+
+    /// <summary>その女の子の声(標準なら null)。</summary>
+    private HeroineVoice? VoiceOf(Heroine h) => heroineVoices.GetValueOrDefault(h.Id);
+
+    /// <summary>
+    /// 使っている声のクレジット(掛け声と、ヒロインモードを遊べるときは女の子の声)。要らなければ空。
+    /// </summary>
+    private string VoiceCredits()
+    {
+        var credits = new List<string>();
+        if (voice.Credit is { } c) credits.Add(c);
+        if (allowedModes.Contains(GameMode.Heroine)) credits.AddRange(heroineVoices.Values.Select(v => v.Credit));
+        return string.Join("、", credits.Distinct());
+    }
 
     protected override async Task OnInitializedAsync()
     {
@@ -556,6 +576,7 @@ else
         Affection.SetGranted(GameModes.ParseConfessed(query["confessed"]));
         table = TableSettings.Parse(query["table"]);
         voice = VoiceSettings.Parse(query["voice"]);   // 掛け声の声(管理者画面で選ぶ)
+        heroineVoices = HeroineVoices.Parse(query["hvoice"]);   // 女の子の声(管理者画面で選ぶ)
         // オート(AI が代わりに打つ)の強さ。管理者画面で決めて URL の ?autolv=1〜5 に入れる(既定は Lv5)
         autoLevel = GameModes.ParseAutoLevel(query["autolv"]);
         seed = int.TryParse(query["seed"], out int s) ? s : null;

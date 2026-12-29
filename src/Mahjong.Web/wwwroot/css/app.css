@@ -1146,6 +1146,7 @@ a.admin-nav { color: var(--accent); font-weight: bold; }
 .heroine-url-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .heroine-url-row .name { width: 7em; font-weight: bold; }
 .heroine-url-row select { font: inherit; padding: 4px 6px; border-radius: 6px; }
+.heroine-url-row .voice-pick { display: inline-flex; gap: 4px; flex-wrap: wrap; }
 .link-list details.link-heroines summary { cursor: pointer; font-size: 0.85rem; opacity: 0.9; }
 /* 左上のボタンと題名が重ならないよう、ボタンがあるときは上を空ける */
 .start:has(> button.back-to-modes) { padding-top: 56px; }

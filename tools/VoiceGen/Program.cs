@@ -4,7 +4,7 @@
 // すべての役の掛け声も sounds/yaku/ に書き出す。
 // ヒロインの告白セリフ・自己紹介・選んだときのセリフも書き出す(Confession.cs)。
 //
-// 使い方(麻雀フォルダで): dotnet run --project tools/VoiceGen(ずんだもんの声を写すだけなら -- --zundamon)
+// 使い方(麻雀フォルダで): dotnet run --project tools/VoiceGen(VOICEVOX の声を写すだけなら -- --voicevox)
 // 出力先を変えるときは引数にフォルダを渡す。
 
 using System.Speech.AudioFormat;
@@ -19,10 +19,10 @@ string outDir = args.FirstOrDefault(a => !a.StartsWith("--"))
     ?? Path.Combine(FindRepoRoot(), "src", "Mahjong.Web", "wwwroot", "sounds");
 Directory.CreateDirectory(outDir);
 
-// --zundamon を付けると、ずんだもんの声(素材フォルダ)を、前後の無音を削ってアプリに写すだけにする(Zundamon.cs)
-if (args.Contains("--zundamon"))
+// --voicevox を付けると、VOICEVOX で作った声(ずんだもん・四国めたん。素材フォルダ)を、前後の無音を削ってアプリに写すだけにする(Voicevox.cs)
+if (args.Contains("--voicevox"))
 {
-    Zundamon.Copy(FindRepoRoot(), outDir);
+    Voicevox.Copy(FindRepoRoot(), outDir);
     return;
 }
 

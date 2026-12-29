@@ -61,9 +61,10 @@
                         @if (ShareLinks.ModesOf(l).Contains(GameMode.Heroine))
                         {
                             <details class="link-heroines">
-                                <summary>ヒロインの好感度・告白済み(この URL を開いた人)</summary>
-                                <HeroineUrlSettings Confessed="ShareLinks.ConfessedOf(l)" Hearts="ShareLinks.HeartsOf(l)" Disabled="@(busy || !Repo.HasToken)"
-                                                    OnToggleConfessed="id => ToggleConfessedAsync(l, id)" OnSetHearts="v => SetHeartsAsync(l, v)" />
+                                <summary>ヒロインの好感度・告白済み・声(この URL を開いた人)</summary>
+                                <HeroineUrlSettings Confessed="ShareLinks.ConfessedOf(l)" Hearts="ShareLinks.HeartsOf(l)" Voices="ShareLinks.HeroineVoicesOf(l)" Disabled="@(busy || !Repo.HasToken)"
+                                                    OnToggleConfessed="id => ToggleConfessedAsync(l, id)" OnSetHearts="v => SetHeartsAsync(l, v)"
+                                                    OnSetVoice="v => SetHeroineVoiceAsync(l, v)" />
                             </details>
                         }
                         <div class="url-row">
@@ -201,6 +202,15 @@
         return ChangeAsync(list => list.SetHearts(link.Id, hearts), $"URL の好感度を変える({link.Id})");
     }
 
+    /// <summary>その URL で使う女の子の声を変える(null は標準)。</summary>
+    private Task SetHeroineVoiceAsync(ShareLink link, (string Id, HeroineVoice? Voice) value)
+    {
+        var voices = ShareLinks.HeroineVoicesOf(link).ToDictionary(kv => kv.Key, kv => kv.Value);
+        if (value.Voice is { } v) voices[value.Id] = v;
+        else voices.Remove(value.Id);
+        return ChangeAsync(list => list.SetHeroineVoices(link.Id, voices), $"URL の女の子の声を変える({link.Id})");
+    }
+
     /// <summary>その URL の掛け声の声を変える。</summary>
     private Task SetVoiceAsync(ShareLink link, VoiceStyle voice) =>
         ChangeAsync(list => list.SetVoice(link.Id, voice), $"URL の掛け声を変える({link.Id})");
@@ -253,7 +263,7 @@ ShareLink link, string memo)
         messageIsError = true;
     }
 
-    /// <summary>その URL の設定(遊べるモード・シード・好感度・告白済み)を短く。</summary>
+    /// <summary>その URL の設定(遊べるモード・シード・好感度・告白済み・女の子の声)を短く。</summary>
     private static string Summary(ShareLink link)
     {
         var parts = new List<string> { string.Join("・", ShareLinks.ModesOf(link).Select(GameModes.DisplayName)) };
@@ -262,6 +272,7 @@ ShareLink link, string memo)
         if (hearts.Count > 0) parts.Add("ハート " + string.Join("・", hearts.Select(kv => $"{HeroineCatalog.Find(kv.Key)?.Name} {kv.Value}")));
         var confessed = ShareLinks.ConfessedOf(link);
         if (confessed.Count > 0) parts.Add("告白済み " + string.Join("・", confessed.Select(id => HeroineCatalog.Find(id)?.Name)));
+        foreach (var (id, v) in ShareLinks.HeroineVoicesOf(link)) parts.Add($"{HeroineCatalog.Find(id)?.Name}の声 {v.Name}");
         return string.Join(" / ", parts);
     }
 

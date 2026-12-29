@@ -39,7 +39,7 @@ public static class VoiceSettings
         // mahjong_effects/voice の音声(VOICEVOX のずんだもん)。利用規約により「VOICEVOX:ずんだもん」と表記する
         // 役の掛け声は mahjong_yaku_effects/voice(ずんだもん あまあま)。役牌(白・發・中・自風・場風)は「ヤクハイ」1 つで読む
         // 役の声は最長 1.3 秒ほど(メンゼンチンツモ)あるので、役 1 つを 1.45 秒見せる
-        // 元のファイルは tools/VoiceGen -- --zundamon で前後の無音を削って写す
+        // 元のファイルは tools/VoiceGen -- --voicevox で前後の無音を削って写す
         new("zundamon", "ずんだもん", "sounds/voices/zundamon", "VOICEVOX:ずんだもん", ZundamonYaku, YakuMs: 1450),
     ];
 

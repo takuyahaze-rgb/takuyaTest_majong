@@ -1,4 +1,4 @@
-@* 発行する URL で、女の子ごとに好感度(ハートの数)と告白済みを決める(管理者画面・URL 管理画面で使う)。
+@* 発行する URL で、女の子ごとに好感度(ハートの数)・告白済み・声を決める(管理者画面・URL 管理画面で使う)。
    この URL を開いた人は、どの端末でもこの設定になる。 *@
 @using Mahjong.Web.Game
 
@@ -18,6 +18,21 @@
             </select>
             <button class="toggle @(Confessed.Contains(hh.Id) ? "on" : "")" disabled="@Disabled"
                     @onclick="() => OnToggleConfessed.InvokeAsync(hh.Id)">💌 告白済み</button>
+            @if (HeroineVoices.For(hh.Id) is { Count: > 0 } voices)
+            {
+                @* 声(標準か、ほかの声か) *@
+                HeroineVoice? current = Voices.GetValueOrDefault(hh.Id);
+                <span class="voice-pick">
+                    <button class="toggle small @(current is null ? "on" : "")" disabled="@Disabled"
+                            @onclick="() => OnSetVoice.InvokeAsync((hh.Id, (HeroineVoice?)null))">声: 標準</button>
+                    @foreach (var v in voices)
+                    {
+                        var vv = v;   // ラムダ式で使うため写しておく
+                        <button class="toggle small @(current?.Id == vv.Id ? "on" : "")" disabled="@Disabled"
+                                @onclick="() => OnSetVoice.InvokeAsync((hh.Id, vv))">@vv.Name</button>
+                    }
+                </span>
+            }
         </div>
     }
 </div>
@@ -36,6 +51,12 @@
 
     /// <summary>好感度を選んだ(女の子の ID と、ハートの数。null は「変えない」)。</summary>
     [Parameter] public EventCallback<(string Id, int? Hearts)> OnSetHearts { get; set; }
+
+    /// <summary>標準以外の声を使う女の子と、その声。</summary>
+    [Parameter] public IReadOnlyDictionary<string, HeroineVoice> Voices { get; set; } = new Dictionary<string, HeroineVoice>();
+
+    /// <summary>声を選んだ(女の子の ID と声。null は標準)。</summary>
+    [Parameter] public EventCallback<(string Id, HeroineVoice? Voice)> OnSetVoice { get; set; }
 
     private static int? ParseHearts(object? value) => int.TryParse(value?.ToString(), out int n) ? n : null;
 }

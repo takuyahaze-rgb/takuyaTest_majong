@@ -43,6 +43,10 @@ public sealed record ShareLinkList(IReadOnlyList<ShareLink> Links)
     /// <summary>その URL で決める好感度を変える(ほかの設定はそのまま)。</summary>
     public ShareLinkList SetHearts(string id, IReadOnlyDictionary<string, int> hearts) =>
         new(Links.Select(l => l.Id == id ? ShareLinks.WithHearts(l, hearts) : l).ToArray());
+
+    /// <summary>その URL で使う女の子の声を変える(ほかの設定はそのまま)。</summary>
+    public ShareLinkList SetHeroineVoices(string id, IReadOnlyDictionary<string, HeroineVoice> voices) =>
+        new(Links.Select(l => l.Id == id ? ShareLinks.WithHeroineVoices(l, voices) : l).ToArray());
 }
 
 /// <summary>開いた URL を確かめた結果。</summary>
@@ -177,6 +181,14 @@ public static class ShareLinks
     /// <summary>掛け声の声だけを変えた URL(標準なら設定から外す)。</summary>
     public static ShareLink WithVoice(ShareLink link, VoiceStyle voice) =>
         WithSetting(link, "voice", VoiceSettings.IsDefault(voice) ? "" : voice.Id);
+
+    /// <summary>設定の中の、女の子ごとの声(標準の子は入らない)。</summary>
+    public static IReadOnlyDictionary<string, HeroineVoice> HeroineVoicesOf(ShareLink link) =>
+        HeroineVoices.Parse(HttpUtility.ParseQueryString(link.Query)["hvoice"]);
+
+    /// <summary>女の子の声だけを変えた URL(どの子も標準なら設定から外す)。</summary>
+    public static ShareLink WithHeroineVoices(ShareLink link, IReadOnlyDictionary<string, HeroineVoice> voices) =>
+        WithSetting(link, "hvoice", HeroineVoices.ToQuery(voices));
 
     /// <summary>設定の 1 つ(key=…)だけを置き換える。値が空なら外す。ほかの設定は並びも含めてそのまま。</summary>
     private static ShareLink WithSetting(ShareLink link, string key, string value)

@@ -29,7 +29,7 @@
         </div>
         @if (SoundOn)
         {
-            <audio @key="@("voice" + step)" src="@Heroine.ConfessionVoice(step)" autoplay @onended="OnVoiceEnded"></audio>
+            <audio @key="@("voice" + step)" src="@(Voice?.Confession(step) ?? Heroine.ConfessionVoice(step))" autoplay @onended="OnVoiceEnded"></audio>
         }
     }
     else
@@ -53,6 +53,9 @@
     [Parameter, EditorRequired] public Heroine Heroine { get; set; } = default!;
 
     [Parameter] public bool SoundOn { get; set; } = true;
+
+    /// <summary>標準以外の声(管理者が URL の設定 hvoice= で選ぶ。null なら標準の声)。</summary>
+    [Parameter] public HeroineVoice? Voice { get; set; }
 
     /// <summary>最後のボタンの文字。</summary>
     [Parameter] public string FinishLabel { get; set; } = "対局に戻る";
