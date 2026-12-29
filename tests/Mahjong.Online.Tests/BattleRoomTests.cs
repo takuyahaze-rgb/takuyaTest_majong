@@ -116,6 +116,25 @@ public class BattleRoomTests
     }
 
     [Fact]
+    public async Task 対局中に出た人の席は対局が終わったら新しい人が座れる()
+    {
+        var (room, sender) = NewRoom();
+        foreach (var id in new[] { "a", "b", "c", "d" })
+        {
+            sender.AutoPlay.Add(id);
+            room.Join(id, id.ToUpperInvariant());
+        }
+        room.UpdateSettings("a", new BattleSettings(GameLength.Tonpuu, 0));
+        Assert.True(room.Start("a", seed: 7));
+        room.Leave("d");   // 対局中に出た(CPU が代わりに打つ)
+        await WaitUntilAsync(() => !room.IsPlaying);
+
+        var e = room.Join("e", "E");
+        Assert.Null(e.Error);
+        Assert.Equal(3, e.Room!.YourSeat);
+    }
+
+    [Fact]
     public async Task 二人と空席のCPUで最後まで対局できる()
     {
         var (room, sender) = NewRoom();

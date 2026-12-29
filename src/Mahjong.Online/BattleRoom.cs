@@ -143,6 +143,8 @@ public sealed class BattleRoom
             else
             {
                 if (IsPlaying) return new JoinResult(null, "対局中のため入れません。対局が終わるまでお待ちください。");
+                // 前の対局の途中で部屋を出た人の席は空いている(待機画面でも空席として見せている)
+                _members.RemoveAll(m => m.HasLeft);
                 var free = Enumerable.Range(0, Settings.PlayerCount).Where(s => _members.All(m => m.Seat != s)).ToList();
                 if (free.Count == 0) return new JoinResult(null, $"満席です(最大{Settings.PlayerCount}人)。");
                 existing = new BattleMember(playerId, name, free[0]) { IsHost = asHost || _members.Count == 0 };
@@ -361,6 +363,7 @@ public sealed class BattleRoom
         {
             IsPlaying = false;
             foreach (var m in _members) m.Agent = null;
+            _members.RemoveAll(m => m.HasLeft);   // 対局中に部屋を出た人の席を空ける
             PassHostIfNeeded();
         }
         BroadcastRoom();
