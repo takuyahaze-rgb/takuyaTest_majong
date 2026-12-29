@@ -275,54 +275,108 @@ img.tile.dora-tile { width: 3.6cqh; }
     z-index: 5;
 }
 
-/* 自分の手牌(手前) */
-.my-hand {
+/* 自分の手牌(手前)。手牌と鳴いた牌を 1 列に並べ、中央に寄せる */
+.my-area {
     position: absolute;
     left: 50cqw;
-    bottom: 1.5cqh;
+    bottom: 1.2cqh;
     transform: translateX(-50%);
     display: flex;
     align-items: flex-end;
+    gap: 2cqh;
+    white-space: nowrap;
+}
+.my-hand {
+    display: flex;
+    align-items: flex-end;
     gap: 0.2cqh;
-    padding-top: 2cqh;
+    padding-top: 2.4cqh;
 }
 img.tile.hand-tile {
-    width: 8.6cqh;   /* 14 枚 + ツモ牌でも卓の幅(177cqh)に収まる大きさ */
+    /* 14 枚 + ツモ牌の間隔でも卓の幅(177cqh)に収まる、いちばん大きな大きさ(高さ約 16cqh) */
+    width: 11.6cqh;
     cursor: pointer;
     transition: transform 0.08s;
     filter: drop-shadow(0 0.5cqh 0.4cqh rgba(0, 0, 0, 0.45));
 }
-img.tile.hand-tile.selected { transform: translateY(-2cqh); }
+img.tile.hand-tile.selected { transform: translateY(-2.4cqh); }
 img.tile.hand-tile.dim { filter: brightness(0.6) drop-shadow(0 0.5cqh 0.4cqh rgba(0, 0, 0, 0.45)); cursor: default; }
 img.tile.hand-tile.idle { cursor: default; }
 .draw-gap { display: inline-block; width: 1.6cqh; }
 
 .my-melds {
-    position: absolute;
-    right: 2cqh;
-    bottom: 1.5cqh;
     display: flex;
     gap: 1cqh;
 }
-img.tile.my-meld-tile { width: 4.6cqh; }
+img.tile.my-meld-tile { width: 6.4cqh; }
 
-/* 操作ボタン(右下、手牌の上) */
+/* リーチ・ツモ切り(右下、手牌の上) */
 .actions {
     position: absolute;
     right: 3cqh;
-    bottom: 16cqh;   /* 大きくした手牌(高さ約 12cqh)と持ち上げた牌に重ならない位置 */
+    bottom: 21.5cqh;   /* 大きくした手牌(高さ約 16cqh)と持ち上げた牌に重ならない位置 */
     display: flex;
     flex-direction: column;
     align-items: flex-end;
     gap: 1cqh;
 }
 .actions .ask { display: flex; align-items: center; gap: 0.8cqh; font-weight: bold; text-shadow: 0 0.2cqh 0.4cqh rgba(0, 0, 0, 0.6); }
-.actions .buttons { display: flex; gap: 1.2cqh; flex-wrap: wrap; justify-content: flex-end; max-width: 80cqh; }
-img.tile.ask-tile { width: 4cqh; }
-img.tile.btn-tile { width: 2.6cqh; }
-.stage button.win { font-size: 3.2cqh; padding: 1cqh 3cqh; }
+.actions .buttons { display: flex; gap: 1.6cqh; flex-wrap: wrap; justify-content: flex-end; max-width: 80cqh; }
+.actions .buttons button { font-size: 3.4cqh; padding: 1.2cqh 3cqh; font-weight: bold; }
 .stage button.riichi-btn { background: #f5d76e; font-weight: bold; }
 .stage button.riichi-btn.on { background: var(--accent); outline: 0.4cqh solid #fff; }
+
+/* 鳴き・ロン・槓・ツモの確認: 手牌の上に大きく出すポップアップ */
+.call-popup {
+    position: absolute;
+    left: 50cqw;
+    bottom: 22cqh;
+    translate: -50% 0;
+    z-index: 4;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1.4cqh;
+    padding: 2cqh 3cqh;
+    border-radius: 2.4cqh;
+    background: rgba(10, 20, 15, 0.82);
+    border: 0.4cqh solid rgba(255, 255, 255, 0.35);
+    box-shadow: 0 1cqh 3cqh rgba(0, 0, 0, 0.5);
+    animation: popup-in 0.22s cubic-bezier(0.2, 1.6, 0.4, 1) both;
+}
+@keyframes popup-in {
+    from { scale: 0.4; opacity: 0; }
+    to   { scale: 1; opacity: 1; }
+}
+.call-ask { display: flex; align-items: center; gap: 1.4cqh; font-size: 3cqh; font-weight: bold; }
+img.tile.ask-tile { width: 7cqh; }
+.call-buttons { display: flex; gap: 2cqh; flex-wrap: wrap; justify-content: center; max-width: 150cqh; }
+.stage button.call-btn {
+    min-width: 20cqh;
+    min-height: 11cqh;
+    justify-content: center;
+    padding: 1.4cqh 3.4cqh;
+    border-radius: 2cqh;
+    font-size: 5cqh;
+    font-weight: bold;
+    color: #fff;
+    gap: 1cqh;
+    /* 押せるボタンらしく、下に厚みを付ける */
+    box-shadow: 0 1cqh 0 rgba(0, 0, 0, 0.45), inset 0 0.4cqh 0 rgba(255, 255, 255, 0.35);
+    transition: translate 0.06s, box-shadow 0.06s;
+    text-shadow: 0 0.3cqh 0.3cqh rgba(0, 0, 0, 0.4);
+}
+.stage button.call-btn:active { translate: 0 0.9cqh; box-shadow: 0 0.1cqh 0 rgba(0, 0, 0, 0.45), inset 0 0.4cqh 0 rgba(255, 255, 255, 0.35); }
+.stage button.call-btn.chi { background: linear-gradient(#4fb36a, #2a7f45); }
+.stage button.call-btn.pon { background: linear-gradient(#4f8fe0, #2a5cb0); }
+.stage button.call-btn.kan { background: linear-gradient(#a66be0, #6e3cb0); }
+.stage button.call-btn.ron { background: linear-gradient(#f0684f, #c0301e); }
+.stage button.call-btn.ron small { font-size: 0.55em; margin-left: 0.6cqh; }
+.stage button.call-btn.skip { background: linear-gradient(#8a8a8a, #5a5a5a); font-size: 3.6cqh; min-width: 16cqh; }
+.call-tiles { display: inline-flex; gap: 0.2cqh; }
+img.tile.btn-tile { width: 4.6cqh; }
+.call-note { font-size: 2cqh; opacity: 0.8; }
+.call-popup.turn { padding: 1.6cqh 2.6cqh; }
 
 .error {
     position: absolute;
@@ -758,3 +812,79 @@ button.table-option img { width: 84px; aspect-ratio: 16 / 9; object-fit: cover; 
 .affection-list .confessed { font-size: 0.85rem; }
 .affection-list .confessed.none { opacity: 0.6; }
 .affection-list li button { padding: 4px 10px; }
+
+/* ───── キャラクター紹介画面(ヒロインモード) ───── */
+.pick-title small { font-weight: normal; opacity: 0.8; }
+.pick-title button.sound-toggle { margin-left: 8px; padding: 4px 10px; font-size: 0.8rem; background: rgba(255, 255, 255, 0.85); }
+.profile-overlay { z-index: 12; }
+.dialog.heroine-profile {
+    width: min(620px, 100%);
+    text-align: left;
+    border-top: 8px solid var(--heroine-color);
+    animation: reward-in 0.35s ease-out both;
+}
+.profile-head { display: flex; gap: 14px; align-items: center; }
+.profile-head img {
+    width: 120px;
+    aspect-ratio: 1;
+    object-fit: cover;
+    border-radius: 50%;
+    border: 4px solid var(--heroine-color);
+    flex: none;
+}
+.profile-title .type {
+    display: inline-block;
+    padding: 1px 10px;
+    border-radius: 999px;
+    background: var(--heroine-color);
+    color: #fff;
+    font-size: 0.8rem;
+    font-weight: bold;
+}
+.profile-title h2 { margin: 4px 0 2px; color: var(--heroine-color); }
+.profile-title h2 small { font-size: 0.6em; color: #777; font-weight: normal; }
+.profile-title .hearts { font-size: 1.4rem; }
+.profile-title .confessed-mark { margin-left: 8px; font-size: 0.85rem; }
+/* 自己紹介の吹き出し(タップでもう一度聞く) */
+button.intro-bubble {
+    position: relative;
+    display: flex;
+    width: 100%;
+    margin: 14px 0 10px;
+    padding: 10px 14px;
+    border-radius: 14px;
+    background: #fff0f6;
+    border: 2px solid var(--heroine-color);
+    color: #333;
+    text-align: left;
+    line-height: 1.6;
+    justify-content: space-between;
+    gap: 8px;
+}
+button.intro-bubble::before {
+    content: "";
+    position: absolute;
+    top: -10px;
+    left: 46px;
+    border: 9px solid transparent;
+    border-top: none;
+    border-bottom: 10px solid var(--heroine-color);
+}
+button.intro-bubble .replay { flex: none; font-size: 1.2rem; }
+.profile-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+.profile-table th {
+    white-space: nowrap;
+    padding: 4px 8px;
+    color: var(--heroine-color);
+    text-align: left;
+    vertical-align: top;
+    width: 1%;
+}
+.profile-table td { padding: 4px 8px; border-bottom: 1px dashed #e0d6dc; }
+.traits { margin: 10px 0 0; padding-left: 1.4em; font-size: 0.9rem; }
+.traits li::marker { content: "♥ "; color: var(--heroine-color); }
+.profile-buttons { display: flex; justify-content: flex-end; gap: 6px; flex-wrap: wrap; }
+.dialog .profile-buttons button.primary.pick { background: var(--heroine-color); color: #fff; font-size: 1.05rem; padding: 10px 22px; }
+@media (max-width: 480px) {
+    .profile-head img { width: 84px; }
+}

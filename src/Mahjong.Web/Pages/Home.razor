@@ -36,11 +36,13 @@
 
         @if (mode == GameMode.Heroine)
         {
-            <p class="pick-title">攻略する女の子を選んでください</p>
+            <p class="pick-title">攻略する女の子を選んでください <small>(タップで紹介)</small>
+                <button class="sound-toggle" @onclick="() => Session.SoundOn = !Session.SoundOn">@(Session.SoundOn ? "🔊 音 ON" : "🔇 音 OFF")</button>
+            </p>
             <div class="heroine-pick">
                 @foreach (var h in HeroineCatalog.All)
                 {
-                    <button class="heroine-card @(heroine?.Id == h.Id ? "on" : "")" style="--heroine-color:@h.Color" @onclick="() => SelectHeroine(h)">
+                    <button class="heroine-card @(heroine?.Id == h.Id ? "on" : "")" style="--heroine-color:@h.Color" @onclick="() => OpenProfile(h)">
                         @if (Affection.IsConfessed(h.Id)) { <span class="confessed-badge" title="告白済み">💌</span> }
                         <img src="@h.Image" alt="" draggable="false" />
                         <span class="name">@h.Name</span>
@@ -53,7 +55,7 @@
             {
                 @* 選んだ子のくわしい紹介 *@
                 <div class="heroine-detail" style="--heroine-color:@heroine.Color">
-                    <div class="catch">「@heroine.Catchphrase」</div>
+                    <div class="catch">「@(justSelected ? heroine.SelectLine : heroine.Catchphrase)」</div>
                     <div>好きな役: @heroine.FavoriteYaku</div>
                     @if (Affection.IsConfessed(heroine.Id))
                     {
@@ -93,6 +95,17 @@
         <p class="help">捨てたい牌をタップすると持ち上がり、もう一度タップすると捨てます。</p>
     </div>
 
+    @if (profileHeroine is not null)
+    {
+        <HeroineProfileView Heroine="profileHeroine" Hearts="Affection.GetHearts(profileHeroine.Id)"
+                            Confessed="Affection.IsConfessed(profileHeroine.Id)" IsSelected="@(heroine?.Id == profileHeroine.Id)"
+                            SoundOn="Session.SoundOn" OnSelect="() => SelectHeroine(profileHeroine)" OnClose="() => profileHeroine = null" />
+    }
+    @if (justSelected && heroine is not null && Session.SoundOn)
+    {
+        @* 選んだときのセリフ(選び直すたびに最初から流す) *@
+        <audio @key="selectCount" src="@heroine.SelectVoice" autoplay></audio>
+    }
     @if (albumOpen && heroine is not null && Affection.IsConfessed(heroine.Id))
     {
         <AlbumView Heroine="heroine" OnClose="() => albumOpen = false" OnReplay="ReplayConfession" />
@@ -194,32 +207,61 @@ else
                 </div>
             </div>
 
-            @* ───── 操作ボタン(右下) ───── *@
-            <div class="actions">
-                @if (call is not null)
-                {
-                    <div class="ask">
-                        @GameSession.SeatNames[call.FromSeat] の@(call.IsChankan ? "加槓" : "打牌")
+            @* ───── 鳴き・ロンの確認(手牌の上に大きなポップアップで出す) ───── *@
+            @if (call is not null)
+            {
+                <div class="call-popup" @key="@($"call-{call.FromSeat}-{call.Tile.Id}")">
+                    <div class="call-ask">
+                        <span>@GameSession.SeatNames[call.FromSeat] の@(call.IsChankan ? "加槓" : "打牌")</span>
                         <TileImage Tile="call.Tile" CssClass="ask-tile" />
                     </div>
-                    <div class="buttons">
-                        <button class="pass" @onclick="() => human.Submit(CallDecision.Pass)">パス</button>
+                    <div class="call-buttons">
                         @foreach (var pair in call.ChiCandidates)
                         {
-                            <button @onclick="() => human.Submit(CallDecision.Chi(pair))">
-                                チー
-                                @foreach (var t in pair) { <TileImage Tile="t" CssClass="btn-tile" /> }
+                            <button class="call-btn chi" @onclick="() => human.Submit(CallDecision.Chi(pair))">
+                                <span>チー</span>
+                                <span class="call-tiles">@foreach (var t in pair) { <TileImage Tile="t" CssClass="btn-tile" /> }</span>
                             </button>
                         }
-                        @if (call.CanDaiminkan) { <button @onclick="() => human.Submit(CallDecision.Daiminkan())">カン</button> }
-                        @if (call.CanPon) { <button @onclick="() => human.Submit(CallDecision.Pon())">ポン</button> }
+                        @if (call.CanPon) { <button class="call-btn pon" @onclick="() => human.Submit(CallDecision.Pon())">ポン</button> }
+                        @if (call.CanDaiminkan) { <button class="call-btn kan" @onclick="() => human.Submit(CallDecision.Daiminkan())">カン</button> }
                         @if (call.CanRon)
                         {
-                            <button class="win" @onclick="() => human.Submit(CallDecision.Ron)">ロン <small>@(call.RonScore!.Payment)</small></button>
+                            <button class="call-btn ron" @onclick="() => human.Submit(CallDecision.Ron)">ロン <small>@(call.RonScore!.Payment)</small></button>
+                        }
+                        <button class="call-btn skip" @onclick="() => human.Submit(CallDecision.Pass)">パス</button>
+                    </div>
+                </div>
+            }
+            else if (turn is not null && !riichiMode && (turn.CanTsumo || turn.CanKyuushu || turn.KakanKinds.Count > 0 || turn.AnkanKinds.Count > 0))
+            {
+                @* 自分の番の槓・ツモ・九種九牌。手牌は隠さないので、牌を捨てれば見送れる *@
+                <div class="call-popup turn" @key="@($"turn-{turn.DrawnTile?.Id}")">
+                    <div class="call-buttons">
+                        @foreach (int k in turn.AnkanKinds)
+                        {
+                            <button class="call-btn kan" @onclick="() => human.Submit(TurnAction.Ankan(k))"><span>暗槓</span> <TileImage Tile="@(new Tile(k * 4 + 3))" CssClass="btn-tile" /></button>
+                        }
+                        @foreach (int k in turn.KakanKinds)
+                        {
+                            <button class="call-btn kan" @onclick="() => human.Submit(TurnAction.Kakan(k))"><span>加槓</span> <TileImage Tile="@(new Tile(k * 4 + 3))" CssClass="btn-tile" /></button>
+                        }
+                        @if (turn.CanKyuushu)
+                        {
+                            <button class="call-btn skip" @onclick="() => human.Submit(TurnAction.Kyuushu())">九種九牌</button>
+                        }
+                        @if (turn.CanTsumo)
+                        {
+                            <button class="call-btn ron" @onclick="() => human.Submit(TurnAction.Tsumo())">ツモ <small>@(turn.TsumoScore!.Payment)</small></button>
                         }
                     </div>
-                }
-                else if (turn is not null)
+                    <div class="call-note">見送るときは、そのまま牌を捨ててください</div>
+                </div>
+            }
+
+            @* ───── リーチ・ツモ切り(右下) ───── *@
+            <div class="actions">
+                @if (call is null && turn is not null)
                 {
                     <div class="ask">
                         @if (riichiMode) { <span>宣言する牌をタップ</span> }
@@ -230,53 +272,39 @@ else
                         {
                             <button class="pass" @onclick="() => Discard(drawnTile)">ツモ切り</button>
                         }
-                        @if (turn.CanKyuushu)
-                        {
-                            <button @onclick="() => human.Submit(TurnAction.Kyuushu())">九種九牌</button>
-                        }
-                        @foreach (int k in turn.KakanKinds)
-                        {
-                            <button @onclick="() => human.Submit(TurnAction.Kakan(k))">加槓 @TileKinds.ToDisplay(k)</button>
-                        }
-                        @foreach (int k in turn.AnkanKinds)
-                        {
-                            <button @onclick="() => human.Submit(TurnAction.Ankan(k))">暗槓 @TileKinds.ToDisplay(k)</button>
-                        }
                         @if (turn.CanRiichi)
                         {
                             <button class="riichi-btn @(riichiMode ? "on" : "")" @onclick="ToggleRiichi">@(riichiMode ? "取消" : "リーチ")</button>
-                        }
-                        @if (turn.CanTsumo)
-                        {
-                            <button class="win" @onclick="() => human.Submit(TurnAction.Tsumo())">ツモ <small>@(turn.TsumoScore!.Payment)</small></button>
                         }
                     </div>
                 }
             </div>
 
-            @* ───── 自分の手牌(手前) ───── *@
+            @* ───── 自分の手牌(手前)。鳴いた牌も同じ列の右に並べて、重ならないようにする ───── *@
             @{
                 var drawn = view.DrawnTile;
                 var display = view.Closed.Where(t => drawn is not Tile d || t.Id != d.Id)
                     .OrderBy(t => t.Kind).ThenBy(t => t.IsRed).ToList();
             }
-            <div class="my-hand @(turn is not null ? "my-turn" : "")">
-                @foreach (var t in display)
+            <div class="my-area">
+                <div class="my-hand @(turn is not null ? "my-turn" : "")">
+                    @foreach (var t in display)
+                    {
+                        <TileImage Tile="t" CssClass="@HandClass(turn, t)" OnClick="() => TileTapped(t)" />
+                    }
+                    @if (drawn is Tile dt)
+                    {
+                        <span class="draw-gap"></span>
+                        <TileImage Tile="dt" CssClass="@HandClass(turn, dt)" OnClick="() => TileTapped(dt)" />
+                    }
+                </div>
+                @if (view.Melds.Count > 0)
                 {
-                    <TileImage Tile="t" CssClass="@HandClass(turn, t)" OnClick="() => TileTapped(t)" />
-                }
-                @if (drawn is Tile dt)
-                {
-                    <span class="draw-gap"></span>
-                    <TileImage Tile="dt" CssClass="@HandClass(turn, dt)" OnClick="() => TileTapped(dt)" />
+                    <div class="my-melds">
+                        @foreach (var m in view.Melds) { <MeldView Meld="m" TileClass="my-meld-tile" /> }
+                    </div>
                 }
             </div>
-            @if (view.Melds.Count > 0)
-            {
-                <div class="my-melds">
-                    @foreach (var m in view.Melds) { <MeldView Meld="m" TileClass="my-meld-tile" /> }
-                </div>
-            }
 
             @* ───── 演出(リーチ・鳴き・和了・流局) ───── *@
             <EffectView Effect="Session.Effect" SoundOn="Session.SoundOn" />
@@ -439,9 +467,22 @@ else
         if (query["start"] == "1" && Session.Engine is null) StartGame(fromUser: false);
     }
 
+    private Heroine? profileHeroine;   // 紹介画面を開いている女の子
+    private bool justSelected;         // 紹介画面で選んだ直後か(選んだときのセリフを出す)
+    private int selectCount;           // 選ぶたびに増やして、セリフの音声を最初から流す
+
+    private void OpenProfile(Heroine h)
+    {
+        profileHeroine = h;
+        justSelected = false;   // 選んだときのセリフが紹介の音声と重ならないよう止める
+    }
+
     private void SelectHeroine(Heroine h)
     {
         heroine = h;
+        profileHeroine = null;
+        justSelected = true;
+        selectCount++;
         _ = Affection.SelectAsync(h.Id);
     }
 
@@ -516,6 +557,7 @@ else
 
     private void StartGame(bool fromUser)
     {
+        justSelected = false;
         selectedId = null;
         riichiMode = false;
         int? seed = int.TryParse(seedText, out int s) ? s : null;

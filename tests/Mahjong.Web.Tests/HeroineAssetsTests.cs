@@ -23,6 +23,8 @@ public class HeroineAssetsTests
         {
             foreach (var p in h.Specials) data.Add(p);
             for (int i = 0; i < h.ConfessionLines.Count; i++) data.Add(h.ConfessionVoice(i));
+            data.Add(h.IntroVoice);
+            data.Add(h.SelectVoice);
         }
         foreach (var t in TableSettings.All) data.Add(t.Image);
         return data;
@@ -45,5 +47,14 @@ public class HeroineAssetsTests
             Assert.NotEmpty(h.ConfessionIntro);
             Assert.True(h.SpecialCount >= 1);
             Assert.Equal(h.Specials[0], h.ConfessionImage);
+        });
+
+    [Fact]
+    public void 全員に紹介画面のプロフィールとセリフがある() =>
+        Assert.All(HeroineCatalog.All, h =>
+        {
+            foreach (var s in new[] { h.NameKana, h.TypeLabel, h.Age, h.Height, h.Birthday, h.Hobbies, h.ColorName, h.PlayStyle, h.ShyHabit, h.SelfIntro, h.SelectLine })
+                Assert.False(string.IsNullOrWhiteSpace(s));
+            Assert.NotEmpty(h.Traits);
         });
 }

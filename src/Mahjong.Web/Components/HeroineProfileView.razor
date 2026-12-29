@@ -1,0 +1,65 @@
+@* ヒロインモードのキャラクター紹介画面。開くと自己紹介の音声が流れる。
+   「この子と打つ!」で攻略する子に選ぶ(選んだときのセリフは呼び出し側で流す)。 *@
+@using Mahjong.Web.Game
+
+<div class="overlay profile-overlay" @onclick="OnClose">
+    <div class="dialog heroine-profile" style="--heroine-color:@Heroine.Color" @onclick:stopPropagation="true">
+        <div class="profile-head">
+            <img src="@Heroine.Image" alt="" draggable="false" />
+            <div class="profile-title">
+                <div class="type">@Heroine.TypeLabel</div>
+                <h2>@Heroine.Name <small>(@Heroine.NameKana)</small></h2>
+                <HeartMeter Hearts="Hearts" />
+                @if (Confessed) { <span class="confessed-mark">💌 告白済み</span> }
+            </div>
+        </div>
+
+        @* 自己紹介(吹き出し)。タップでもう一度聞ける *@
+        <button class="intro-bubble" title="もう一度聞く" @onclick="Replay">
+            <span>「@Heroine.SelfIntro」</span>
+            <span class="replay">🔊</span>
+        </button>
+        @if (SoundOn)
+        {
+            <audio @key="playCount" src="@Heroine.IntroVoice" autoplay></audio>
+        }
+
+        <table class="profile-table">
+            <tr><th>年齢</th><td>@Heroine.Age</td><th>身長</th><td>@Heroine.Height</td></tr>
+            <tr><th>誕生日</th><td>@Heroine.Birthday</td><th>カラー</th><td>@Heroine.ColorName</td></tr>
+            <tr><th>趣味</th><td colspan="3">@Heroine.Hobbies</td></tr>
+            <tr><th>口ぐせ</th><td colspan="3">「@Heroine.Catchphrase」</td></tr>
+            <tr><th>好きな役</th><td colspan="3">@Heroine.FavoriteYaku</td></tr>
+            <tr><th>打ち方</th><td colspan="3">@Heroine.PlayStyle</td></tr>
+            <tr><th>照れると</th><td colspan="3">@Heroine.ShyHabit</td></tr>
+        </table>
+        <ul class="traits">
+            @foreach (var t in Heroine.Traits) { <li>@t</li> }
+        </ul>
+
+        <div class="profile-buttons">
+            <button @onclick="OnClose">もどる</button>
+            <button class="primary pick" @onclick="OnSelect">@(IsSelected ? "この子と打つ!(選択中)" : "この子と打つ!")</button>
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public Heroine Heroine { get; set; } = default!;
+
+    [Parameter] public int Hearts { get; set; }
+
+    [Parameter] public bool Confessed { get; set; }
+
+    [Parameter] public bool IsSelected { get; set; }
+
+    [Parameter] public bool SoundOn { get; set; } = true;
+
+    [Parameter] public EventCallback OnSelect { get; set; }
+
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    private int playCount;   // 変えると <audio> が作り直されて、もう一度再生される
+
+    private void Replay() => playCount++;
+}

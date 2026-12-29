@@ -19,11 +19,45 @@ public sealed record Heroine
     /// <summary>選択画面の紹介文。</summary>
     public required string Profile { get; init; }
 
+    /// <summary>名前の読み方。</summary>
+    public required string NameKana { get; init; }
+
+    /// <summary>タイプ(例: 小悪魔・あざとい系)。</summary>
+    public required string TypeLabel { get; init; }
+
     /// <summary>口ぐせ(選択画面に出す)。</summary>
     public required string Catchphrase { get; init; }
 
     /// <summary>好きな役と、その理由。</summary>
     public required string FavoriteYaku { get; init; }
+
+    // ───── 紹介画面のプロフィール(HerionImage/ヒロイン プロフィール.txt から) ─────
+    public required string Age { get; init; }
+    public required string Height { get; init; }
+    public required string Birthday { get; init; }
+    public required string Hobbies { get; init; }
+    public required string ColorName { get; init; }
+
+    /// <summary>麻雀の打ち方。</summary>
+    public required string PlayStyle { get; init; }
+
+    /// <summary>照れたときの仕草。</summary>
+    public required string ShyHabit { get; init; }
+
+    /// <summary>性格(箇条書き)。</summary>
+    public required IReadOnlyList<string> Traits { get; init; }
+
+    /// <summary>紹介画面を開いたときの自己紹介(音声は sounds/heroine/{Id}_intro.wav)。</summary>
+    public required string SelfIntro { get; init; }
+
+    /// <summary>攻略する子に選んだときのセリフ(音声は sounds/heroine/{Id}_select.wav)。</summary>
+    public required string SelectLine { get; init; }
+
+    /// <summary>自己紹介の音声のパス。</summary>
+    public string IntroVoice => $"sounds/heroine/{Id}_intro.wav";
+
+    /// <summary>選んだときのセリフの音声のパス。</summary>
+    public string SelectVoice => $"sounds/heroine/{Id}_select.wav";
 
     /// <summary>顔の絵のパス(wwwroot からの相対パス)。</summary>
     public required string Image { get; init; }
@@ -73,7 +107,25 @@ public static class HeroineCatalog
             Id = "rena",
             Name = "月城 玲奈",
             Profile = "小悪魔系の後輩。からかい上手で、実はかなりのやきもち焼き。",
+            NameKana = "つきしろ れな",
+            TypeLabel = "小悪魔・あざとい系",
             Catchphrase = "先輩って、ほんと分かりやすいですよね?",
+            Age = "20歳",
+            Height = "158cm",
+            Birthday = "6月12日",
+            Hobbies = "カフェ巡り、恋愛ドラマ、先輩をからかうこと",
+            ColorName = "ダークパープル",
+            PlayStyle = "相手の表情を読むのが得意。わざと迷うふりをして、先輩の反応を楽しむ",
+            ShyHabit = "髪を指でくるくるして、話をそらす",
+            Traits =
+            [
+                "人との距離が近くて、あざとかわいい",
+                "相手の考えを察するのが得意",
+                "本気で好きになると、急に余裕がなくなる",
+                "実は4人の中でいちばんのやきもち焼き",
+            ],
+            SelfIntro = "はじめまして、月城玲奈です。……なーんて、先輩はもう私のこと知ってますよね? 好きなものはカフェ巡りと恋愛ドラマと……先輩をからかうこと、です♡",
+            SelectLine = "私を選んでくれたんですか? ふふっ、先輩ってほんと分かりやすいですよね。……でも、ちょっとだけ嬉しいです。",
             FavoriteYaku = "一発(「一発で落としてあげます♡」)",
             Image = "images/heroine/girls/rena.jpg",
             Color = "#b0508f",
@@ -100,7 +152,25 @@ public static class HeroineCatalog
             Id = "mitsuki",
             Name = "白河 美月",
             Profile = "クールな後輩。ツンとした態度の裏で、本当は甘えたい。",
+            NameKana = "しらかわ みつき",
+            TypeLabel = "クール・ツンデレ系",
             Catchphrase = "……別に。先輩のためじゃないですから。",
+            Age = "21歳",
+            Height = "164cm",
+            Birthday = "2月18日",
+            Hobbies = "読書、映画鑑賞、夜の散歩",
+            ColorName = "シルバー・ブルー",
+            PlayStyle = "堅実な守備型。危ない牌は絶対に切らない",
+            ShyHabit = "本で顔を半分隠して「……見ないでください」",
+            Traits =
+            [
+                "落ち着いていて、感情をあまり表に出さない",
+                "文句を言いながらも、面倒見がいい",
+                "名前を呼ばれたり、頭をなでられたりするのに弱い",
+                "実はかなりの甘えたがり",
+            ],
+            SelfIntro = "……白河美月です。趣味は読書と映画、それから夜の散歩。……別に、先輩に覚えてほしいわけじゃ、ないですけど。",
+            SelectLine = "……私でいいんですか。……し、仕方ないですね。手加減はしませんから。",
             FavoriteYaku = "平和(「静かで、無駄がなくて……落ち着くんです」)",
             Image = "images/heroine/girls/mitsuki.jpg",
             Color = "#5a7bd8",
@@ -127,7 +197,25 @@ public static class HeroineCatalog
             Id = "hiyori",
             Name = "天野 ひより",
             Profile = "元気いっぱいの後輩。甘え上手で、気持ちがぜんぶ顔に出る。",
+            NameKana = "あまの ひより",
+            TypeLabel = "天真爛漫・甘え上手系",
             Catchphrase = "せんぱーい! 今日も一緒に帰りましょ!",
+            Age = "19歳",
+            Height = "155cm",
+            Birthday = "8月5日",
+            Hobbies = "ショッピング、スイーツ、写真撮影",
+            ColorName = "ミルクティーベージュ",
+            PlayStyle = "とにかく鳴いて速攻。上がるたびに写真を撮りたがる",
+            ShyHabit = "顔が真っ赤になって「えへへ」とごまかす",
+            Traits =
+            [
+                "いつも笑顔で、誰とでもすぐ仲良し",
+                "嬉しいときは全力で喜ぶ",
+                "褒められると、すぐ顔が赤くなる",
+                "実は、好きな人には一番に選んでほしい",
+            ],
+            SelfIntro = "天野ひよりです! スイーツと写真が大好きで、好きな役はタンヤオです! 先輩、いーっぱい仲良くしてくださいね!",
+            SelectLine = "やったー! ひよりを選んでくれたんですね! 先輩、今日はずーっと一緒ですよ!",
             FavoriteYaku = "タンヤオ(「すぐ上がれて、名前もかわいいから!」)",
             Image = "images/heroine/girls/hiyori.jpg",
             Color = "#e08040",
@@ -154,7 +242,25 @@ public static class HeroineCatalog
             Id = "miu",
             Name = "望月 美羽",
             Profile = "おっとりした癒やし系の後輩。寂しがりやで、誰よりも一途。",
+            NameKana = "もちづき みう",
+            TypeLabel = "癒やし系・甘えん坊",
             Catchphrase = "先輩……もう少しだけ、一緒にいてもいいですか?",
+            Age = "20歳",
+            Height = "152cm",
+            Birthday = "11月22日",
+            Hobbies = "ぬいぐるみ集め、音楽、家でのんびりすること",
+            ColorName = "ラベンダー",
+            PlayStyle = "のんびりマイペース。でも一度決めた待ちは絶対に変えない",
+            ShyHabit = "ぬいぐるみをぎゅっと抱きしめて、顔をうずめる",
+            Traits =
+            [
+                "おっとりしていて、声も話し方もやわらかい",
+                "みんなの相談役で、周りをよく見ている",
+                "連絡が来ると、何度も読み返しちゃう",
+                "4人の中でいちばん一途",
+            ],
+            SelfIntro = "望月美羽です……。ぬいぐるみと、おうちでのんびりするのが好きです。……先輩の隣、ちょっとだけ、いいですか?",
+            SelectLine = "美羽を選んでくれたんですか……? えへへ……先輩の隣、ずっと美羽の場所にしてくださいね。",
             FavoriteYaku = "七対子(「ふたつずつ、ぴったり寄りそってるから」)",
             Image = "images/heroine/girls/miu.jpg",
             Color = "#8a5cc8",

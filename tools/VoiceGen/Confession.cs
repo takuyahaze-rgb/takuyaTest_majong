@@ -3,7 +3,7 @@ using Windows.Media.SpeechSynthesis;
 using Windows.Storage.Streams;
 
 /// <summary>
-/// ヒロインの告白セリフの音声を作る。セリフは Mahjong.Web の Heroine.cs(HeroineCatalog)から直接読む。
+/// ヒロインのセリフ(告白・自己紹介・選んだとき)の音声を作る。セリフは Mahjong.Web の Heroine.cs(HeroineCatalog)から直接読む。
 /// System.Speech では 1 種類の声しか使えないため、Windows の新しい音声合成(OneCore)を使い、
 /// ヒロインごとに声の種類・高さ・速さを変えて個性を出す。
 /// </summary>
@@ -21,7 +21,12 @@ static class Confession
     /// <summary>読み間違えやすい言葉の読み方。</summary>
     private static readonly (string From, string To)[] Readings =
     [
+        ("月城玲奈", "つきしろれな"),
+        ("白河美月", "しらかわみつき"),
+        ("天野ひより", "あまのひより"),
+        ("望月美羽", "もちづきみう"),
         ("美羽", "みう"),
+        ("先輩", "せんぱい"),
         ("和了", "あがり"),
         ("アガリ", "あがり"),
         ("一発", "いっぱつ"),
@@ -29,9 +34,12 @@ static class Confession
         ("♡", ""),
     ];
 
-    public static async Task GenerateAsync(string outDir)
+    /// <summary>
+    /// ヒロインのセリフの音声をすべて作る(告白セリフ・自己紹介・選んだときのセリフ)。
+    /// <paramref name="soundsDir"/> は wwwroot/sounds。ファイルの置き場所は Heroine のパス(sounds/…)に合わせる。
+    /// </summary>
+    public static async Task GenerateAsync(string soundsDir)
     {
-        Directory.CreateDirectory(outDir);
         using var synth = new SpeechSynthesizer();
         foreach (var heroine in HeroineCatalog.All)
         {
@@ -42,9 +50,17 @@ static class Confession
             synth.Options.SpeakingRate = rate;
             Console.WriteLine($"{heroine.Name}: {synth.Voice.DisplayName} 高さ{pitch} 速さ{rate}");
 
-            for (int i = 0; i < heroine.ConfessionLines.Count; i++)
+            var lines = new List<(string Path, string Text)>
             {
-                string text = heroine.ConfessionLines[i];
+                (heroine.IntroVoice, heroine.SelfIntro),
+                (heroine.SelectVoice, heroine.SelectLine),
+            };
+            for (int i = 0; i < heroine.ConfessionLines.Count; i++)
+                lines.Add((heroine.ConfessionVoice(i), heroine.ConfessionLines[i]));
+
+            foreach (var (webPath, line) in lines)
+            {
+                string text = line;
                 foreach (var (from, to) in Readings) text = text.Replace(from, to);
 
                 using var stream = await synth.SynthesizeTextToStreamAsync(text);
@@ -53,8 +69,8 @@ static class Confession
                 samples = Trim(samples, sampleRate);
                 Normalize(samples, 0.85f);
 
-                // ファイル名は Heroine.ConfessionVoice と合わせる
-                string path = Path.Combine(outDir, $"{heroine.Id}_{i + 1}.wav");
+                string path = Path.Combine(soundsDir, webPath["sounds/".Length..]);
+                Directory.CreateDirectory(Path.GetDirectoryName(path)!);
                 WriteWav(path, samples, sampleRate);
                 Console.WriteLine($"  {path} ({samples.Length / (double)sampleRate:0.0} 秒)");
             }
