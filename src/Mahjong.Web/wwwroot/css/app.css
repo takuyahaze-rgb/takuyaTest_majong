@@ -122,22 +122,25 @@ h1:focus { outline: none; }   /* Blazor が見出しに自動でフォーカス�
 .table-layer.pos-2 { transform: translate(-50%, -50%) rotate(180deg); }
 .table-layer.pos-3 { transform: translate(-50%, -50%) rotate(90deg); }
 
-/* 河: 中央パネルのすぐ手前に 6 枚ずつ並べる */
+/* 河: 中央パネルのすぐ手前に 6 枚ずつ並べる。
+   河の左端を中央パネルの左端にそろえ、右へはみ出させる(雀卓と同じ「卍」の並び)。はみ出した分は右隣の河の手前に来るので、
+   河の幅が中央パネルより広くても、隣の河と角でぶつからない。
+   段は、牌の下の厚み(緑の部分。牌の高さの約 10%)の分だけ重ねる(手前の段が奥の段の厚みを隠す。本物の河と同じ見え方)。
+   牌 5cqh・中央パネル 29.2cqh で、3 段(18 枚)までは、対面の河が対面の手牌に、自分の河が自分の手牌に重ならない */
 .river {
     position: absolute;
-    left: 50%;
-    top: calc(50% + 15.5cqh);   /* 中央パネルの半分(14.6cqh)+ すき間 */
-    transform: translateX(-50%);
-    /* 6 枚 + 間隔 + 横向きのリーチ宣言牌の分。幅の半分が中心から河までの距離(15.5cqh)を超えないようにする(隣の河と角でぶつからない)。
-       3 段(18 枚)までは、対面の河が対面の手牌に、自分の河が自分の手牌に重ならない大きさ */
-    width: 29.6cqh;
+    left: calc(50% - 15.2cqh);
+    top: calc(50% + 15.2cqh);   /* 中央パネルの半分(14.6cqh)+ すき間 0.6cqh */
+    /* 6 枚 + 間隔 + 横向きのリーチ宣言牌の分 */
+    width: 33cqh;
     display: flex;
     flex-wrap: wrap;
     align-content: flex-start;
-    gap: 0.15cqh;
+    gap: 0 0.15cqh;
 }
-img.tile.river-tile { width: 4.5cqh; }
-img.tile.river-tile.riichi { transform: rotate(90deg); margin: 0 0.9cqh; } /* 横にした分 (高さ−幅)÷2 の余白 */
+.river > * { margin-bottom: -0.73cqh; }   /* 段を牌の厚みの分だけ重ねる(牌の高さ 7cqh の 10.5%) */
+img.tile.river-tile { width: 5cqh; }
+img.tile.river-tile.riichi { transform: rotate(90deg); margin: 0 1cqh; } /* 横にした分 (高さ−幅)÷2 の余白 */
 
 /* 他家の手牌(裏向き): 回転レイヤーの手前の辺 */
 .opp-hand {
