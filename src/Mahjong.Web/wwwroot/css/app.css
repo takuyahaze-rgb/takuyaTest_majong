@@ -1719,6 +1719,7 @@ img.tile.wait-tile { width: 5cqh; }
 /* 自分は手牌の左上、左右の人と対面は名札の下 */
 .stage img.seat-heroine.pos-0 { left: 3cqh; bottom: 26.5cqh; }   /* 手牌のすぐ左上(リーチ中の待ちは、アイコンの右にずらす) */
 .wait-box.beside-icon { left: 15cqh; }
+.wait-box.below-heroine { top: 65.5cqh; bottom: auto; }   /* ヒロインモード: 左の女の子の枠(下端 約 65cqh)のすぐ下に置き、枠と重ならないようにする(手牌の上端は 77cqh より下) */
 .stage img.seat-heroine.pos-1 { left: calc(50cqw + 52cqh); top: 57cqh; }
 .stage img.seat-heroine.pos-3 { right: calc(50cqw + 52cqh); top: 57cqh; }
 .stage img.seat-heroine.pos-2 { right: calc(50cqw + 33cqh); top: 8.5cqh; width: 8cqh; height: 8cqh; }

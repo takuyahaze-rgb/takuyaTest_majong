@@ -487,7 +487,7 @@ else
             @* ───── リーチ中の待ち牌(残りの枚数つき) ───── *@
             @if (view.IsRiichi && Play.RoundResult is null && !HidingHands && WaitInfo.Current(view) is { Count: > 0 } myWaits)
             {
-                <div class="wait-box @(SeatStyleOf(0)?.HeroineId is not null ? "beside-icon" : "")">
+                <div class="wait-box @(SeatStyleOf(0)?.HeroineId is not null ? "beside-icon" : "") @(mode == GameMode.Heroine && heroine is not null ? "below-heroine" : "")">
                     <div class="wait-box-title">待ち</div>
                     <WaitTiles Waits="myWaits" />
                 </div>
