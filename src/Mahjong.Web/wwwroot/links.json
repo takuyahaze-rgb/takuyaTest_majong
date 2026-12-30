@@ -71,6 +71,12 @@
       "createdAt": "2026-12-30T05:07:17.057+09:00",
       "enabled": true,
       "query": "modes=normal,heroine,battle&confessed=rena,mitsuki,hiyori,miu&hearts=rena:5,mitsuki:5,hiyori:5,miu:5"
+    },
+    {
+      "id": "vvtpw8aue5",
+      "createdAt": "2026-12-30T16:49:40.412+09:00",
+      "enabled": true,
+      "query": "modes=normal,heroine,battle&cpu=234&hearts=rena:3"
     }
   ]
 }
