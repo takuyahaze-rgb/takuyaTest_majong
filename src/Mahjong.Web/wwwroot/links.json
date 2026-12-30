@@ -125,6 +125,12 @@
       "createdAt": "2026-12-30T22:04:35.647+09:00",
       "enabled": true,
       "query": "modes=normal,heroine,battle&heroines=rena&confessed=rena&hearts=rena:5"
+    },
+    {
+      "id": "z9nczwdav4",
+      "createdAt": "2026-12-31T00:16:09.02+09:00",
+      "enabled": true,
+      "query": "modes=normal,heroine,battle&voice=metan&confessed=rena,mitsuki&hearts=rena:5,mitsuki:5&stamps=rena_1,rena_2,zundamon_1,zundamon_2"
     }
   ]
 }
