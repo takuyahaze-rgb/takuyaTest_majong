@@ -95,6 +95,12 @@
       "createdAt": "2026-12-30T17:00:11.489+09:00",
       "enabled": true,
       "query": "modes=normal,heroine,battle&cpu=234&hearts=rena:3,mitsuki:0,hiyori:0,miu:0"
+    },
+    {
+      "id": "ksqxg829dw",
+      "createdAt": "2026-12-30T18:59:04.937+09:00",
+      "enabled": true,
+      "query": "modes=normal,heroine,battle&cpu=123&confessed=rena&hearts=rena:5"
     }
   ]
 }
