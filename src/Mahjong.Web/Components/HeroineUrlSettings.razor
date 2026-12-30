@@ -43,10 +43,10 @@
                 </div>
 
                 <div class="huc-row">
-                    <span class="huc-label">💌 告白</span>
+                    <span class="huc-label">💌 @hh.BondName</span>
                     <div class="huc-field">
                     <button class="toggle small @(Confessed.Contains(hh.Id) ? "on" : "")" disabled="@Disabled"
-                            @onclick="() => OnToggleConfessed.InvokeAsync(hh.Id)">@(Confessed.Contains(hh.Id) ? "💌 告白済み" : "告白済みにする")</button>
+                            @onclick="() => OnToggleConfessed.InvokeAsync(hh.Id)">@(Confessed.Contains(hh.Id) ? $"💌 {hh.BondName}済み" : $"{hh.BondName}済みにする")</button>
                     </div>
                 </div>
 

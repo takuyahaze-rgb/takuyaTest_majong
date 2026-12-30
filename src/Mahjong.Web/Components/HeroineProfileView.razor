@@ -10,7 +10,7 @@
                 <div class="type">@Heroine.TypeLabel</div>
                 <h2>@Heroine.Name <small>(@Heroine.NameKana)</small></h2>
                 <HeartMeter Hearts="Hearts" />
-                @if (Confessed) { <span class="confessed-mark">💌 告白済み</span> }
+                @if (Confessed) { <span class="confessed-mark">💌 @(Heroine.BondName)済み</span> }
             </div>
         </div>
 
@@ -25,8 +25,20 @@
         }
 
         <table class="profile-table">
-            <tr><th>年齢</th><td>@Heroine.Age</td><th>身長</th><td>@Heroine.Height</td></tr>
-            <tr><th>誕生日</th><td>@Heroine.Birthday</td><th>カラー</th><td>@Heroine.ColorName</td></tr>
+            @if (Heroine.Age is not null)
+            {
+                <tr><th>年齢</th><td>@Heroine.Age</td><th>身長</th><td>@Heroine.Height</td></tr>
+                <tr><th>誕生日</th><td>@Heroine.Birthday</td><th>カラー</th><td>@Heroine.ColorName</td></tr>
+            }
+            else
+            {
+                @* 年齢・身長・誕生日の無い子(ゲストのずんだもん)は、正体とカラーを出す *@
+                <tr><th>正体</th><td>@Heroine.Identity</td><th>カラー</th><td>@Heroine.ColorName</td></tr>
+            }
+            @if (Heroine.Dream is { } dream)
+            {
+                <tr><th>夢</th><td colspan="3">@dream</td></tr>
+            }
             <tr><th>趣味</th><td colspan="3">@Heroine.Hobbies</td></tr>
             <tr><th>口ぐせ</th><td colspan="3">「@Heroine.Catchphrase」</td></tr>
             <tr><th>好きな役</th><td colspan="3">@Heroine.FavoriteYaku</td></tr>

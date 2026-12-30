@@ -63,7 +63,7 @@ public class OwnerStyleTests
     [Fact]
     public void アイコンは女の子とずんだもん_画像がそろっている()
     {
-        Assert.Equal([.. HeroineCatalog.All.Select(h => h.Id), "zundamon"], OwnerIcons.All.Select(i => i.Id));
+        Assert.Equal(HeroineCatalog.All.Select(h => h.Id), OwnerIcons.All.Select(i => i.Id));   // ずんだもんもヒロイン(ゲスト)の 1 人
         Assert.Equal("ずんだもん", OwnerIcons.Find("zundamon")!.Name);
         Assert.Null(OwnerIcons.Find("nobody"));
         string root = Path.GetDirectoryName(typeof(OwnerStyleTests).Assembly.Location)!;

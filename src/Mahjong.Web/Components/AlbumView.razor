@@ -29,13 +29,13 @@
                     <img src="@current.Specials[i]" alt="" draggable="false" @onclick="() => OpenViewer(index)" />
                 }
             </div>
-            <button @onclick="() => OnReplay.InvokeAsync(current)">💌 告白をもう一度見る</button>
+            <button @onclick="() => OnReplay.InvokeAsync(current)">💌 @(current.BondName)をもう一度見る</button>
         }
         else
         {
             <div class="album-locked">
                 <div class="lock">🔒</div>
-                <p>@(current.Name)にハートを5個貯めて告白されると、特別な画像が@(current.SpecialCount)枚見られるようになります。</p>
+                <p>@(current.Name)にハートを5個貯めて@(current.IsGuest ? "相棒に認定" : "告白")されると、特別な画像が@(current.SpecialCount)枚見られるようになります。</p>
             </div>
         }
         <button class="primary" @onclick="OnClose">閉じる</button>

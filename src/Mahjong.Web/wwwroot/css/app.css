@@ -830,6 +830,7 @@ button.heroine-card { position: relative; }
 }
 @keyframes box-in { from { opacity: 0; translate: -50% 10px; } to { opacity: 1; translate: -50% 0; } }
 .confession-box p { margin: 0; }
+.confession-box p.line-narration { font-size: 0.85em; color: #666; font-style: italic; margin-bottom: 0.4em; }   /* セリフの途中の地の文(包みを開けた など) */
 .confession-box .speaker {
     position: absolute;
     top: -0.9em;

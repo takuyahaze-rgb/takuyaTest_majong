@@ -73,10 +73,29 @@ public class HeroineAssetsTests
     public void 全員に紹介画面のプロフィールとセリフがある() =>
         Assert.All(HeroineCatalog.All, h =>
         {
-            foreach (var s in new[] { h.NameKana, h.TypeLabel, h.Age, h.Height, h.Birthday, h.Hobbies, h.ColorName, h.PlayStyle, h.ShyHabit, h.SelfIntro, h.SelectLine })
+            foreach (var s in new[] { h.NameKana, h.TypeLabel, h.Hobbies, h.ColorName, h.PlayStyle, h.ShyHabit, h.SelfIntro, h.SelectLine })
                 Assert.False(string.IsNullOrWhiteSpace(s));
+            // ゲスト(ずんだもん)は年齢・身長・誕生日の代わりに正体を出す
+            foreach (var s in h.IsGuest ? new[] { h.Identity } : new[] { h.Age, h.Height, h.Birthday })
+                Assert.False(string.IsNullOrWhiteSpace(s), h.Name);
             Assert.NotEmpty(h.Traits);
         });
+
+    [Fact]
+    public void ずんだもんはゲストで告白の代わりに相棒認定()
+    {
+        var z = HeroineCatalog.Find("zundamon")!;
+        Assert.True(z.IsGuest);
+        Assert.Equal("相棒認定", z.BondName);
+        Assert.Equal(Heroine.MaxHearts, z.Reactions.Count);
+        Assert.False(string.IsNullOrWhiteSpace(z.LossLine));
+        // 「はんぶんこ」の前に、包みの中身のナレーションが入る
+        Assert.Contains("はんぶんこ", z.ConfessionLines[3]);
+        Assert.Equal("包みの中身は、ずんだ餅がふたつ。", z.ConfessionNarration(3));
+        Assert.Null(z.ConfessionNarration(0));
+        // ほかの子は今までどおり「告白」で、ゲストではない
+        Assert.All(HeroineCatalog.All.Where(h => h.Id != "zundamon"), h => { Assert.False(h.IsGuest); Assert.Equal("告白", h.BondName); });
+    }
 }
 
 /// <summary>ご褒美の絵の選び方。</summary>

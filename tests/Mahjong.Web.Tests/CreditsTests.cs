@@ -33,7 +33,7 @@ public class CreditsTests
     public void 標準の声だけならクレジットは無い()
     {
         Assert.Empty(Credits.For(GameMode.Normal, VoiceSettings.Standard, VoiceSettings.Standard, DefaultHeroineVoices));
-        Assert.Empty(Credits.For(GameMode.Heroine, VoiceSettings.Standard, VoiceSettings.Standard, HeroineVoices.Parse("rena:standard")));
+        Assert.Empty(Credits.For(GameMode.Heroine, VoiceSettings.Standard, VoiceSettings.Standard, HeroineVoices.Parse("rena:standard,zundamon:standard")));
     }
 
     [Fact]

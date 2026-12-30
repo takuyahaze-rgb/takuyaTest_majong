@@ -99,7 +99,7 @@
                 @foreach (var h in heroines)
                 {
                     <button class="heroine-card @(heroine?.Id == h.Id ? "on" : "")" style="--heroine-color:@h.Color" @onclick="() => OpenProfile(h)">
-                        @if (Affection.IsConfessed(h.Id)) { <span class="confessed-badge" title="告白済み">💌</span> }
+                        @if (Affection.IsConfessed(h.Id)) { <span class="confessed-badge" title="@(h.BondName)済み">💌</span> }
                         <img src="@h.Image" alt="" draggable="false" />
                         <span class="name">@h.Name</span>
                         <span class="profile">@h.Profile</span>
@@ -657,6 +657,16 @@ else
                         @* ご褒美の絵(ランダム) *@
                         <img class="reward-picture" src="@rewardPicture" alt="" draggable="false" />
                     }
+                }
+                else if (mode == GameMode.Heroine && heroine is not null && LossLineFor(r) is { } lossLine)
+                {
+                    @* 先輩(自分)以外が和了したときの一言(ゲストのずんだもんなど、一言のある子だけ) *@
+                    <div class="heroine-reaction loss" style="--heroine-color:@heroine.Color">
+                        <img src="@heroine.Image" alt="" draggable="false" />
+                        <div>
+                            <div class="line">@heroine.Name「@lossLine」</div>
+                        </div>
+                    </div>
                 }
                 @if (r.Type == RoundEndType.ExhaustiveDraw && r.NagashiManganSeats.Count == 0)
                 {
@@ -1234,12 +1244,18 @@ else
     }
 
     /// <summary>点数計算の演出が終わった。オート中は少し見せてから次の局へ進む(告白があるときは止まる)。</summary>
+    /// <summary>先輩(自分)以外が和了した局で、ヒロインが言う一言(言わない子・自分が和了した局・流局は null)。</summary>
+    private string? LossLineFor(RoundResult r) =>
+        heroine?.LossLine is { } line && r.Wins.Count > 0 && !AffectionStore.IsHumanWin(r) ? line : null;
+
     private void RevealDone(RoundResult r)
     {
         revealedFor = r;
         // ヒロインのハートの一言の声(標準の声には無い。画面にずっと置いてある SoundPlayer で鳴らす)
         if (mode == GameMode.Heroine && heroine is not null && Play.SoundOn && AffectionStore.IsHumanWin(r) && VoiceOf(heroine) is { } hv)
             reactionVoiceId = Sounds.Play(hv.Reaction(Affection.GetHearts(heroine.Id)));
+        else if (mode == GameMode.Heroine && heroine is not null && Play.SoundOn && LossLineFor(r) is not null && VoiceOf(heroine) is { } lv)
+            reactionVoiceId = Sounds.Play(lv.Loss);
         if (autoPlay) _ = AutoNextAsync(r);
     }
 

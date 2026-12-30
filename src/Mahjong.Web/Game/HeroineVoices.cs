@@ -25,6 +25,9 @@ public sealed record HeroineVoice(string Id, string Name, string HeroineId, stri
     /// <summary>ハートが <paramref name="hearts"/> 個になったときの一言。</summary>
     public string Reaction(int hearts) => $"{Folder}/reaction_{Math.Clamp(hearts, 1, Heroine.MaxHearts)}.wav";
 
+    /// <summary>先輩(自分)以外が和了したときの一言(<see cref="Heroine.LossLine"/> のある子だけ)。</summary>
+    public string Loss => $"{Folder}/loss.wav";
+
     /// <summary>告白のセリフ(<paramref name="index"/> は 0 から)。</summary>
     public string Confession(int index) => $"{Folder}/confession_{index + 1}.wav";
 }
@@ -44,6 +47,8 @@ public static class HeroineVoices
         new("original", "オリジナル", "mitsuki", "sounds/voices/original/mitsuki", null, Ready: false),
         new("original", "オリジナル", "hiyori", "sounds/voices/original/hiyori", null, Ready: false),
         new("original", "オリジナル", "miu", "sounds/voices/original/miu", null, Ready: false),
+        // ゲストのずんだもん(VOICEVOX のずんだもん ノーマル。tools/VoiceGen -- --voicevox-heroine zundamon で HerionImage/ZundamonVoice に作り、-- --voicevox で写す)
+        new("zundamon", "ずんだもん", "zundamon", "sounds/voices/zundamon/zundamon", "VOICEVOX:ずんだもん"),
     ];
 
     /// <summary>選べる声(音声を用意してある声だけ)。</summary>

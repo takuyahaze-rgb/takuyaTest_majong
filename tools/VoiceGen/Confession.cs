@@ -16,6 +16,7 @@ static class Confession
         ["mitsuki"] = ("Ayumi", 0.92, 0.88),   // クール: 低めで落ち着いて
         ["hiyori"] = ("Haruka", 1.35, 1.12),   // 元気: 高く、早口
         ["miu"] = ("Ayumi", 1.22, 0.80),       // おっとり: 高めで、とてもゆっくり
+        ["zundamon"] = ("Haruka", 1.4, 1.1),  // ゲストのずんだもん: とても高く、少し早口
     };
 
     /// <summary>読み間違えやすい言葉の読み方。</summary>
@@ -26,6 +27,9 @@ static class Confession
         ("天野ひより", "あまのひより"),
         ("望月美羽", "もちづきみう"),
         ("美羽", "みう"),
+        ("緑一色", "りゅーいーそー"),
+        ("發", "はつ"),
+        ("大船", "おおぶね"),
         ("先輩", "せんぱい"),
         ("和了", "あがり"),
         ("アガリ", "あがり"),
@@ -37,11 +41,12 @@ static class Confession
     /// <summary>
     /// ヒロインのセリフの音声をすべて作る(告白セリフ・自己紹介・選んだときのセリフ)。
     /// <paramref name="soundsDir"/> は wwwroot/sounds。ファイルの置き場所は Heroine のパス(sounds/…)に合わせる。
+    /// <paramref name="onlyHeroine"/> を渡すと、その子のセリフだけを作る(ほかの子の声は書き換えない)。
     /// </summary>
-    public static async Task GenerateAsync(string soundsDir)
+    public static async Task GenerateAsync(string soundsDir, string? onlyHeroine = null)
     {
         using var synth = new SpeechSynthesizer();
-        foreach (var heroine in HeroineCatalog.All)
+        foreach (var heroine in HeroineCatalog.All.Where(h => onlyHeroine is null || h.Id == onlyHeroine))
         {
             var (voiceName, pitch, rate) = Voices[heroine.Id];
             synth.Voice = SpeechSynthesizer.AllVoices.FirstOrDefault(v => v.Language == "ja-JP" && v.DisplayName.Contains(voiceName))

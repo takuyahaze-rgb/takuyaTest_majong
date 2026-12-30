@@ -100,7 +100,7 @@ static class Voicevox
 
     /// <summary>
     /// 女の子のセリフの声を写す。元のファイル名には VOICEVOX がセリフの書き出しを入れる(「001_四国めたん(あまあま)_「はじめまして、月….wav」)ので、
-    /// それを Heroine.cs のセリフ(自己紹介・選んだとき・ハートの一言・告白)の書き出しと照らし合わせて、どのセリフの声かを決める。
+    /// それを Heroine.cs のセリフ(自己紹介・選んだとき・ハートの一言・負けたとき・告白)の書き出しと照らし合わせて、どのセリフの声かを決める。
     /// 書き出しがいちばん長く一致するセリフにする(読み方をかなで入れ直したものも、途中まで一致すれば同じセリフ)。
     /// 同じセリフの声が 2 つ以上あるときは、番号の大きい方(あとで作った方)を使う。
     /// </summary>
@@ -109,6 +109,7 @@ static class Voicevox
         var heroine = Mahjong.Web.Game.HeroineCatalog.Find(heroineId) ?? throw new ArgumentException($"{heroineId} という女の子はいません。");
         var lines = new List<(string Text, string Id)> { (heroine.SelfIntro, "intro"), (heroine.SelectLine, "select") };
         lines.AddRange(heroine.Reactions.Select((t, i) => (t, $"reaction_{i + 1}")));
+        if (heroine.LossLine is { } loss) lines.Add((loss, "loss"));
         lines.AddRange(heroine.ConfessionLines.Select((t, i) => (t, $"confession_{i + 1}")));
 
         var files = Directory.GetFiles(sourceDir, "*.wav").OrderBy(f => Path.GetFileName(f), StringComparer.Ordinal).ToArray();

@@ -32,9 +32,33 @@ public sealed record Heroine
     public required string FavoriteYaku { get; init; }
 
     // ───── 紹介画面のプロフィール(HerionImage/ヒロイン プロフィール.txt から) ─────
-    public required string Age { get; init; }
-    public required string Height { get; init; }
-    public required string Birthday { get; init; }
+    // 年齢・身長・誕生日の無い子(ゲストのずんだもん)は null にし、代わりに正体・夢を出す
+    public string? Age { get; init; }
+    public string? Height { get; init; }
+    public string? Birthday { get; init; }
+
+    /// <summary>正体(ゲストのずんだもんの「ずんだ餅の精」など。年齢の代わりに紹介画面に出す)。</summary>
+    public string? Identity { get; init; }
+
+    /// <summary>夢(紹介画面に出す。無ければ出さない)。</summary>
+    public string? Dream { get; init; }
+
+    /// <summary>ゲスト(恋愛対象ではない子)か。ハート 5 個の場面は告白ではなく <see cref="BondName"/>。</summary>
+    public bool IsGuest { get; init; }
+
+    /// <summary>ハート 5 個の場面の呼び方(ふつうは「告白」。ずんだもんは「相棒認定」)。アルバム・紹介画面の文字に使う。</summary>
+    public string BondName { get; init; } = "告白";
+
+    /// <summary>先輩(自分)以外が和了したときの一言(局の結果に出す。無い子は出さない)。</summary>
+    public string? LossLine { get; init; }
+
+    /// <summary>
+    /// 告白のセリフの前に出す地の文(セリフの番号 0 から → 文)。セリフの途中で場面が動くとき(包みを開けた など)に、そのセリフの上に小さく出す。
+    /// </summary>
+    public IReadOnlyDictionary<int, string>? ConfessionNarrations { get; init; }
+
+    /// <summary>告白の <paramref name="index"/> 行目(0 から)のセリフの上に出す地の文(無ければ null)。</summary>
+    public string? ConfessionNarration(int index) => ConfessionNarrations?.GetValueOrDefault(index);
     public required string Hobbies { get; init; }
     public required string ColorName { get; init; }
 
@@ -322,6 +346,63 @@ public static class HeroineCatalog
                 "美羽、ずっと先輩の隣にいたいです。……ほかの人には、譲りたくないです。",
                 "先輩のことが、好きです。……ぎゅって、してもいいですか?",
             ],
+            SpecialNumbers = [1, 2],
+        },
+        // ───── ゲスト: ずんだもん(HerionImage/ずんだもん シナリオ.txt。「東北ずん子・ずんだもんプロジェクト」のキャラクターで、セリフと設定は二次創作) ─────
+        // 恋愛対象ではなく先輩の「相棒」。ハート 5 個は告白ではなく「相棒認定」。声は VOICEVOX のずんだもん(tools/VoiceGen -- --voicevox-heroine zundamon で作る)
+        new()
+        {
+            Id = "zundamon",
+            Name = "ずんだもん",
+            Profile = "ずんだ餅の精。麻雀もずんだ餅もまかせてほしい、元気でちょっと不憫なゲスト。",
+            NameKana = "ずんだもん",
+            TypeLabel = "ゲスト・元気でちょっと不憫なマスコット系",
+            Catchphrase = "麻雀も、ずんだ餅も、ボクにまかせるのだ！",
+            Identity = "ずんだ餅の精",
+            Dream = "ずんだ餅をもっと広めること",
+            Hobbies = "ずんだ餅に関わることなら何でも",
+            ColorName = "ずんだグリーン",
+            PlayStyle = "緑の牌を集めたがる。手が遅くなって、よく先に上がられる",
+            ShyHabit = "胸を張って、ずんだ餅の話でごまかす",
+            Traits =
+            [
+                "一人称は「ボク」、口ぐせは「〜のだ」「〜なのだ」",
+                "いいことを言った直後に、だいたい話を流される",
+                "それでもめげない、元気なマスコット",
+                "恋愛対象ではなく、先輩の「相棒」を目指している",
+            ],
+            SelfIntro = "ボクはずんだもん、ずんだ餅の精なのだ！ 好きな役は緑一色なのだ。……まだ一回も上がったことはないのだ。",
+            SelectLine = "ボクを選んでくれたのだ!? 間違えて押したんじゃないのだ？ ……やったのだ！ 今日は大船に乗ったつもりでいるのだ！",
+            FavoriteYaku = "緑一色(「全部ずんだ色なのだ！ 夢の役なのだ！」)",
+            Image = "images/heroine/girls/zundamon.jpg",
+            Color = "#4da832",
+            IsGuest = true,
+            BondName = "相棒認定",
+            Reactions =
+            [
+                "おおっ、上がったのだ！ ボクの応援のおかげなのだ。……たぶん、そうなのだ。",
+                "先輩、なかなかやるのだ。ごほうびに、ずんだ餅の豆知識を聞かせて……あっ、もう次の局なのだ？",
+                "先輩はボクの話を最後まで聞いてくれるのだ。……けっこう、貴重な人なのだ。",
+                "さっき發を引いたのだ！ 緑なのだ！ 先輩にも、この嬉しさを分けてあげるのだ！",
+                "決めたのだ！ 先輩は今日から、ボクの一番の相棒なのだ！",
+            ],
+            LossLine = "うう、ボクの応援が足りなかったのだ……。でも大丈夫なのだ。次は二倍応援するのだ！",
+            ConfessionIntro = "対局のあと。ずんだもんが、小さな包みを背中に隠して立っている。さっきから何か言いかけては、やめている。",
+            ConfessionIntroParts =
+            [
+                "対局のあと。ずんだもんが、小さな包みを背中に隠して立っている。",
+                "さっきから何か言いかけては、やめている。",
+            ],
+            ConfessionLines =
+            [
+                "先輩、ちょっといいのだ？ 大事な話があるのだ。",
+                "ボク、いいことを言っても、だいたい誰も聞いてないのだ。もう慣れっこなのだ。",
+                "でも先輩は、ちゃんとこっちを見て、うなずいてくれたのだ。……あれ、すごく嬉しかったのだ。",
+                "だから、はんぶんこなのだ。相棒のしるしなのだ！",
+                "いつか緑一色を上がったら、一番に先輩に見せるのだ。約束なのだ！",
+            ],
+            ConfessionNarrations = new Dictionary<int, string> { [3] = "包みの中身は、ずんだ餅がふたつ。" },
+            // 1: ずんだ餅を持った絵(相棒認定の場面)、2: 手を振る絵。stamp/Zundamon/元画像 の立ち絵から tools/ImagePrep で作る
             SpecialNumbers = [1, 2],
         },
     ];

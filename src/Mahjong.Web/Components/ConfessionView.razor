@@ -39,6 +39,11 @@
     {
         <div class="confession-box" @key="@("line" + step)">
             @AutoToggle
+            @if (Heroine.ConfessionNarration(step) is { } narration)
+            {
+                @* セリフの途中で場面が動くときの地の文(包みを開けた など) *@
+                <p class="line-narration">@narration</p>
+            }
             <div class="speaker">@Heroine.Name</div>
             <p>「@Heroine.ConfessionLines[step]」</p>
             <span class="next-mark">▼</span>

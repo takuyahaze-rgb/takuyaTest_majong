@@ -10,15 +10,14 @@ public sealed record OwnerIcon(string Id, string Name, string Color)
 }
 
 /// <summary>
-/// 管理者が選べるアイコン(ヒロインモードの女の子 → ずんだもんの順)。
+/// 管理者が選べるアイコン(ヒロインモードの女の子とゲストのずんだもん。HeroineCatalog の順)。
 /// 女の子のアイコンは tools/ImagePrep(-- --icons)でアイコン画像から、ずんだもんは stamp/Zundamon/ の立ち絵から作る(素材フォルダ mahjong_heroine_icons/ にも置く)。
 /// </summary>
 public static class OwnerIcons
 {
     public static readonly IReadOnlyList<OwnerIcon> All =
     [
-        .. HeroineCatalog.All.Select(h => new OwnerIcon(h.Id, h.Name, h.Color)),
-        new("zundamon", "ずんだもん", "#5cbf3a"),
+        .. HeroineCatalog.All.Select(h => new OwnerIcon(h.Id, h.Name, h.Color)),   // ゲストのずんだもんも入る
     ];
 
     /// <summary>ID からアイコンを探す(知らない ID なら null)。</summary>

@@ -35,7 +35,7 @@ if (onlyAt >= 0)
 
 // --alerts を付けると、対戦モードの持ち時間の警告音だけを書き出す(声は作り直さない)
 bool alertsOnly = args.Contains("--alerts");
-string outDir = args.FirstOrDefault(a => !a.StartsWith("--"))
+string outDir = args.Where((a, i) => !a.StartsWith("--") && (i == 0 || args[i - 1] is not ("--heroine-standard" or "--voicevox-heroine"))).FirstOrDefault()
     ?? Path.Combine(FindRepoRoot(), "src", "Mahjong.Web", "wwwroot", "sounds");
 Directory.CreateDirectory(outDir);
 
@@ -54,6 +54,20 @@ if (args.Contains("--se"))
 }
 
 // --voicevox-make を付けると、起動している VOICEVOX で足りない役の声(ドラ・満貫など)を作って素材フォルダに置く(VoicevoxMake.cs)
+// --heroine-standard {ID} を付けると、その子のセリフの標準の声(Windows の音声合成。sounds/heroine/・sounds/confession/)だけを作る
+if (Array.IndexOf(args, "--heroine-standard") is int hs && hs >= 0)
+{
+    await Confession.GenerateAsync(outDir, args.ElementAtOrDefault(hs + 1) ?? throw new ArgumentException("--heroine-standard のあとに女の子の ID を書いてください。"));
+    return;
+}
+
+// --voicevox-heroine {ID} を付けると、起動している VOICEVOX でヒロインのセリフの声を作って素材フォルダに置く(いまはずんだもんだけ。VoicevoxMake.cs)
+if (Array.IndexOf(args, "--voicevox-heroine") is int hi && hi >= 0)
+{
+    await VoicevoxMake.MakeHeroineAsync(FindRepoRoot(), args.ElementAtOrDefault(hi + 1) ?? "zundamon");
+    return;
+}
+
 if (args.Contains("--voicevox-make"))
 {
     await VoicevoxMake.MakeAsync(FindRepoRoot());

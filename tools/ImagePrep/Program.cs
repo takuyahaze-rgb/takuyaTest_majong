@@ -36,6 +36,13 @@ if (args.Contains("--icons"))
     return;
 }
 
+// --zundamon を付けると、ゲストのずんだもんの絵(顔・特別な画像)だけを作り直す
+if (args.Contains("--zundamon"))
+{
+    SaveZundamonPictures(root, dst);
+    return;
+}
+
 using (var sheet = new Bitmap(icons))
 {
     foreach (var (name, x, y) in faces)
@@ -51,6 +58,7 @@ using (var sheet = new Bitmap(icons))
     }
 }
 SaveZundamonIcon(root, dst);
+SaveZundamonPictures(root, dst);
 
 // ───── 背景(開始画面): 横 1600 に縮める ─────
 (string Source, string Name)[] backgrounds =
@@ -230,6 +238,106 @@ static void SaveZundamonIcon(string root, string dst, int size = 128)
         g.DrawImage(art, new Rectangle(0, 0, size, size), crop, GraphicsUnit.Pixel);
     }
     SaveCircle(square, Path.Combine(dst, "icons", "zundamon.png"));
+}
+
+/// <summary>
+/// ゲストのずんだもんの絵(stamp/Zundamon/元画像 の立ち絵から)。素材フォルダ mahjong_zundamon_route/images/ にも同じものを置く。
+/// - girls/zundamon.jpg: 顔(400×400。アイコンと同じところを切り抜き、薄い緑を敷く)
+/// - specials/zundamon_1.jpg: ずんだ餅を持った立ち絵(相棒認定の場面)、zundamon_2.jpg: 手を振る立ち絵(どちらも 700×700。ずんだ色の背景に置く)
+/// </summary>
+static void SaveZundamonPictures(string root, string dst)
+{
+    string dir = Path.Combine(root, "stamp", "Zundamon", "元画像（吹き出し加工OK）");
+    string assetDir = Path.Combine(root, "mahjong_zundamon_route", "images");
+    Directory.CreateDirectory(assetDir);
+    void SaveBoth(Bitmap img, string relative)
+    {
+        string path = Path.Combine(dst, relative);
+        string copy = Path.Combine(assetDir, Path.GetFileName(relative));
+        using (img)
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            var jpeg = ImageCodecInfo.GetImageEncoders().First(c => c.FormatID == ImageFormat.Jpeg.Guid);
+            using var parameters = new EncoderParameters(1);
+            parameters.Param[0] = new EncoderParameter(Encoder.Quality, 85L);
+            img.Save(path, jpeg, parameters);
+            img.Save(copy, jpeg, parameters);
+        }
+        Console.WriteLine($"{path} ({new FileInfo(path).Length / 1024}KB)");
+    }
+
+    using (var hello = new Bitmap(Path.Combine(dir, "zunmon030_こんにちは.png")))
+    {
+        var face = new Bitmap(400, 400, PixelFormat.Format24bppRgb);
+        using (var g = Graphics.FromImage(face))
+        {
+            g.Clear(Color.FromArgb(0xe4, 0xf6, 0xd8));
+            g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+            g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+            g.DrawImage(hello, new Rectangle(0, 0, 400, 400), new RectangleF(1215, 1035, 1440, 1440), GraphicsUnit.Pixel);
+        }
+        SaveBoth(face, Path.Combine("girls", "zundamon.jpg"));
+        SaveBoth(Standing(hello, 2), Path.Combine("specials", "zundamon_2.jpg"));
+    }
+    using (var mochi = new Bitmap(Path.Combine(dir, "zunmon035＿おいしいのだ.png")))
+        SaveBoth(Standing(mochi, 1), Path.Combine("specials", "zundamon_1.jpg"));
+
+    // 立ち絵を、ずんだ色の明るい背景(真ん中が明るい丸いグラデーションと、小さな光の粒)の真ん中に置く
+    static Bitmap Standing(Bitmap art, int seed)
+    {
+        const int size = 700;
+        var bmp = new Bitmap(size, size, PixelFormat.Format24bppRgb);
+        using var g = Graphics.FromImage(bmp);
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+        g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+        g.Clear(Color.FromArgb(0x9f, 0xd8, 0x7c));
+        using (var path = new GraphicsPath())
+        {
+            path.AddEllipse(-size * 0.3f, -size * 0.3f, size * 1.6f, size * 1.6f);
+            using var glow = new PathGradientBrush(path) { CenterColor = Color.FromArgb(0xf6, 0xff, 0xe8), SurroundColors = [Color.FromArgb(0x7c, 0xc4, 0x56)] };
+            g.FillRectangle(glow, 0, 0, size, size);
+        }
+        var rng = new Random(seed);
+        for (int i = 0; i < 26; i++)
+        {
+            float r = rng.Next(4, 14), x = rng.Next(0, size), y = rng.Next(0, size);
+            using var dot = new SolidBrush(Color.FromArgb(rng.Next(70, 150), 255, 255, 230));
+            g.FillEllipse(dot, x - r, y - r, r * 2, r * 2);
+        }
+        // 絵の透明な余白を除いた範囲に合わせて、高さいっぱい(上下に少し余白)に置く
+        var box = OpaqueBounds(art);
+        float k = (size * 0.94f) / box.Height;
+        float w = box.Width * k, h = box.Height * k;
+        g.DrawImage(art, new RectangleF((size - w) / 2, (size - h) / 2, w, h), box, GraphicsUnit.Pixel);
+        return bmp;
+    }
+
+    // 透明でない画素の範囲(粗く調べる)
+    static RectangleF OpaqueBounds(Bitmap img)
+    {
+        int minX = img.Width, minY = img.Height, maxX = 0, maxY = 0;
+        var data = img.LockBits(new Rectangle(0, 0, img.Width, img.Height), ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
+        try
+        {
+            int stride = data.Stride;
+            var row = new byte[stride];
+            for (int y = 0; y < img.Height; y += 4)
+            {
+                System.Runtime.InteropServices.Marshal.Copy(data.Scan0 + y * stride, row, 0, stride);
+                for (int x = 0; x < img.Width; x += 4)
+                {
+                    if (row[x * 4 + 3] < 20) continue;
+                    if (x < minX) minX = x;
+                    if (x > maxX) maxX = x;
+                    if (y < minY) minY = y;
+                    if (y > maxY) maxY = y;
+                }
+            }
+        }
+        finally { img.UnlockBits(data); }
+        return maxX <= minX ? new RectangleF(0, 0, img.Width, img.Height) : RectangleF.FromLTRB(minX, minY, maxX + 4, maxY + 4);
+    }
 }
 
 /// <summary>正方形の絵を丸く切り抜き(丸の外は透明)、アプリ用と素材フォルダ(mahjong_heroine_icons)に保存する。</summary>
