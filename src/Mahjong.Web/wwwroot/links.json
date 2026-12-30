@@ -149,6 +149,12 @@
       "createdAt": "2026-12-31T02:41:53.442+09:00",
       "enabled": true,
       "query": "modes=normal,heroine,battle&cpu=111&table=memories_2&heroines=rena,zundamon&lbgm=zundamon:yoake&stamps=zundamon_1,zundamon_2"
+    },
+    {
+      "id": "traeezas6d",
+      "createdAt": "2026-12-31T02:51:42.191+09:00",
+      "enabled": true,
+      "query": "modes=normal,battle&stamps=zundamon_1,zundamon_2"
     }
   ]
 }
