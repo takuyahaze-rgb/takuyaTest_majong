@@ -1,15 +1,32 @@
 @* 右下の小さな「クレジット」ボタンと、押すと開くクレジットの一覧。
    VOICEVOX の音声の利用規約で表記が要る「VOICEVOX:ずんだもん」などをここに書く(開始画面などに出し、対局中・モード選択画面では出さない)。
-   一覧は、いま遊んでいるモードで実際に使う声のものだけ(Credits.For で作り、Home から渡す)。 *@
+   一覧は、いま遊んでいるモードで実際に使う声のものだけ(Credits.For で作り、Home から渡す)。
+   見出し「クレジット」をすばやく 7 回タップすると、対戦の管理者の合言葉を入れる欄が開く(見た目は何も変わらない。SecretTaps) *@
 @using Mahjong.Web.Game
+@inject BattleClient Battle
 
-<button class="credits-button" @onclick="() => open = true">クレジット</button>
+<button class="credits-button" @onclick="Open">クレジット</button>
 
 @if (open)
 {
     <div class="overlay" @onclick="() => open = false">
         <div class="dialog credits" @onclick:stopPropagation="true">
-            <h2>クレジット</h2>
+            <h2 @onclick="SecretTapAsync">クレジット</h2>
+            @if (ownerKeyOpen)
+            {
+                <form class="owner-key-form" @onsubmit="SaveOwnerKeyAsync" @onsubmit:preventDefault>
+                    <input type="password" name="password" autocomplete="current-password" placeholder="合言葉" @bind="ownerKeyInput" @bind:event="oninput" />
+                    <button type="submit" class="primary" disabled="@string.IsNullOrWhiteSpace(ownerKeyInput)">OK</button>
+                    @if (hasOwnerKey)
+                    {
+                        <button type="button" @onclick="ClearOwnerKeyAsync">消す</button>
+                    }
+                    @if (ownerKeyResult is { } result)
+                    {
+                        <span class="owner-key-result">@result</span>
+                    }
+                </form>
+            }
             <h3>音声</h3>
             <ul>
                 @foreach (var e in Entries)
@@ -24,6 +41,45 @@
 
 @code {
     private bool open;
+
+    private void Open()
+    {
+        open = true;
+        ownerKeyOpen = false;   // 合言葉の欄は、開くたびに閉じた状態から
+        ownerKeyResult = null;
+    }
+
+    // ───── 対戦の管理者の合言葉(見えない入口) ─────
+    private readonly SecretTaps secretTaps = new();
+    private bool ownerKeyOpen;
+    private bool hasOwnerKey;
+    private string ownerKeyInput = "";
+    private string? ownerKeyResult;   // 入れたあとの結果(✓ 合っている・× 違う・… つながっていないので保存だけした)
+
+    private async Task SecretTapAsync()
+    {
+        if (!secretTaps.Tap(DateTime.UtcNow)) return;
+        hasOwnerKey = await Battle.HasOwnerKeyAsync();
+        ownerKeyInput = "";
+        ownerKeyResult = hasOwnerKey ? (Battle.IsOwner ? "✓" : "…") : null;
+        ownerKeyOpen = true;
+    }
+
+    private async Task SaveOwnerKeyAsync()
+    {
+        if (string.IsNullOrWhiteSpace(ownerKeyInput)) return;
+        bool owner = await Battle.SaveOwnerKeyAsync(ownerKeyInput);
+        ownerKeyInput = "";
+        hasOwnerKey = true;
+        ownerKeyResult = owner ? "✓" : Battle.Connection == BattleConnection.Connected ? "×" : "…";
+    }
+
+    private async Task ClearOwnerKeyAsync()
+    {
+        await Battle.SaveOwnerKeyAsync(null);
+        hasOwnerKey = false;
+        ownerKeyResult = null;
+    }
 
     /// <summary>出すクレジット(いまのモードで使う声のものだけ)。</summary>
     [Parameter, EditorRequired] public IReadOnlyList<CreditEntry> Entries { get; set; } = [];

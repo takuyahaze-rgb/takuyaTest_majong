@@ -257,6 +257,22 @@ public sealed class BattleClient(IKeyValueStorage storage) : IGameSession, IAsyn
         Notify();
     }
 
+    /// <summary>この端末に管理者の合言葉が入っているか。</summary>
+    public async Task<bool> HasOwnerKeyAsync() => !string.IsNullOrWhiteSpace(await storage.GetAsync(OwnerKeyName));
+
+    /// <summary>
+    /// 管理者の合言葉をこの端末に保存する(null・空なら消す)。つながっていれば、すぐサーバーに確かめてもらう。
+    /// 返り値は管理者になったか(つながっていなければ false。部屋に入ったときに確かめる)。
+    /// </summary>
+    public async Task<bool> SaveOwnerKeyAsync(string? key)
+    {
+        if (string.IsNullOrWhiteSpace(key)) await storage.RemoveAsync(OwnerKeyName);
+        else await storage.SetAsync(OwnerKeyName, key.Trim());
+        if (string.IsNullOrWhiteSpace(key)) { IsOwner = false; Notify(); return false; }
+        if (Connection == BattleConnection.Connected) await VerifyOwnerAsync();
+        return IsOwner;
+    }
+
     /// <summary>管理者が自分の席の見た目と声を変えた(この端末に保存し、「みんなにも」ならサーバーにも送る。「自分だけ」に戻したら取り消す)。</summary>
     public async Task SetOwnerStyleAsync(OwnerStyle style)
     {

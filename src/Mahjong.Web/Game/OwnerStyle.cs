@@ -53,3 +53,25 @@ public static class OwnerStyles
 
     private static VoiceStyle? Find(string? id) => id is null ? null : VoiceSettings.All.FirstOrDefault(v => v.Id == id);
 }
+
+/// <summary>
+/// 管理者の合言葉を入れる欄の、見えない入口(対戦の待機画面の見出しを、すばやく 7 回タップする)。
+/// 間が 1 秒より空いたら数え直す。7 回目で true を返し、また 0 から数える。
+/// </summary>
+public sealed class SecretTaps
+{
+    public const int Count = 7;
+    public static readonly TimeSpan MaxGap = TimeSpan.FromSeconds(1);
+
+    private int _taps;
+    private DateTime _last = DateTime.MinValue;
+
+    public bool Tap(DateTime now)
+    {
+        _taps = now - _last <= MaxGap ? _taps + 1 : 1;
+        _last = now;
+        if (_taps < Count) return false;
+        _taps = 0;
+        return true;
+    }
+}

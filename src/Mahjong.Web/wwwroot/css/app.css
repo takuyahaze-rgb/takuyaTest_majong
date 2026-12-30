@@ -1725,3 +1725,5 @@ img.tile.wait-tile { width: 5cqh; }
 @keyframes seat-heroine-float { from { translate: 0 -0.4cqh; } to { translate: 0 0.4cqh; } }
 .owner-key-form { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .owner-key-form input { font: inherit; padding: 6px 10px; border-radius: 8px; min-width: 12em; }
+.dialog.credits .owner-key-form { margin: 6px 0 10px; }
+.owner-key-result { font-size: 1.3rem; font-weight: bold; }

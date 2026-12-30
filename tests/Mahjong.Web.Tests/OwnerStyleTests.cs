@@ -44,3 +44,21 @@ public class OwnerStyleTests
         Assert.Equal(VoiceSettings.Standard, OwnerStyles.YakuVoiceOf(new SeatStyle(YakuVoice: "standard"), usual));
     }
 }
+
+/// <summary>管理者の合言葉の欄を開く、見えない入口(見出しをすばやく 7 回タップ)。</summary>
+public class SecretTapsTests
+{
+    [Fact]
+    public void すばやく7回タップしたときだけ開き_間が空いたら数え直す()
+    {
+        var taps = new SecretTaps();
+        var t = new DateTime(2026, 1, 1, 12, 0, 0, DateTimeKind.Utc);
+        for (int i = 0; i < 6; i++) Assert.False(taps.Tap(t.AddMilliseconds(i * 300)));
+        Assert.False(taps.Tap(t.AddMilliseconds(5 * 300 + 1500)));   // 7 回目の前に 1.5 秒空いた: 1 回目からやり直し
+        var restart = t.AddMilliseconds(5 * 300 + 1500);
+        bool opened = false;
+        for (int i = 1; i <= 6; i++) opened = taps.Tap(restart.AddMilliseconds(i * 300));
+        Assert.True(opened);
+        Assert.False(taps.Tap(restart.AddMilliseconds(7 * 300)));   // 開いたら 0 から数える
+    }
+}

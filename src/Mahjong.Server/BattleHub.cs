@@ -57,15 +57,10 @@ public sealed class BattleHub(RoomRegistry rooms, OwnerKey ownerKey) : Hub
     /// <summary>
     /// 管理者の合言葉を確かめ、合っていれば席の見た目と声(<paramref name="style"/>。null は「みんなには見せない」)を部屋の全員に送る。
     /// 返り値は合言葉が合っていたか(ブラウザはこれで管理者の設定を出すかを決める)。部屋に入る前でも確かめられる。
-    /// 合わなかったときは、合言葉を総当たりで試されないよう少し待ってから返す。
     /// </summary>
-    public async Task<bool> SetSeatStyle(string key, SeatStyle? style)
+    public bool SetSeatStyle(string key, SeatStyle? style)
     {
-        if (!ownerKey.Matches(key))
-        {
-            await Task.Delay(1000);
-            return false;
-        }
+        if (!ownerKey.Matches(key)) return false;
         if (rooms.Current(Context.ConnectionId) is var (room, id)) room.SetStyle(id, style);
         return true;
     }
