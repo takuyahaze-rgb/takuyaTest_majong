@@ -90,7 +90,7 @@
 
         @if (mode == GameMode.Heroine)
         {
-            <p class="pick-title">攻略する女の子を選んでください <small>(タップで紹介)</small>
+            <p class="pick-title">一緒にお出かけに行く女の子を選んでください <small>(タップで紹介)</small>
                 <button class="sound-toggle" @onclick="() => Play.SoundOn = !Play.SoundOn">@(Play.SoundOn ? "🔊 音 ON" : "🔇 音 OFF")</button>
                 @BgmButton("sound-toggle", icon: true, BgmScene.HeroineHome)
                 <button class="sound-toggle" @onclick="() => albumOpen = true">📖 アルバム</button>
@@ -155,7 +155,6 @@
         }
         <button class="primary big" @onclick="Start" disabled="@(mode == GameMode.Heroine && heroine is null)">対局開始</button>
         <p class="help">捨てたい牌をタップすると持ち上がり、もう一度タップすると捨てます。</p>
-        <p class="help fullscreen-guide">対局開始で全画面・横向きになります(対局画面の「詳細設定」の「全画面表示」で切り替えられます)。iPhone の Safari は上のバー(タブ・URL)を消せないため、共有ボタン →「ホーム画面に追加」から開くと、バーなしの横画面いっぱいで遊べます。</p>
     </div>
 
     @if (profileHeroine is not null)
