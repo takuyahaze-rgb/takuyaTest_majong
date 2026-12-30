@@ -64,13 +64,24 @@ static class Voicevox
         // 女の子ごとのオリジナルの声(声の枠ごとに、HerionImage/{名前}Voice から写す)
         foreach (var v in Mahjong.Web.Game.HeroineVoices.Slots)
         {
-            string source = Path.Combine(repoRoot, "HerionImage", char.ToUpperInvariant(v.HeroineId[0]) + v.HeroineId[1..] + "Voice");
-            if (!Directory.Exists(source) || Directory.GetFiles(source, "*.wav").Length == 0)
+            string name = char.ToUpperInvariant(v.HeroineId[0]) + v.HeroineId[1..];
+            // HerionImage/{名前}Voice と、HerionImage/{名前}/voice(用意してもらった声。こちらを優先する)から写す
+            string[] sources = new[] { Path.Combine(repoRoot, "HerionImage", name + "Voice"), Path.Combine(repoRoot, "HerionImage", name, "voice") }
+                .Where(d => Directory.Exists(d) && Directory.GetFiles(d, "*.wav").Length > 0).ToArray();
+            if (sources.Length == 0)
             {
-                Console.WriteLine($"{source} に声がまだありません(飛ばします)。");
+                Console.WriteLine($"HerionImage/{name}Voice に声がまだありません(飛ばします)。");
                 continue;
             }
-            CopyHeroine(source, Path.Combine(soundsDir, v.Folder.Replace('/', Path.DirectorySeparatorChar)["sounds/".Length..]), v.HeroineId);
+            // ずんだもんの用意してもらった声は、保管フォルダ mahjong_zundamon_route/voice_app/ にも置く
+            if (v.HeroineId == "zundamon" && Directory.Exists(Path.Combine(repoRoot, "HerionImage", name, "voice")))
+            {
+                string store = Path.Combine(repoRoot, "mahjong_zundamon_route", "voice_app");
+                Directory.CreateDirectory(store);
+                foreach (string f in Directory.GetFiles(Path.Combine(repoRoot, "HerionImage", name, "voice"), "*.wav"))
+                    File.Copy(f, Path.Combine(store, Path.GetFileName(f)), overwrite: true);
+            }
+            CopyHeroine(sources, Path.Combine(soundsDir, v.Folder.Replace('/', Path.DirectorySeparatorChar)["sounds/".Length..]), v.HeroineId);
             if (!v.Ready) Console.WriteLine($"{v.HeroineId} の声を写しました。HeroineVoices.cs の声の枠に名前・クレジットを入れて Ready を true にすると、管理者画面で選べます。");
         }
     }
@@ -104,7 +115,7 @@ static class Voicevox
     /// 書き出しがいちばん長く一致するセリフにする(読み方をかなで入れ直したものも、途中まで一致すれば同じセリフ)。
     /// 同じセリフの声が 2 つ以上あるときは、番号の大きい方(あとで作った方)を使う。
     /// </summary>
-    private static void CopyHeroine(string sourceDir, string outDir, string heroineId)
+    private static void CopyHeroine(string[] sourceDirs, string outDir, string heroineId)
     {
         var heroine = Mahjong.Web.Game.HeroineCatalog.Find(heroineId) ?? throw new ArgumentException($"{heroineId} という女の子はいません。");
         var lines = new List<(string Text, string Id)> { (heroine.SelfIntro, "intro"), (heroine.SelectLine, "select") };
@@ -112,7 +123,8 @@ static class Voicevox
         if (heroine.LossLine is { } loss) lines.Add((loss, "loss"));
         lines.AddRange(heroine.ConfessionLines.Select((t, i) => (t, $"confession_{i + 1}")));
 
-        var files = Directory.GetFiles(sourceDir, "*.wav").OrderBy(f => Path.GetFileName(f), StringComparer.Ordinal).ToArray();
+        // 後ろのフォルダほど優先する(同じセリフの声があれば、後ろのフォルダの番号の大きい方を使う)
+        var files = sourceDirs.SelectMany(d => Directory.GetFiles(d, "*.wav").OrderBy(f => Path.GetFileName(f), StringComparer.Ordinal)).ToArray();
         // ファイルごとに、書き出しがいちばん長く一致するセリフを決める(読み方をかなで入れ直したもの、
         // 「はじめまして、つきしろ…」と「はじめまして、月城…」なども、途中まで一致すれば同じセリフとみなす)
         var matched = files

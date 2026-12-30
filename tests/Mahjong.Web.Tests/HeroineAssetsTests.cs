@@ -90,9 +90,15 @@ public class HeroineAssetsTests
         Assert.Equal(Heroine.MaxHearts, z.Reactions.Count);
         Assert.False(string.IsNullOrWhiteSpace(z.LossLine));
         // 「はんぶんこ」の前に、包みの中身のナレーションが入る
-        Assert.Contains("はんぶんこ", z.ConfessionLines[3]);
-        Assert.Equal("包みの中身は、ずんだ餅がふたつ。", z.ConfessionNarration(3));
+        Assert.Contains("はんぶんこ", z.ConfessionLines[5]);
+        Assert.Equal("包みの中身は、ずんだ餅がふたつ。", z.ConfessionNarration(5));
         Assert.Null(z.ConfessionNarration(0));
+        // 相棒認定の場面の挿絵は「相棒認定 画像とボイスの対応.txt」のとおり(地の文 2 つとセリフ 1 は絵 1、セリフ 2・3 は絵 2 …)
+        Assert.Equal(7, z.ConfessionLines.Count);
+        Assert.Equal(
+            ["zundamon_1", "zundamon_1", "zundamon_1", "zundamon_2", "zundamon_2", "zundamon_3", "zundamon_3", "zundamon_4", "zundamon_5"],
+            Enumerable.Range(0, z.ConfessionSceneCount).Select(i => Path.GetFileNameWithoutExtension(z.ConfessionPicture(i))));
+        Assert.Equal(7, z.SpecialCount);   // アルバムには場面の絵 5 枚と立ち絵 2 枚
         // ほかの子は今までどおり「告白」で、ゲストではない
         Assert.All(HeroineCatalog.All.Where(h => h.Id != "zundamon"), h => { Assert.False(h.IsGuest); Assert.Equal("告白", h.BondName); });
     }

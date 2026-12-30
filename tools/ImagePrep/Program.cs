@@ -250,10 +250,10 @@ static void SaveZundamonPictures(string root, string dst)
     string dir = Path.Combine(root, "stamp", "Zundamon", "元画像（吹き出し加工OK）");
     string assetDir = Path.Combine(root, "mahjong_zundamon_route", "images");
     Directory.CreateDirectory(assetDir);
-    void SaveBoth(Bitmap img, string relative)
+    void SaveBoth(Bitmap img, string relative, string? copyName = null)
     {
         string path = Path.Combine(dst, relative);
-        string copy = Path.Combine(assetDir, Path.GetFileName(relative));
+        string copy = Path.Combine(assetDir, copyName ?? Path.GetFileName(relative));
         using (img)
         {
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
@@ -281,6 +281,15 @@ static void SaveZundamonPictures(string root, string dst)
     }
     using (var mochi = new Bitmap(Path.Combine(dir, "zunmon035＿おいしいのだ.png")))
         SaveBoth(Standing(mochi, 1), Path.Combine("specials", "zundamon_1.jpg"));
+
+    // 相棒認定の場面の絵(HerionImage/Zundamon/zundamon_aibou_{1〜5}.png。1200×1200)。場面の挿絵(confession/zundamon_{番号})と、
+    // アルバムの特別な画像(specials/zundamon_{番号 + 2})の両方に使う。保管フォルダには zundamon_aibou_{番号}.jpg で 1 枚だけ置く
+    for (int n = 1; n <= 5; n++)
+    {
+        using var aibou = new Bitmap(Path.Combine(root, "HerionImage", "Zundamon", $"zundamon_aibou_{n}.png"));
+        SaveBoth(Resize(aibou, 700), Path.Combine("confession", $"zundamon_{n}.jpg"), $"zundamon_aibou_{n}.jpg");
+        Save(Resize(aibou, 700), Path.Combine(dst, "specials", $"zundamon_{n + 2}.jpg"));
+    }
 
     // 立ち絵を、ずんだ色の明るい背景(真ん中が明るい丸いグラデーションと、小さな光の粒)の真ん中に置く
     static Bitmap Standing(Bitmap art, int seed)
