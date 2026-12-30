@@ -217,7 +217,7 @@ else
                     <HeartMeter Hearts="Affection.GetHearts(heroine.Id)" />
                 </div>
             }
-            <button class="quit" @onclick="Play.Quit">@(mode == GameMode.Battle ? "退出" : "やめる")</button>
+            <button class="quit" @onclick="QuitPressed">@(mode == GameMode.Battle ? "退出" : "やめる")</button>
             @* 音楽: 効果音(掛け声・牌の音)と BGM をまとめて ON/OFF。くわしくは「詳細設定」で 1 つずつ切り替える *@
             <button class="quit music @(MusicOn ? "" : "off")" title="効果音と BGM をまとめて流す・止める" @onclick="ToggleMusicAsync">@(MusicOn ? "音楽 ON" : "音楽 OFF")</button>
             <button class="quit detail @(detailOpen ? "on" : "")" @onclick="() => detailOpen = !detailOpen">詳細設定</button>
@@ -550,6 +550,18 @@ else
                     <button class="primary" @onclick="Start">もう一度</button>
                     <button @onclick="Play.Quit">タイトルへ</button>
                 }
+            </div>
+        </div>
+    }
+    @if (quitConfirmOpen && mode == GameMode.Battle && Play.HasGame)
+    {
+        @* 対戦の「退出」は押し間違えると戻れないので、確かめてから部屋を出る *@
+        <div class="overlay quit-confirm">
+            <div class="dialog">
+                <h2>対局から退出しますか?</h2>
+                <p>退出すると、この対局には戻れません。残りは CPU が代わりに打ちます。</p>
+                <button class="primary" @onclick="() => quitConfirmOpen = false">キャンセル</button>
+                <button class="danger" @onclick="ConfirmQuit">退出する</button>
             </div>
         </div>
     }
@@ -970,6 +982,20 @@ else
     // ───── 対局画面の音楽・詳細設定 ─────
 
     private bool detailOpen;   // 「詳細設定」を開いているか
+    private bool quitConfirmOpen;   // 対戦の「退出」の確認を出しているか
+
+    /// <summary>「やめる」「退出」。対戦では確認してから部屋を出る(1 人で遊ぶときはすぐやめる)。</summary>
+    private void QuitPressed()
+    {
+        if (mode == GameMode.Battle) quitConfirmOpen = true;
+        else Play.Quit();
+    }
+
+    private void ConfirmQuit()
+    {
+        quitConfirmOpen = false;
+        Play.Quit();
+    }
 
     /// <summary>対局画面に BGM があるか(対局・計算画面のどちらかに曲を選んであれば)。</summary>
     private bool HasGameBgm => TrackOf(BgmScene.Game) is not null || TrackOf(BgmScene.Result) is not null;
@@ -1133,6 +1159,7 @@ else
             selectedId = null;
             riichiMode = false;
         }
+        if (!Play.HasGame) quitConfirmOpen = false;   // 対局が終わったら退出の確認も閉じる(次の対局で出てこないように)
         CheckHeart();
         PlayDiscardSoundIfNeeded();
         AutoPlayIfRequested();
