@@ -173,4 +173,17 @@ public class SecretTapsTests
         Assert.True(opened);
         Assert.False(taps.Tap(restart.AddMilliseconds(7 * 300)));   // 開いたら 0 から数える
     }
+
+    [Fact]
+    public void 新しい対局で数えを捨てたら_はじめから7回タップし直す()
+    {
+        var taps = new SecretTaps();
+        var t = new DateTime(2026, 1, 1, 12, 0, 0, DateTimeKind.Utc);
+        for (int i = 0; i < 4; i++) taps.Tap(t.AddMilliseconds(i * 200));
+        taps.Reset();
+        bool opened = false;
+        for (int i = 4; i < 10; i++) opened = taps.Tap(t.AddMilliseconds(i * 200));
+        Assert.False(opened);   // 捨てたあとの 6 回では開かない
+        Assert.True(taps.Tap(t.AddMilliseconds(10 * 200)));
+    }
 }

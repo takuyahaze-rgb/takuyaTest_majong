@@ -1736,6 +1736,8 @@ img.tile.wait-tile { width: 5cqh; }
 .detail-panel button.toggle.owner-stamp img { height: 8cqh; width: auto; display: block; }
 /* 対局中の合言葉の欄(ドラの枠のいちばん右の牌を 7 回タップしたときだけ出る) */
 .dora-secret { display: contents; }
+/* 速いタップを拡大の操作にしない(7 回タップを取りこぼさない) */
+.dora-secret img { touch-action: manipulation; }
 .owner-key-popup {
     position: absolute; left: 50%; top: 30cqh; translate: -50% 0; z-index: 40;
     padding: 2.4cqh 3cqh; border-radius: 1.6cqh; background: rgba(0, 0, 0, 0.9);

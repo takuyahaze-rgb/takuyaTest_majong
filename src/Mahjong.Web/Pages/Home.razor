@@ -207,8 +207,9 @@ else
                         var indicator = i < view.DoraIndicators.Count ? view.DoraIndicators[i] : (Tile?)null;
                         if (i == 4)
                         {
-                            @* いちばん右の牌をすばやく 7 回タップすると、管理者の合言葉を入れる欄が出る(見えない入口。ここで入れた合言葉は保存せず、終局まで) *@
-                            <span class="dora-secret" @onclick="DoraSecretTapped">
+                            @* いちばん右の牌をすばやく 7 回タップすると、管理者の合言葉を入れる欄が出る(見えない入口。ここで入れた合言葉は保存せず、終局まで)。
+                                タップは指が触れたとき(pointerdown)に数える: スマホで速くタップすると、ブラウザが 2 回目以降を拡大の操作とみなして click を出さないことがあるため *@
+                            <span class="dora-secret" @onpointerdown="DoraSecretTapped">
                                 <TileImage Tile="@indicator" CssClass="@("dora-tile" + (indicator is Tile it ? marks.SameClass(it) : ""))" Sparkle="@(indicator is not null)" />
                             </span>
                         }
@@ -812,6 +813,7 @@ else
     private string? stampPanel;                   // 開いているスタンプの一覧(text: 吹き出し、chara: キャラクタースタンプ、null: 閉じている)
     private Mahjong.Online.SeatStamp? localStamp; // 通常・ヒロインモードで自分が出したスタンプ(対戦ではサーバーから届く)
     private int localStampSerial;
+    private DateTime localStampUntil;   // 自分のスタンプを出しておく時刻(過ぎたら出さない。次の対局の画面で前のスタンプが浮かび直さないように)
     private DateTime stampReadyAt;                // 次にスタンプを出せる時刻(連打で画面を埋めないように)
     private IReadOnlySet<string> allowedStamps = new HashSet<string>();   // この URL で使えるキャラクタースタンプ(URL の stamps=)
     private bool textStampsByUrl = true;          // この URL で吹き出しのスタンプ(文字のスタンプ)を使えるか(URL の tstamp=0 で使えない)
@@ -855,7 +857,7 @@ else
 
     /// <summary>席に出ているスタンプ(対戦はサーバーが送る全員の分、ほかのモードは自分の分だけ)。</summary>
     private Mahjong.Online.SeatStamp? StampOf(int seat) =>
-        mode == GameMode.Battle ? (seat < Battle.SeatStamps.Count ? Battle.SeatStamps[seat] : null) : seat == 0 ? localStamp : null;
+        mode == GameMode.Battle ? (seat < Battle.SeatStamps.Count ? Battle.SeatStamps[seat] : null) : seat == 0 && DateTime.UtcNow < localStampUntil ? localStamp : null;
 
     private async Task SendStampAsync(Stamp stamp)
     {
@@ -868,6 +870,7 @@ else
         else
         {
             localStamp = new Mahjong.Online.SeatStamp(stamp.Id, ++localStampSerial);
+            localStampUntil = DateTime.UtcNow.AddMilliseconds(Stamps.ShowMs);
             // 声は描き直しを待たずに鳴らし始める(絵より声が遅れないように)
             stampVoiceSerial[0] = localStampSerial;
             if (Play.SoundOn && stamp.Voice is { } voicePath) Sounds.Play(voicePath);
@@ -913,6 +916,18 @@ else
     private bool ownerKeyOpen;        // 対局中の合言葉の欄を出しているか
     private string ownerKeyInput = "";
     private string? ownerKeyResult;   // ✓・×・確認中…など
+
+    private int ownerKeyGame;   // 合言葉の欄の状態を戻した対局(対戦の対局の数え)
+
+    /// <summary>7 回タップの数えと合言葉の欄を、はじめの状態に戻す(新しい対局・終局のとき)。</summary>
+    private void ResetOwnerKeyEntry()
+    {
+        doraTaps.Reset();
+        if (ownerKeyResult == "確認中…") return;   // 確かめている途中なら、欄は閉じずに結果を待つ
+        ownerKeyOpen = false;
+        ownerKeyInput = "";
+        ownerKeyResult = null;
+    }
 
     private void DoraSecretTapped()
     {
@@ -1592,7 +1607,14 @@ else
         // 対戦の部屋にいるときは、いま出すアイコンをサーバーに送る(変わったときだけ)
         if (mode == GameMode.Battle) _ = Battle.SyncIconAsync(MyIcon?.Id);
         // 対局中に入れた合言葉は、終局したら(対局をやめたら)忘れる
-        if (Battle.HasSessionKey && (Play.FinalResult is not null || !Play.HasGame)) _ = Battle.EndOwnerSessionAsync();
+        if (Battle.HasSessionKey && (Play.FinalResult is not null || !Play.HasGame))
+        {
+            if (ownerKeyOpen) _ = InvokeAsync(StateHasChanged);   // 開いていた欄を閉じた画面にする
+            ResetOwnerKeyEntry();   // 次の対局でも、はじめから 7 回タップすれば合言葉を入れ直せるように
+            _ = Battle.EndOwnerSessionAsync();
+        }
+        // 対戦で続けて対局したときなど、新しい対局が始まったら合言葉の欄の状態を戻す
+        if (Battle.GameCount != ownerKeyGame) { ownerKeyGame = Battle.GameCount; if (ownerKeyOpen) _ = InvokeAsync(StateHasChanged); ResetOwnerKeyEntry(); }
     }
 
     public void Dispose()
@@ -1631,6 +1653,8 @@ else
         // ボタンを押したときだけ全画面を試す(ブラウザは操作の直後にしか全画面を許さない。詳細設定で全画面表示を切っていれば試さない)
         if (fromUser && fullscreenOn) _ = EnterFullscreenAsync(showNotice: false);
         gameNumber++;   // 局の切り替わりの演出を作り直す(「もう一度」で前の対局の局を覚えたままにしない)
+        localStamp = null;   // 前の対局で出したスタンプを、新しい対局の画面で出し直さない
+        ResetOwnerKeyEntry();
         _ = Session.StartAsync(length, cpuLevels, seed, players);
     }
 

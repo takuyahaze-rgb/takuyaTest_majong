@@ -207,6 +207,9 @@ public sealed class SecretTaps
     private int _taps;
     private DateTime _last = DateTime.MinValue;
 
+    /// <summary>数えたタップを捨てる(新しい対局が始まったとき)。</summary>
+    public void Reset() { _taps = 0; _last = DateTime.MinValue; }
+
     public bool Tap(DateTime now)
     {
         _taps = now - _last <= MaxGap ? _taps + 1 : 1;
