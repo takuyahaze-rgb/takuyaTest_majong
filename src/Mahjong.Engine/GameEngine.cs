@@ -52,6 +52,10 @@ public sealed class GameEngine
             // 誰かの持ち点がマイナスになったら終了(トビ)
             if (s.Players.Any(p => p.Score < 0)) break;
 
+            // アガリやめ: 最後の局で親が和了して 1 位なら、連荘せずに終わる(雀魂と同じ。聴牌での連荘は続ける)
+            bool dealerWon = result.Wins.Any(w => w.Winner == s.Dealer);
+            if (roundIndex == lastRoundIndex && dealerWon && IsTop(s, s.Dealer)) break;
+
             bool childWon = result.Type is RoundEndType.Tsumo or RoundEndType.Ron && !result.DealerContinues;
             s.Honba = childWon ? 0 : s.Honba + 1;
             if (!result.DealerContinues) roundIndex++;
@@ -59,8 +63,7 @@ public sealed class GameEngine
         }
 
         // 残った供託は 1 位が受け取る
-        var ranking = Enumerable.Range(0, n)
-            .OrderByDescending(i => s.Players[i].Score).ThenBy(i => i).ToList();
+        var ranking = Ranking(s);
         s.Players[ranking[0]].Score += s.RiichiSticks * 1000;
         s.RiichiSticks = 0;
 
@@ -68,4 +71,10 @@ public sealed class GameEngine
         Events.Publish(new GameEnded(gameResult));
         return gameResult;
     }
+
+    /// <summary>順位(点数の高い順。同点なら起家に近い席が上)。</summary>
+    private static List<int> Ranking(GameState s) =>
+        Enumerable.Range(0, s.PlayerCount).OrderByDescending(i => s.Players[i].Score).ThenBy(i => i).ToList();
+
+    private static bool IsTop(GameState s, int seat) => Ranking(s)[0] == seat;
 }
