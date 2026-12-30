@@ -42,4 +42,15 @@ public class CreditsTests
         var e = Assert.Single(Credits.For(GameMode.Normal, VoiceSettings.Standard, VoiceSettings.Default, null));
         Assert.Equal("役の読み上げ", e.Usage);
     }
+
+    [Fact]
+    public void 玲奈を解放していなければ四国めたんは出さない()
+    {
+        var others = HeroineCatalog.All.Where(h => h.Id != "rena").ToArray();
+        Assert.DoesNotContain(Credits.For(GameMode.Heroine, VoiceSettings.Default, VoiceSettings.Default, DefaultHeroineVoices, others),
+            e => e.Credit.Contains("四国めたん"));
+        // 玲奈を解放していれば出す
+        Assert.Contains(Credits.For(GameMode.Heroine, VoiceSettings.Default, VoiceSettings.Default, DefaultHeroineVoices, [HeroineCatalog.Find("rena")!]),
+            e => e.Credit.Contains("四国めたん"));
+    }
 }

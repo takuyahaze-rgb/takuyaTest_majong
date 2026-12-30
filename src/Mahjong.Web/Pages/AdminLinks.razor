@@ -92,7 +92,7 @@
                         {
                             <details class="link-heroines">
                                 <summary>ヒロインの好感度・告白済み・声・告白BGM(この URL を開いた人)</summary>
-                                <HeroineUrlSettings Confessed="ShareLinks.ConfessedOf(l)" Hearts="ShareLinks.HeartsOf(l)" Voices="ShareLinks.HeroineVoicesOf(l)" Bgms="ShareLinks.LoveBgmsOf(l)" Disabled="@(busy || !Repo.HasToken)"
+                                <HeroineUrlSettings Unlocked="ShareLinks.HeroinesOf(l)" OnToggleUnlocked="id => ToggleHeroineAsync(l, id)" Confessed="ShareLinks.ConfessedOf(l)" Hearts="ShareLinks.HeartsOf(l)" Voices="ShareLinks.HeroineVoicesOf(l)" Bgms="ShareLinks.LoveBgmsOf(l)" Disabled="@(busy || !Repo.HasToken)"
                                                     OnToggleConfessed="id => ToggleConfessedAsync(l, id)" OnSetHearts="v => SetHeartsAsync(l, v)"
                                                     OnSetVoice="v => SetHeroineVoiceAsync(l, v)" OnSetBgm="v => SetLoveBgmAsync(l, v)" />
                             </details>
@@ -215,6 +215,15 @@
         }
     }
 
+    /// <summary>その URL で解放する(遊べる)女の子を付け外しする(最後の 1 人は外さない)。</summary>
+    private Task ToggleHeroineAsync(ShareLink link, string heroineId)
+    {
+        var ids = ShareLinks.HeroinesOf(link).ToHashSet();
+        if (!ids.Remove(heroineId)) ids.Add(heroineId);
+        if (ids.Count == 0) return Task.CompletedTask;
+        return ChangeAsync(list => list.SetHeroines(link.Id, ids), $"URL の解放する女の子を変える({link.Id})");
+    }
+
     /// <summary>その URL で告白済みにする女の子を付け外しする。</summary>
     private Task ToggleConfessedAsync(ShareLink link, string heroineId)
     {
@@ -321,6 +330,9 @@ ShareLink link, string memo)
     {
         var parts = new List<string> { string.Join("・", ShareLinks.ModesOf(link).Select(GameModes.DisplayName)) };
         if (ShareLinks.SeedOf(link) is { } seed) parts.Add($"シード {seed}");
+        // 解放する女の子(ヒロインモードがあって、全員ではないときだけ)
+        if (ShareLinks.ModesOf(link).Contains(GameMode.Heroine) && ShareLinks.HeroinesOf(link) is var unlocked && unlocked.Count < HeroineCatalog.All.Count)
+            parts.Add("解放 " + string.Join("・", unlocked.Select(id => HeroineCatalog.Find(id)?.Name)));
         var hearts = ShareLinks.HeartsOf(link);
         if (hearts.Count > 0) parts.Add("ハート " + string.Join("・", hearts.Select(kv => $"{HeroineCatalog.Find(kv.Key)?.Name} {kv.Value}")));
         var confessed = ShareLinks.ConfessedOf(link);

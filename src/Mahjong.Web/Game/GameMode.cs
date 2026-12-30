@@ -82,7 +82,8 @@ public static class GameModes
     public static string ShareUrl(string baseUri, IEnumerable<GameMode> modes, IReadOnlyList<Mahjong.AI.AiLevel>? cpuLevels = null, TableStyle? table = null,
         Mahjong.AI.AiLevel? autoLevel = null, int? seed = null, IEnumerable<string>? confessed = null,
         IReadOnlyDictionary<string, int>? hearts = null, VoiceStyle? voice = null, IReadOnlyDictionary<string, HeroineVoice>? heroineVoices = null,
-        VoiceStyle? yakuVoice = null, IReadOnlyDictionary<BgmScene, BgmTrack>? bgms = null, IReadOnlyDictionary<string, BgmTrack>? loveBgms = null)
+        VoiceStyle? yakuVoice = null, IReadOnlyDictionary<BgmScene, BgmTrack>? bgms = null, IReadOnlyDictionary<string, BgmTrack>? loveBgms = null,
+        IEnumerable<string>? heroines = null)
     {
         var set = modes.ToHashSet();
         var list = All.Where(set.Contains).ToList();
@@ -105,6 +106,8 @@ public static class GameModes
         }
         if (autoLevel is { } lv && lv != DefaultAutoLevel) query.Add($"autolv={(int)lv}");
         if (seed is { } s) query.Add($"seed={s}");
+        // 解放する(遊べる)女の子(ヒロインモードがあるときだけ。全員なら付けない)
+        if (list.Contains(GameMode.Heroine) && ToHeroinesQuery(heroines) is { Length: > 0 } hs) query.Add($"heroines={hs}");
         // 告白済みにする女の子(ヒロインモードがあるときだけ)
         if (list.Contains(GameMode.Heroine) && ToConfessedQuery(confessed) is { Length: > 0 } c) query.Add($"confessed={c}");
         // 好感度(ハートの数)を決める女の子(ヒロインモードがあるときだけ)
@@ -158,6 +161,27 @@ public static class GameModes
         return u.GetLeftPart(UriPartial.Path) + (parts.Count > 0 ? "?" + string.Join("&", parts) : "");
     }
 
+
+    /// <summary>
+    /// 解放する女の子を URL の heroines= の値にする(知っている子だけ、紹介の順)。全員・だれもいないときは空(付けない。全員遊べる)。
+    /// </summary>
+    public static string ToHeroinesQuery(IEnumerable<string>? heroineIds)
+    {
+        var set = (heroineIds ?? []).ToHashSet();
+        var list = HeroineCatalog.All.Where(h => set.Contains(h.Id)).ToList();
+        return list.Count == 0 || list.Count == HeroineCatalog.All.Count ? "" : string.Join(",", list.Select(h => h.Id));
+    }
+
+    /// <summary>
+    /// URL の heroines= の値から、遊べる女の子を読む(紹介の順)。無い・知らない ID だけなら全員
+    /// (解放を選べるようにする前に発行した URL も、今までどおり全員遊べる)。
+    /// </summary>
+    public static IReadOnlyList<Heroine> ParseHeroines(string? value)
+    {
+        var set = (value ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToHashSet();
+        var list = HeroineCatalog.All.Where(h => set.Contains(h.Id)).ToArray();
+        return list.Length > 0 ? list : HeroineCatalog.All;
+    }
 
     /// <summary>告白済みにする女の子を URL の confessed= の値にする(知っている子だけ、紹介の順に並べる)。</summary>
     public static string ToConfessedQuery(IEnumerable<string>? heroineIds)

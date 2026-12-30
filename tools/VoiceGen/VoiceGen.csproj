@@ -17,6 +17,7 @@
   <ItemGroup>
     <Compile Include="..\..\src\Mahjong.Web\Game\Heroine.cs" Link="Heroine.cs" />
     <Compile Include="..\..\src\Mahjong.Web\Game\YakuEffects.cs" Link="YakuEffects.cs" />
+    <Compile Include="..\..\src\Mahjong.Web\Game\HeroineVoices.cs" Link="HeroineVoices.cs" />
   </ItemGroup>
 
 </Project>

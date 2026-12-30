@@ -21,7 +21,7 @@
     <p class="sub">上から順に設定を選び、いちばん下で URL を発行して送ってください。遊ぶ人はこれらの設定を変えられません。</p>
 
     @{
-        string settingsUrl = GameModes.ShareUrl(Nav.BaseUri, modes, cpuLevels, table, autoLevel, Seed, confessed, hearts, voice, heroineVoices, yakuVoice, bgms, loveBgms);
+        string settingsUrl = GameModes.ShareUrl(Nav.BaseUri, modes, cpuLevels, table, autoLevel, Seed, confessed, hearts, voice, heroineVoices, yakuVoice, bgms, loveBgms, unlockedHeroines);
         bool hasCpu = modes.Any(m => m != GameMode.Battle);
         int step = 0;   // 見出しの番号
     }
@@ -190,15 +190,16 @@
     {
         <section class="mode-card admin-step">
             <h2><span class="step-no">@(++step)</span>ヒロイン</h2>
-            <p class="lead">女の子ごとに、この URL を開いた人の好感度・告白済み・声・告白BGM を決められます。どの端末で開いても同じになります。</p>
-            <HeroineUrlSettings Confessed="confessed" Hearts="hearts" Voices="heroineVoices" Bgms="loveBgms"
+            <p class="lead">女の子ごとに、この URL で遊べるか(解放)と、開いた人の好感度・告白済み・声・告白BGM を決められます。どの端末で開いても同じになります。</p>
+            <HeroineUrlSettings Unlocked="unlockedHeroines" OnToggleUnlocked="ToggleUnlocked" Confessed="confessed" Hearts="hearts" Voices="heroineVoices" Bgms="loveBgms"
                                 OnToggleConfessed="ToggleConfessed" OnSetHearts="SetUrlHearts" OnSetVoice="SetHeroineVoice" OnSetBgm="SetLoveBgm" />
             <details class="admin-help">
                 <summary>くわしい説明</summary>
                 <ul>
+                    <li><strong>🔓 解放</strong>: この URL で遊べる子です。解放していない子は、開始画面・アルバム・クレジットに出ません(1 人は解放しておく必要があります)。</li>
                     <li><strong>ハート</strong>: 開いたときに一度だけ入り、そのあとは遊んだ分だけ増えます(あとで URL 管理で数を変えると、次に開いたときにその数になります)。</li>
                     <li><strong>💌 告白済み</strong>: アルバムで特別な画像を見られます。外すと告白前に戻ります(その端末で実際に告白されていれば、告白済みのまま)。</li>
-                    <li><strong>声</strong>: 声を選べる子は、自己紹介・選んだとき・ハートが増えたとき・告白のセリフの声を変えられます。</li>
+                    <li><strong>声</strong>: 自己紹介・選んだとき・ハートが増えたとき・告白のセリフの声を変えられます。「(準備中)」の声は、オリジナルの音声を用意すると選べるようになります。</li>
                     <li><strong>告白BGM</strong>: 告白の場面で流す曲です。その子のフォルダ(BGM/LoveScene/…)の曲が並び、「＋ 全曲から選ぶ」でほかの曲も選べます。選ぶと試聴できます。最後まで流れたら最初から繰り返し、遊ぶ人は告白の場面の「BGM」ボタンで止められます。</li>
                     <li>ここは<strong>これから発行する URL</strong> の設定です。前に送った URL を変えるときは URL 管理画面で変えてください。</li>
                 </ul>
@@ -318,6 +319,15 @@
     }
 
     // URL を開いた人を告白済みにする女の子(最初はなし)
+    private readonly HashSet<string> unlockedHeroines = HeroineCatalog.All.Select(h => h.Id).ToHashSet();   // この URL で遊べる(解放した)女の子。最初は全員
+
+    /// <summary>解放を付け外しする(最後の 1 人は外さない)。</summary>
+    private void ToggleUnlocked(string heroineId)
+    {
+        if (unlockedHeroines.Contains(heroineId)) { if (unlockedHeroines.Count > 1) unlockedHeroines.Remove(heroineId); }
+        else unlockedHeroines.Add(heroineId);
+    }
+
     private readonly HashSet<string> confessed = [];
 
     // URL を開いた人の好感度を決める女の子と、そのハートの数(最初はどの子も決めない)

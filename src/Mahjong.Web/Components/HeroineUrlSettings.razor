@@ -7,7 +7,16 @@
     {
         var hh = h;   // ラムダ式で使うため写しておく
         int? hearts = Hearts.TryGetValue(hh.Id, out int n) ? n : null;
-        <div class="heroine-url-row">
+        bool unlocked = Unlocked is null || Unlocked.Contains(hh.Id);
+        <div class="heroine-url-row @(unlocked ? "" : "locked")">
+            @if (OnToggleUnlocked.HasDelegate)
+            {
+                @* 解放(この URL で遊べる子)。最後の 1 人は外せない *@
+                bool last = unlocked && Unlocked is not null && Unlocked.Count <= 1;
+                <button class="toggle small unlock @(unlocked ? "on" : "")" disabled="@(Disabled || last)"
+                        title="@(last ? "1 人は解放しておく必要があります" : "この URL で遊べる子にする")"
+                        @onclick="() => OnToggleUnlocked.InvokeAsync(hh.Id)">@(unlocked ? "🔓 解放" : "🔒 未解放")</button>
+            }
             <span class="name" style="color:@hh.Color">@hh.Name</span>
             <select value="@(hearts?.ToString() ?? "")" disabled="@Disabled" @onchange="e => OnSetHearts.InvokeAsync((hh.Id, ParseHearts(e.Value)))">
                 <option value="">ハート: 変えない</option>
@@ -18,9 +27,9 @@
             </select>
             <button class="toggle @(Confessed.Contains(hh.Id) ? "on" : "")" disabled="@Disabled"
                     @onclick="() => OnToggleConfessed.InvokeAsync(hh.Id)">💌 告白済み</button>
-            @if (HeroineVoices.For(hh.Id) is { Count: > 0 } voices)
+            @if (HeroineVoices.SlotsFor(hh.Id) is { Count: > 0 } voices)
             {
-                @* 声(標準か、ほかの声か) *@
+                @* 声(標準か、オリジナルの声か)。まだ音声を用意していない声は「準備中」で押せない *@
                 HeroineVoice? current = Voices.GetValueOrDefault(hh.Id);
                 <span class="voice-pick">
                     <button class="toggle small @(current is null ? "on" : "")" disabled="@Disabled"
@@ -28,8 +37,9 @@
                     @foreach (var v in voices)
                     {
                         var vv = v;   // ラムダ式で使うため写しておく
-                        <button class="toggle small @(current?.Id == vv.Id ? "on" : "")" disabled="@Disabled"
-                                @onclick="() => OnSetVoice.InvokeAsync((hh.Id, vv))">@vv.Name</button>
+                        <button class="toggle small @(current?.Id == vv.Id ? "on" : "")" disabled="@(Disabled || !vv.Ready)"
+                                title="@(vv.Ready ? null : "音声を用意したら選べるようになります")"
+                                @onclick="() => OnSetVoice.InvokeAsync((hh.Id, vv))">@vv.Name@(vv.Ready ? "" : "(準備中)")</button>
                     }
                 </span>
             }
@@ -64,6 +74,12 @@
     {
         if (!bgmShowAll.Remove(heroineId)) bgmShowAll.Add(heroineId);
     }
+
+    /// <summary>この URL で遊べる(解放した)女の子。null なら全員。</summary>
+    [Parameter] public IReadOnlyCollection<string>? Unlocked { get; set; }
+
+    /// <summary>解放を付け外しした(女の子の ID)。渡さなければ解放の欄を出さない。</summary>
+    [Parameter] public EventCallback<string> OnToggleUnlocked { get; set; }
 
     /// <summary>告白済みにする女の子。</summary>
     [Parameter] public IReadOnlyCollection<string> Confessed { get; set; } = [];

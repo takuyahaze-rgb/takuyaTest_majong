@@ -71,4 +71,21 @@ public class HeroineVoicesTests
                 Assert.True(File.Exists(Path.Combine(root, path)), $"{h.Name}の{v.Name}の声 {path} が無い");
         }
     }
+
+    [Fact]
+    public void どの子にもオリジナルの声の枠があり準備中の声は選べない()
+    {
+        // 管理者画面には全員の声の枠を出す(玲奈と同じように、音声ができたらすぐ選べるように)
+        Assert.All(HeroineCatalog.All, h => Assert.NotEmpty(HeroineVoices.SlotsFor(h.Id)));
+        foreach (var v in HeroineVoices.Slots.Where(v => !v.Ready))
+        {
+            // まだ音声の無い声は、選べる声にも既定の声にも入らず、URL で指定しても標準の声のまま
+            Assert.DoesNotContain(v, HeroineVoices.For(v.HeroineId));
+            Assert.Null(HeroineVoices.DefaultFor(v.HeroineId));
+            Assert.False(HeroineVoices.Parse($"{v.HeroineId}:{v.Id}").ContainsKey(v.HeroineId));
+            Assert.Null(v.Credit);
+        }
+        // 音声のある声はクレジットがある
+        Assert.All(HeroineVoices.All, v => Assert.False(string.IsNullOrEmpty(v.Credit)));
+    }
 }

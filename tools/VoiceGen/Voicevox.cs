@@ -1,6 +1,7 @@
 // VOICEVOX で作った声を、アプリで鳴らすファイルに写す。
 // - ずんだもん: 掛け声(mahjong_effects/voice)と役(mahjong_yaku_effects/voice)→ wwwroot/sounds/voices/zundamon/
-// - 四国めたん: 月城玲奈のセリフ(HerionImage/RenaVoice)→ wwwroot/sounds/voices/metan/rena/
+// - 女の子の声: HerionImage/{名前}Voice(月城玲奈は RenaVoice。四国めたん)→ HeroineVoices の声のフォルダ(玲奈は wwwroot/sounds/voices/metan/rena/)。
+//   ほかの子(MitsukiVoice・HiyoriVoice・MiuVoice)も、フォルダに声を置けば同じように写す(まだ無ければ飛ばす)
 // 元のファイルは素材フォルダのまま変えず、前後の無音を削って、アプリで使う名前を付けて書き出す。
 // 頭の無音(0.1〜0.4 秒)があると、演出の画像より声が遅れて聞こえ、役の掛け声は次の役に切り替わるときに途中で切れるため。
 //
@@ -45,7 +46,18 @@ static class Voicevox
         string outDir = Path.Combine(soundsDir, "voices", "zundamon");
         CopyAll(Path.Combine(repoRoot, "mahjong_effects", "voice"), outDir, Calls);
         CopyAll(Path.Combine(repoRoot, "mahjong_yaku_effects", "voice"), Path.Combine(outDir, "yaku"), Yaku);
-        CopyHeroine(Path.Combine(repoRoot, "HerionImage", "RenaVoice"), Path.Combine(soundsDir, "voices", "metan", "rena"), "rena");
+        // 女の子ごとのオリジナルの声(声の枠ごとに、HerionImage/{名前}Voice から写す)
+        foreach (var v in Mahjong.Web.Game.HeroineVoices.Slots)
+        {
+            string source = Path.Combine(repoRoot, "HerionImage", char.ToUpperInvariant(v.HeroineId[0]) + v.HeroineId[1..] + "Voice");
+            if (!Directory.Exists(source) || Directory.GetFiles(source, "*.wav").Length == 0)
+            {
+                Console.WriteLine($"{source} に声がまだありません(飛ばします)。");
+                continue;
+            }
+            CopyHeroine(source, Path.Combine(soundsDir, v.Folder.Replace('/', Path.DirectorySeparatorChar)["sounds/".Length..]), v.HeroineId);
+            if (!v.Ready) Console.WriteLine($"{v.HeroineId} の声を写しました。HeroineVoices.cs の声の枠に名前・クレジットを入れて Ready を true にすると、管理者画面で選べます。");
+        }
     }
 
     /// <summary>

@@ -9,7 +9,7 @@
 
         @* ヒロインごとのタブ *@
         <div class="album-tabs">
-            @foreach (var h in HeroineCatalog.All)
+            @foreach (var h in Heroines)
             {
                 bool unlocked = IsUnlocked(h);
                 <button class="album-tab @(h.Id == current.Id ? "on" : "")" style="--heroine-color:@h.Color" @onclick="() => current = h">
@@ -63,6 +63,9 @@
 
 @code {
     /// <summary>最初に開くヒロイン(開始画面で選んでいる子)。</summary>
+    /// <summary>タブに並べる女の子(管理者が URL の設定で解放した子。解放していない子は出さない)。</summary>
+    [Parameter] public IReadOnlyList<Heroine> Heroines { get; set; } = HeroineCatalog.All;
+
     [Parameter] public Heroine? Initial { get; set; }
 
     /// <summary>告白されて、特別な画像が見られる子か。</summary>
@@ -85,8 +88,8 @@
     protected override void OnInitialized()
     {
         // 選んでいる子のアルバムから開く。見られない子なら、見られる子を先に出す
-        current = Initial ?? HeroineCatalog.All[0];
-        if (!IsUnlocked(current)) current = HeroineCatalog.All.FirstOrDefault(IsUnlocked) ?? current;
+        current = Initial is { } i && Heroines.Contains(i) ? i : Heroines[0];
+        if (!IsUnlocked(current)) current = Heroines.FirstOrDefault(IsUnlocked) ?? current;
     }
 
     private void OpenViewer(int index)

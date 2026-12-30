@@ -96,7 +96,7 @@
                 <button class="sound-toggle" @onclick="() => albumOpen = true">📖 アルバム</button>
             </p>
             <div class="heroine-pick">
-                @foreach (var h in HeroineCatalog.All)
+                @foreach (var h in heroines)
                 {
                     <button class="heroine-card @(heroine?.Id == h.Id ? "on" : "")" style="--heroine-color:@h.Color" @onclick="() => OpenProfile(h)">
                         @if (Affection.IsConfessed(h.Id)) { <span class="confessed-badge" title="告白済み">💌</span> }
@@ -171,7 +171,7 @@
     }
     @if (albumOpen)
     {
-        <AlbumView Initial="heroine" IsUnlocked="h => Affection.IsConfessed(h.Id)" OnClose="() => albumOpen = false" OnReplay="ReplayConfession" />
+        <AlbumView Heroines="heroines" Initial="heroine" IsUnlocked="h => Affection.IsConfessed(h.Id)" OnClose="() => albumOpen = false" OnReplay="ReplayConfession" />
     }
     @if (confessing is not null)
     {
@@ -612,7 +612,7 @@ else
     }
     </div>
 }
-@if (linkChecked && linkError is null && !Play.HasGame && !choosingMode && Credits.For(mode, voice, yakuVoice, heroineVoices) is { Count: > 0 } credits)
+@if (linkChecked && linkError is null && !Play.HasGame && !choosingMode && Credits.For(mode, voice, yakuVoice, heroineVoices, heroines) is { Count: > 0 } credits)
 {
     @* 音声ソフトのクレジット(VOICEVOX の利用規約で表記が要る)。開始画面・待機画面の右下の小さなボタンから一覧を開く。
        いまのモードで使う声のものだけを出し(表記の要る声が無ければボタンも出さない)、対局中・モード選択画面では出さない *@
@@ -651,6 +651,11 @@ else
     private TableStyle table = TableSettings.Default;   // 雀卓の画像(URL の ?table=… で決まる)
     private VoiceStyle voice = VoiceSettings.Default;   // 掛け声の声(URL の設定 voice=… で決まる)
     private VoiceStyle yakuVoice = VoiceSettings.Default;   // 役の読み上げの声(URL の設定 yvoice=…。無ければ掛け声と同じ)
+    private IReadOnlyList<Heroine> heroines = HeroineCatalog.All;   // 遊べる女の子(URL の設定 heroines=…。管理者が解放した子。無ければ全員)
+
+    /// <summary>その ID の女の子(解放されていなければ null)。</summary>
+    private Heroine? Unlocked(string? id) => heroines.FirstOrDefault(h => h.Id == id);
+
     private IReadOnlyDictionary<string, HeroineVoice> heroineVoices = HeroineVoices.Parse(null);   // 標準以外の声を使う女の子(URL の設定 hvoice=…)
 
     /// <summary>その女の子の声(標準なら null)。</summary>
@@ -702,6 +707,7 @@ else
         voice = VoiceSettings.Parse(query["voice"]);   // 掛け声の声(管理者画面で選ぶ)
         yakuVoice = VoiceSettings.ParseYaku(query["yvoice"], voice);   // 役の読み上げの声(無ければ掛け声と同じ声)
         heroineVoices = HeroineVoices.Parse(query["hvoice"]);   // 女の子の声(管理者画面で選ぶ)
+        heroines = GameModes.ParseHeroines(query["heroines"]);   // 遊べる(管理者画面で解放した)女の子。無ければ全員
         bgms = BgmSettings.ParseAll(query);   // 場面ごとの BGM(管理者画面で選ぶ)
         loveBgms = LoveBgm.Parse(query[LoveBgm.Key]);   // 女の子ごとの告白の場面の BGM(管理者画面で選ぶ)
         await LoadBgmOnAsync();   // BGM を止めていたら、止めたまま
@@ -764,9 +770,10 @@ else
             // 管理者が URL の設定で決めた好感度を入れる(値が変わったときだけ。そのあとは遊んだ分増える)
             await Affection.ApplyUrlHeartsAsync(query["t"] ?? "", GameModes.ParseHearts(query["hearts"]));
             // 前回選んだ子を選んでおく(&heroine=ID でも指定できる)
-            heroine = HeroineCatalog.Find(query["heroine"]) ?? HeroineCatalog.Find(Affection.SelectedId);
+            // 解放されていない子は選ばない
+            heroine = Unlocked(query["heroine"]) ?? Unlocked(Affection.SelectedId);
             startBackground = HeroinePictures.Pick(HeroinePictures.Backgrounds);
-            if (query["start"] == "1") heroine ??= HeroineCatalog.All[0];
+            if (query["start"] == "1") heroine ??= heroines[0];
         }
 
         if (query["start"] == "1" && mode != GameMode.Battle && Session.Engine is null) StartGame(fromUser: false);

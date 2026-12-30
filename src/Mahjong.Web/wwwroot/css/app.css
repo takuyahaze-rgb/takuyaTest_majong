@@ -1198,6 +1198,9 @@ a.admin-nav { color: var(--accent); font-weight: bold; }
 .heroine-url-row .name { width: 7em; font-weight: bold; }
 .heroine-url-row select { font: inherit; padding: 4px 6px; border-radius: 6px; }
 .heroine-url-row .voice-pick { display: inline-flex; gap: 4px; flex-wrap: wrap; }
+/* 解放していない子の行は薄くする(設定はそのまま残す) */
+.heroine-url-row.locked > :not(.unlock) { opacity: 0.45; }
+.heroine-url-row button.unlock { min-width: 6.5em; }
 .link-list details.link-heroines summary { cursor: pointer; font-size: 0.85rem; opacity: 0.9; }
 /* 左上のボタンと題名が重ならないよう、ボタンがあるときは上を空ける */
 .start:has(> button.back-to-modes) { padding-top: 56px; }

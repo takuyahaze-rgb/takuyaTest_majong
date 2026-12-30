@@ -36,6 +36,10 @@ public sealed record ShareLinkList(IReadOnlyList<ShareLink> Links)
     public ShareLinkList SetQuery(string id, string query) =>
         new(Links.Select(l => l.Id == id ? l with { Query = query } : l).ToArray());
 
+    /// <summary>その URL で解放する(遊べる)女の子を変える(ほかの設定はそのまま)。</summary>
+    public ShareLinkList SetHeroines(string id, IEnumerable<string> heroineIds) =>
+        new(Links.Select(l => l.Id == id ? ShareLinks.WithHeroines(l, heroineIds) : l).ToArray());
+
     /// <summary>その URL で告白済みにする女の子を変える(ほかの設定はそのまま)。</summary>
     public ShareLinkList SetConfessed(string id, IEnumerable<string> heroineIds) =>
         new(Links.Select(l => l.Id == id ? ShareLinks.WithConfessed(l, heroineIds) : l).ToArray());
@@ -174,6 +178,14 @@ public static class ShareLinks
     /// <summary>設定の中のシード(無ければ null)。</summary>
     public static int? SeedOf(ShareLink link) =>
         int.TryParse(HttpUtility.ParseQueryString(link.Query)["seed"], out int s) ? s : null;
+
+    /// <summary>設定の中の、解放する(遊べる)女の子(heroines= が無ければ全員)。</summary>
+    public static IReadOnlyList<string> HeroinesOf(ShareLink link) =>
+        GameModes.ParseHeroines(HttpUtility.ParseQueryString(link.Query)["heroines"]).Select(h => h.Id).ToArray();
+
+    /// <summary>解放する女の子だけを変えた URL(全員なら heroines= を外す。ほかの設定は並びも含めてそのまま)。</summary>
+    public static ShareLink WithHeroines(ShareLink link, IEnumerable<string> heroineIds) =>
+        WithSetting(link, "heroines", GameModes.ToHeroinesQuery(heroineIds));
 
     /// <summary>設定の中の、告白済みにする女の子。</summary>
     public static IReadOnlyList<string> ConfessedOf(ShareLink link) =>

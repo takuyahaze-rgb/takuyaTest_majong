@@ -11,8 +11,12 @@ namespace Mahjong.Web.Game;
 /// 音声のフォルダ(wwwroot からの相対パス)。自己紹介 intro.wav・選んだとき select.wav・
 /// ハートが増えたときの一言 reaction_{1〜5}.wav・告白 confession_{1〜}.wav を置く。
 /// </param>
-/// <param name="Credit">画面に出すクレジット(音声ソフトの利用規約で表記が要る)。</param>
-public sealed record HeroineVoice(string Id, string Name, string HeroineId, string Folder, string Credit)
+/// <param name="Credit">画面に出すクレジット(音声ソフトの利用規約で表記が要る。要らない声・まだ用意していない声は null)。</param>
+/// <param name="Ready">
+/// 音声を用意してあるか。false の声は管理者画面に「準備中」として押せないボタンで出すだけで、URL でも選べない。
+/// 音声を用意したら、ファイルを HerionImage/{名前}Voice に置いて tools/VoiceGen -- --voicevox で写し、名前・クレジットを入れて true にする。
+/// </param>
+public sealed record HeroineVoice(string Id, string Name, string HeroineId, string Folder, string? Credit, bool Ready = true)
 {
     public string Intro => $"{Folder}/intro.wav";
 
@@ -27,16 +31,29 @@ public sealed record HeroineVoice(string Id, string Name, string HeroineId, stri
 
 public static class HeroineVoices
 {
-    /// <summary>選べる声(管理者画面に並べる順)。</summary>
-    public static readonly IReadOnlyList<HeroineVoice> All =
+    /// <summary>
+    /// 声の一覧(管理者画面に並べる順。まだ用意していない声 Ready = false も入る)。
+    /// どの女の子にもオリジナルの声の枠を 1 つずつ置いておき、音声ができたらすぐ差し替えられるようにする。
+    /// </summary>
+    public static readonly IReadOnlyList<HeroineVoice> Slots =
     [
         // HerionImage/RenaVoice の音声(VOICEVOX の四国めたん あまあま)。利用規約により「VOICEVOX:四国めたん」と表記する。
         // 元のファイルは tools/VoiceGen -- --voicevox で前後の無音を削って写す
         new("metan", "四国めたん", "rena", "sounds/voices/metan/rena", "VOICEVOX:四国めたん"),
+        // まだ音声の無い子のオリジナルの声の枠。音声ができたら、名前(声の名前)・クレジットを入れて Ready を true にする(フォルダ名は変えてもよい)
+        new("original", "オリジナル", "mitsuki", "sounds/voices/original/mitsuki", null, Ready: false),
+        new("original", "オリジナル", "hiyori", "sounds/voices/original/hiyori", null, Ready: false),
+        new("original", "オリジナル", "miu", "sounds/voices/original/miu", null, Ready: false),
     ];
 
-    /// <summary>その女の子で選べる声(標準の声は入らない)。</summary>
+    /// <summary>選べる声(音声を用意してある声だけ)。</summary>
+    public static IReadOnlyList<HeroineVoice> All => Slots.Where(v => v.Ready).ToArray();
+
+    /// <summary>その女の子で選べる声(音声を用意してある声だけ。標準の声は入らない)。</summary>
     public static IReadOnlyList<HeroineVoice> For(string heroineId) => All.Where(v => v.HeroineId == heroineId).ToArray();
+
+    /// <summary>その女の子の声の枠(管理者画面に出す。まだ用意していない声も入る)。</summary>
+    public static IReadOnlyList<HeroineVoice> SlotsFor(string heroineId) => Slots.Where(v => v.HeroineId == heroineId).ToArray();
 
     /// <summary>標準の声を選んだことを URL に書くときの名前(rena:standard)。</summary>
     public const string StandardId = "standard";
