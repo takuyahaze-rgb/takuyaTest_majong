@@ -133,7 +133,7 @@ public sealed class BattleRoom
         lock (_lock)
         {
             Touch();
-            name = CleanName(name);
+            name = UniqueNameLocked(CleanName(name), playerId);
             var existing = _members.FirstOrDefault(m => m.PlayerId == playerId);
             if (existing is not null)
             {
@@ -267,7 +267,10 @@ public sealed class BattleRoom
                 else
                 {
                     agents[seat] = new RoomCpuAgent(_factory.Create(Settings.CpuLevelOf(seat), _seed + seat), this);
-                    _seatNames[seat] = $"CPU{++cpuNumber}";
+                    string cpuName;
+                    do cpuName = $"CPU{++cpuNumber}";
+                    while (_members.Any(m => m.Name == cpuName));   // 「CPU1」という名前の人がいても見分けられるように
+                    _seatNames[seat] = cpuName;
                 }
             }
             _engine = new GameEngine(agents, _seed, Settings.CreateRules(), _calculator);
@@ -598,6 +601,23 @@ public sealed class BattleRoom
         name = (name ?? "").Trim();
         if (name.Length == 0) name = "ゲスト";
         return name.Length > MaxNameLength ? name[..MaxNameLength] : name;
+    }
+
+    /// <summary>
+    /// ほかの人と同じ名前なら、後ろに 2、3… を付けて見分けられるようにする(「ゲスト」「ゲスト2」)。
+    /// 長さの上限を超えるときは、元の名前の後ろを削って数字を付ける。
+    /// </summary>
+    private string UniqueNameLocked(string name, string playerId)
+    {
+        var taken = _members.Where(m => m.PlayerId != playerId && !m.HasLeft).Select(m => m.Name).ToHashSet();
+        if (!taken.Contains(name)) return name;
+        for (int i = 2; ; i++)
+        {
+            var suffix = i.ToString();
+            var baseName = name.Length + suffix.Length > MaxNameLength ? name[..(MaxNameLength - suffix.Length)] : name;
+            var candidate = baseName + suffix;
+            if (!taken.Contains(candidate)) return candidate;
+        }
     }
 
     public static string MeldName(MeldType t) => t switch

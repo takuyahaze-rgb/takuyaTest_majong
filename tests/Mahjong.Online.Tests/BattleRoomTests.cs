@@ -91,6 +91,39 @@ public class BattleRoomTests
     }
 
     [Fact]
+    public void 同じ名前の人には後ろに番号が付く()
+    {
+        var (room, _) = NewRoom();
+        room.Join("a", "");
+        room.Join("b", "ゲスト");
+        room.Join("c", "  ");
+        room.Join("d", "ゲスト2");
+        Assert.Equal(["ゲスト", "ゲスト2", "ゲスト3", "ゲスト22"], room.StateFor("a")!.Seats.Select(s => s.Name).ToList());
+
+        // つなぎ直しても番号は変わらない
+        room.Join("b", "ゲスト");
+        Assert.Equal("ゲスト2", room.StateFor("b")!.Seats[1].Name);
+
+        // 12 文字の名前は、後ろを削って番号を付ける
+        room.Leave("c");
+        room.Leave("d");
+        room.Join("e", "あいうえおかきくけこさし");
+        room.Join("f", "あいうえおかきくけこさし");
+        Assert.Equal("あいうえおかきくけこさし", room.StateFor("e")!.Seats[2].Name);
+        Assert.Equal("あいうえおかきくけこさ2", room.StateFor("f")!.Seats[3].Name);
+    }
+
+    [Fact]
+    public void CPU1という名前の人がいてもCPUの名前と重ならない()
+    {
+        var (room, sender) = NewRoom();
+        room.Join("a", "CPU1");
+        Assert.True(room.Start("a", seed: 1));
+        Assert.Equal(["CPU1", "CPU2", "CPU3", "CPU4"], sender.Snapshots["a"].SeatNames);
+        room.Close();
+    }
+
+    [Fact]
     public void 五人目は入れない()
     {
         var (room, _) = NewRoom();
