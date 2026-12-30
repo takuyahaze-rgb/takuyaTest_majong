@@ -30,7 +30,8 @@ internal sealed class FakeSender : IBattleSender
 
     public void SendSnapshot(string playerId, BattleSnapshot s)
     {
-        Snapshots[playerId] = s;
+        // 別々のスレッドから送った画面は届く順が入れ替わることがあるので、ブラウザと同じく番号の新しい画面だけを覚える
+        Snapshots.AddOrUpdate(playerId, s, (_, old) => s.Version >= old.Version ? s : old);
         SnapshotCounts.AddOrUpdate(playerId, 1, (_, n) => n + 1);
         if (s.View?.Players[0].KitaCount > 0) OwnKitaSeen[playerId] = true;
         if (RecordJson) Json.Enqueue(JsonSerializer.Serialize(s, BattleJson.Options));
