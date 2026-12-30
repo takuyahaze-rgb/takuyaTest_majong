@@ -211,7 +211,7 @@
         }
     }
 
-    private async Task ConnectAsync() => await Client.ConnectAsync(ServerUrl);
+    private async Task ConnectAsync() => await Client.ReconnectAsync(ServerUrl);   // 部屋にいたなら入り直す
 
     private Task CreateAsync() => RunAsync(Client.CreateRoomAsync);
 

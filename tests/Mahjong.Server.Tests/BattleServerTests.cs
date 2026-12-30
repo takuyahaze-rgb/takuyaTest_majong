@@ -153,6 +153,33 @@ public class BattleServerTests : IClassFixture<BattleServerTests.Server>
     }
 
     [Fact]
+    public async Task 接続が切れたあと_もう一度つなぐと同じ席に戻る()
+    {
+        var a = await ConnectAsync("A");
+        var b = await ConnectAsync("B");
+        Assert.True(await a.CreateRoomAsync());
+        Assert.True(await b.JoinAsync(a.Room!.Code));
+        await a.UpdateSettingsAsync(a.Room.Settings with { TimeLimitSeconds = 0 });
+        await WaitUntilAsync(() => b.Room?.Settings.TimeLimitSeconds == 0, 10_000);
+        Assert.True(await a.StartGameAsync(seed: 5));
+        await WaitUntilAsync(() => a.Turn is not null && b.HasGame, 10_000);
+
+        // 自動のつなぎ直しもあきらめるほど長く切れた(スマホを閉じていた など)
+        // (接続を止めると、自動ではつなぎ直さず、つなぎ直しをあきらめたときと同じく Failed になる)
+        var hub = (Microsoft.AspNetCore.SignalR.Client.HubConnection)typeof(BattleClient)
+            .GetField("_hub", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.GetValue(b)!;
+        await hub.StopAsync();
+        await WaitUntilAsync(() => b.Connection == BattleConnection.Failed, 10_000);
+        await WaitUntilAsync(() => a.Room!.Seats[1].IsConnected == false, 10_000);   // サーバーも切れたと分かった
+
+        Assert.True(await b.ReconnectAsync(_server.Server.BaseAddress.ToString()));
+        Assert.Equal(BattleConnection.Connected, b.Connection);
+        await WaitUntilAsync(() => a.Room!.Seats[1].IsConnected, 10_000);   // 同じ席(席 1)に戻った
+        Assert.Equal(1, b.Room!.YourSeat);
+        await WaitUntilAsync(() => b.HasGame && b.IsRunning, 5_000);
+    }
+
+    [Fact]
     public async Task 無い部屋には入れない()
     {
         var c = await ConnectAsync("C");

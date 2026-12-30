@@ -133,6 +133,16 @@ public sealed class BattleClient(IKeyValueStorage storage) : IGameSession, IAsyn
         return false;
     }
 
+    /// <summary>
+    /// 切れた接続をつなぎ直し、入っていた部屋(対局中なら同じ席)に戻る。自動のつなぎ直しをあきらめたあと
+    /// (スマホを長く閉じていた など)に「もう一度つなぐ」で呼ぶ。サーバーは切れた人を部屋から出したり CPU に任せたりしているので、入り直す。
+    /// </summary>
+    public async Task<bool> ReconnectAsync(string serverUrl)
+    {
+        if (!await ConnectAsync(serverUrl)) return false;
+        return Room is not { } room || await JoinAsync(room.Code);
+    }
+
     public async Task SaveNameAsync()
     {
         Name = RoomName(Name);

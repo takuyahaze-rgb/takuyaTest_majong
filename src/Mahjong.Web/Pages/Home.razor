@@ -254,6 +254,19 @@ else
             {
                 <div class="notice" @onclick="() => notice = null">@notice</div>
             }
+            @if (mode == GameMode.Battle && Battle.Connection == BattleConnection.Reconnecting)
+            {
+                @* 対戦で通信が切れた(その間は CPU が代わりに打つ)。自動でつなぎ直すと同じ席に戻る *@
+                <div class="notice connection-notice">通信が切れました。つなぎ直しています…</div>
+            }
+            else if (mode == GameMode.Battle && Battle.Connection == BattleConnection.Failed)
+            {
+                @* 自動のつなぎ直しをあきらめた(スマホを長く閉じていた など)。押すとつなぎ直して同じ席に戻る *@
+                <div class="notice connection-notice">
+                    @(Battle.Message ?? "サーバーとの接続が切れました。")
+                    <button class="primary" @onclick="() => Battle.ReconnectAsync(battleServerUrl)">もう一度つなぐ</button>
+                </div>
+            }
 
             @* ───── 他家の手牌(裏向き)と副露。席ごとに回転させ、画面の上下の真ん中を中心に置く ───── *@
             @for (int seat = 1; seat < n; seat++)

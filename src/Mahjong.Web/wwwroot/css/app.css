@@ -1413,3 +1413,12 @@ details.admin-help li { margin: 3px 0; }
 }
 :root:fullscreen .my-area.kita-row { --hand-w: min(15cqh, calc((100cqw - 16cqh - 1.4cqh * var(--kita) - 10cqw) / (14 + 0.55 * var(--kita)))); }
 :root:-webkit-full-screen .my-area.kita-row { --hand-w: min(15cqh, calc((100cqw - 16cqh - 1.4cqh * var(--kita) - 10cqw) / (14 + 0.55 * var(--kita)))); }
+
+/* 対戦で通信が切れたときの案内(対局画面の上に出す) */
+.notice.connection-notice {
+    display: flex;
+    align-items: center;
+    gap: 1.6cqh;
+    z-index: 30;
+}
+.notice.connection-notice button { font-size: 2.2cqh; padding: 0.8cqh 2cqh; }
