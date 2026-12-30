@@ -94,6 +94,33 @@ public sealed record Heroine
     /// <summary>告白の場面の絵。</summary>
     public string ConfessionImage => Specials[0];
 
+    /// <summary>
+    /// 告白の前の地の文を、何回に分けて出すか(タップで次へ)。null なら <see cref="ConfessionIntro"/> を 1 回で出す。
+    /// 場面ごとに挿絵を変える子は、挿絵に合わせて分ける。
+    /// </summary>
+    public IReadOnlyList<string>? ConfessionIntroParts { get; init; }
+
+    /// <summary>告白の前の地の文(タップで 1 つずつ出す)。</summary>
+    public IReadOnlyList<string> ConfessionIntroSteps => ConfessionIntroParts ?? [ConfessionIntro];
+
+    /// <summary>
+    /// 告白の場面の挿絵の番号(地の文・セリフの順に 1 場面 1 枚。images/heroine/confession/{Id}_{番号}.jpg)。
+    /// null なら、どの場面も <see cref="ConfessionImage"/>。画像は tools/ImagePrep で HerionImage/Nichijou/LoveSence_{名前} から作る。
+    /// </summary>
+    public IReadOnlyList<int>? ConfessionSceneNumbers { get; init; }
+
+    /// <summary>告白の場面の数(地の文 + セリフ)。</summary>
+    public int ConfessionSceneCount => ConfessionIntroSteps.Count + ConfessionLines.Count;
+
+    /// <summary>告白の <paramref name="scene"/> 番目(0 から。地の文・セリフの順)の場面の挿絵。範囲の外は一番近い場面の絵。</summary>
+    public string ConfessionPicture(int scene) => ConfessionSceneNumbers is { Count: > 0 } nums
+        ? $"images/heroine/confession/{Id}_{nums[Math.Clamp(scene, 0, nums.Count - 1)]}.jpg"
+        : ConfessionImage;
+
+    /// <summary>告白の場面で使う挿絵(重なりなし)。</summary>
+    public IReadOnlyList<string> ConfessionPictures =>
+        Enumerable.Range(0, ConfessionSceneCount).Select(ConfessionPicture).Distinct().ToArray();
+
     /// <summary>告白セリフ <paramref name="index"/> 行目(0 から)の音声のパス。</summary>
     public string ConfessionVoice(int index) => $"sounds/confession/{Id}_{index + 1}.wav";
 }
@@ -142,6 +169,11 @@ public static class HeroineCatalog
                 "先輩の隣は、ずーっと私の席ですからね? 予約済みです♡",
             ],
             ConfessionIntro = "対局のあと、玲奈に「ちょっとだけ、いいですか?」と袖を引かれた。いつもの余裕たっぷりの笑顔が、今日はなんだかぎこちない。",
+            ConfessionIntroParts =
+            [
+                "対局のあと、玲奈に「ちょっとだけ、いいですか?」と袖を引かれた。",
+                "いつもの余裕たっぷりの笑顔が、今日はなんだかぎこちない。",
+            ],
             ConfessionLines =
             [
                 "ねぇ、先輩。今日はちょっとだけ……真面目な話、してもいいですか?",
@@ -149,7 +181,10 @@ public static class HeroineCatalog
                 "……もう、こっち見ないでください。余裕ないの、バレちゃうじゃないですか。",
                 "先輩のことが、好きです。……これからは、ほかの子によそ見しちゃ、だめですよ?",
             ],
-            SpecialNumbers = [1, 2, 3, 4, 5, 6, 7],
+            // 地の文 2 つ・セリフ 4 つの挿絵(1 つ目のセリフは、前の場面の絵のまま)。吹き出しのない LoveSence_Rena の絵を使う
+            ConfessionSceneNumbers = [14, 15, 15, 16, 17, 18],
+            // 8〜18 は「rena、六つの表情」「renaの告白コラージュ」から切り出した絵(アルバム用は吹き出し入り)
+            SpecialNumbers = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18],
         },
         new()
         {

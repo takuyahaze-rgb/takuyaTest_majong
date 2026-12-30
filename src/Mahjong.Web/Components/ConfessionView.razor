@@ -8,7 +8,8 @@
 @implements IDisposable
 
 <div class="confession" style="--heroine-color:@Heroine.Color" @onclick="Next">
-    <img class="confession-picture" src="@Heroine.ConfessionImage" alt="" draggable="false" />
+    @* 場面ごとの挿絵。絵が変わったら、ふわっと切り替える *@
+    <img class="confession-picture" @key="Picture" src="@Picture" alt="" draggable="false" />
     @if (Corner is not null)
     {
         @* 右上のボタン(BGM の ON/OFF)。押してもセリフは進めない *@
@@ -21,9 +22,9 @@
     @if (step < 0)
     {
         @* 呼び出された場面の地の文 *@
-        <div class="confession-box narration" @key="@("intro")">
+        <div class="confession-box narration" @key="@("intro" + step)">
             @AutoToggle
-            <p>@Heroine.ConfessionIntro</p>
+            <p>@Heroine.ConfessionIntroSteps[IntroCount + step]</p>
             <span class="next-mark">▼ タップ</span>
         </div>
     }
@@ -42,7 +43,7 @@
         <div class="confession-reward" @onclick:stopPropagation="true">
             <h2>💌 特別な画像を手に入れた!</h2>
             <p>@Heroine.Name との思い出が @Heroine.Specials.Count 枚、アルバムに追加されました。</p>
-            <div class="reward-thumbs">
+            <div class="reward-thumbs @(Heroine.Specials.Count > 8 ? "many" : "")">
                 @foreach (var src in Heroine.Specials)
                 {
                     <img src="@src" alt="" draggable="false" />
@@ -70,7 +71,15 @@
     /// <summary>最後のボタンを押したとき。</summary>
     [Parameter] public EventCallback OnFinished { get; set; }
 
-    private int step = -1;   // -1: 地の文, 0〜: セリフ, セリフ数: ご褒美
+    private int step;   // マイナス: 地の文(-地の文の数 から), 0〜: セリフ, セリフ数: ご褒美
+
+    /// <summary>地の文の数(タップで 1 つずつ出す)。</summary>
+    private int IntroCount => Heroine.ConfessionIntroSteps.Count;
+
+    /// <summary>今の場面の挿絵(ご褒美の画面では最後の場面の絵)。</summary>
+    private string Picture => Heroine.ConfessionPicture(IntroCount + step);
+
+    protected override void OnInitialized() => step = -IntroCount;
 
     private void Next()
     {
@@ -134,7 +143,7 @@
     {
         if (step >= Heroine.ConfessionLines.Count) return;
         bool voice = SoundOn && step >= 0;
-        int length = step < 0 ? Heroine.ConfessionIntro.Length : Heroine.ConfessionLines[step].Length;
+        int length = step < 0 ? Heroine.ConfessionIntroSteps[IntroCount + step].Length : Heroine.ConfessionLines[step].Length;
         _ = AdvanceLaterAsync(step, voice ? 4000 + length * 250 : 1800 + length * 120);
     }
 

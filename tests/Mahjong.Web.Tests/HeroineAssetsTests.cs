@@ -22,6 +22,7 @@ public class HeroineAssetsTests
         foreach (var h in HeroineCatalog.All)
         {
             foreach (var p in h.Specials) data.Add(p);
+            foreach (var p in h.ConfessionPictures.Except(h.Specials)) data.Add(p);
             for (int i = 0; i < h.ConfessionLines.Count; i++) data.Add(h.ConfessionVoice(i));
             data.Add(h.IntroVoice);
             data.Add(h.SelectVoice);
@@ -48,6 +49,25 @@ public class HeroineAssetsTests
             Assert.True(h.SpecialCount >= 1);
             Assert.Equal(h.Specials[0], h.ConfessionImage);
         });
+
+    [Fact]
+    public void 告白の挿絵は場面の数だけ決めてある() =>
+        Assert.All(HeroineCatalog.All, h =>
+        {
+            if (h.ConfessionSceneNumbers is { } nums) Assert.Equal(h.ConfessionSceneCount, nums.Count);
+            if (h.ConfessionIntroParts is { } parts)
+                Assert.Equal(h.ConfessionIntro, string.Concat(parts));   // 分けても全文は変えない
+        });
+
+    [Fact]
+    public void 玲奈の告白は場面ごとに挿絵が変わる()
+    {
+        var rena = HeroineCatalog.All.Single(h => h.Id == "rena");
+        Assert.Equal(
+            ["rena_14", "rena_15", "rena_15", "rena_16", "rena_17", "rena_18"],
+            Enumerable.Range(0, rena.ConfessionSceneCount).Select(i => Path.GetFileNameWithoutExtension(rena.ConfessionPicture(i))));
+        Assert.Equal(18, rena.SpecialCount);   // アルバムには 8〜18 も入る
+    }
 
     [Fact]
     public void 全員に紹介画面のプロフィールとセリフがある() =>

@@ -89,6 +89,29 @@ foreach (var group in specials.GroupBy(s => s.File))
     }
 }
 
+// 切り分け済みでもらった特別画像(HerionImage/Nichijou/split_rena_8〜18.png): 分割せずに横 700 の JPEG にする
+foreach (int n in Enumerable.Range(8, 11))
+{
+    using var part = new Bitmap(Path.Combine(nichijou, $"split_rena_{n}.png"));
+    Save(Resize(part, Math.Min(700, part.Width)), Path.Combine(dst, "specials", $"rena_{n}.jpg"));
+}
+
+// ───── 告白シーンの挿絵: HerionImage/Nichijou/LoveSence_{ID}/split_{ID}_{番号}.png(吹き出しのない絵)─────
+// 場面ごとにどの番号を出すかは Heroine.ConfessionSceneNumbers で決める
+(string Name, int[] Numbers)[] confessionScenes =
+[
+    ("rena", [14, 15, 16, 17, 18]),
+];
+foreach (var (name, numbers) in confessionScenes)
+{
+    string dir = Path.Combine(nichijou, $"LoveSence_{char.ToUpperInvariant(name[0])}{name[1..]}");
+    foreach (int n in numbers)
+    {
+        using var part = new Bitmap(Path.Combine(dir, $"split_{name}_{n}.png"));
+        Save(Resize(part, Math.Min(700, part.Width)), Path.Combine(dst, "confession", $"{name}_{n}.jpg"));
+    }
+}
+
 // ───── ご褒美の絵(好感度が上がったときに 1 枚ランダムに出す) ─────
 // 「桜灯りの四人、夕暮れの思い出」は 2×3 の 6 コマなので、コマごとに分割して 1 枚ずつご褒美の絵にする。
 // 分割した原寸(623×414)の PNG を HerionImage/Hatsuhinode/split_memories_{番号}.png に保存し、アプリ用には JPEG にする。
