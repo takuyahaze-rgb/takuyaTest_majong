@@ -343,16 +343,16 @@ else
             {
                 if (StampOf(seat) is { } shown && Stamps.Find(shown.Id) is { } stamp)
                 {
-                    <img @key="shown.Serial" class="seat-stamp pos-@SeatLayout.Position(seat, n)" src="@stamp.Image" alt="@stamp.Text" draggable="false" />
+                    <img @key="shown.Serial" class="seat-stamp @(stamp.IsCharacter ? "chara" : "") pos-@SeatLayout.Position(seat, n)" src="@stamp.Image" alt="@stamp.Text" draggable="false" />
                 }
             }
             <button class="stamp-btn @(stampOpen ? "on" : "")" disabled="@StampCoolingDown" title="スタンプ" @onclick="() => stampOpen = !stampOpen">💬</button>
             @if (stampOpen)
             {
-                <div class="stamp-palette">
-                    @foreach (var s in Stamps.All)
+                <div class="stamp-palette @(StampPalette.Count > 8 ? "wide" : "")">
+                    @foreach (var s in StampPalette)
                     {
-                        <button class="stamp-pick" title="@s.Text" @onclick="() => SendStampAsync(s)"><img src="@s.Image" alt="@s.Text" draggable="false" /></button>
+                        <button class="stamp-pick @(s.IsCharacter ? "chara" : "")" title="@s.Text" @onclick="() => SendStampAsync(s)"><img src="@s.Image" alt="@s.Text" draggable="false" /></button>
                     }
                 </div>
             }
@@ -656,7 +656,7 @@ else
     }
     </div>
 }
-@if (linkChecked && linkError is null && !Play.HasGame && !choosingMode && Credits.For(mode, voice, yakuVoice, heroineVoices, heroines) is { Count: > 0 } credits)
+@if (linkChecked && linkError is null && !Play.HasGame && !choosingMode && Credits.For(mode, voice, yakuVoice, heroineVoices, heroines, allowedStamps) is { Count: > 0 } credits)
 {
     @* 音声ソフトのクレジット(VOICEVOX の利用規約で表記が要る)。開始画面・待機画面の右下の小さなボタンから一覧を開く。
        いまのモードで使う声のものだけを出し(表記の要る声が無ければボタンも出さない)、対局中・モード選択画面では出さない *@
@@ -702,6 +702,22 @@ else
     private Mahjong.Online.SeatStamp? localStamp; // 通常・ヒロインモードで自分が出したスタンプ(対戦ではサーバーから届く)
     private int localStampSerial;
     private DateTime stampReadyAt;                // 次にスタンプを出せる時刻(連打で画面を埋めないように)
+    private IReadOnlySet<string> allowedStamps = new HashSet<string>();   // この URL で使えるキャラクタースタンプ(URL の stamps=)
+    private readonly int[] stampVoiceSerial = [0, 0, 0, 0];   // 席ごとに、声を鳴らしたスタンプの番号(同じスタンプで二度鳴らさない)
+
+    private IReadOnlyList<Stamp> StampPalette => Stamps.Palette(allowedStamps);
+
+    /// <summary>新しく出たキャラクタースタンプの声を鳴らす(描き直したあとに呼ぶ。対戦ではほかの人が出したものも)。</summary>
+    private void PlayStampVoices()
+    {
+        if (Play.View is null) return;
+        for (int seat = 0; seat < Math.Min(4, Play.View.Players.Count); seat++)
+        {
+            if (StampOf(seat) is not { } shown || shown.Serial == stampVoiceSerial[seat]) continue;
+            stampVoiceSerial[seat] = shown.Serial;
+            if (Play.SoundOn && Stamps.Find(shown.Id)?.Voice is { } voicePath) Sounds.Play(voicePath);
+        }
+    }
 
     private bool StampCoolingDown => DateTime.UtcNow < stampReadyAt;
 
@@ -788,6 +804,7 @@ else
         Affection.SetGranted(GameModes.ParseConfessed(query["confessed"]));
         table = TableSettings.Parse(query["table"]);
         voice = VoiceSettings.Parse(query["voice"]);   // 掛け声の声(管理者画面で選ぶ)
+        allowedStamps = Stamps.ParseAllowed(query[Stamps.Key]);   // 使えるキャラクタースタンプ(管理者画面で選ぶ)
         yakuVoice = VoiceSettings.ParseYaku(query["yvoice"], voice);   // 役の読み上げの声(無ければ掛け声と同じ声)
         heroineVoices = HeroineVoices.Parse(query["hvoice"]);   // 女の子の声(管理者画面で選ぶ)
         heroines = GameModes.ParseHeroines(query["heroines"]);   // 遊べる(管理者画面で解放した)女の子。無ければ全員
@@ -1345,7 +1362,11 @@ else
     };
 
     /// <summary>描き直すたびに、流す BGM を合わせる(同じ曲なら何もしない)。</summary>
-    protected override void OnAfterRender(bool firstRender) => Sounds.SetBgm(WantedBgm);
+    protected override void OnAfterRender(bool firstRender)
+    {
+        Sounds.SetBgm(WantedBgm);
+        PlayStampVoices();
+    }
 
     public void Dispose()
     {

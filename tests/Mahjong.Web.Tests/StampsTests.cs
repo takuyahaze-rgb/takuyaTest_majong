@@ -5,19 +5,70 @@ namespace Mahjong.Web.Tests;
 
 public class StampsTests
 {
+    private static readonly string Root = Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "src", "Mahjong.Web", "wwwroot");
+
     [Fact]
-    public void スタンプは8個で_IDは対戦サーバーに送れる形で重ならず_画像がある()
+    public void IDは対戦サーバーに送れる形で重ならず_画像があり_キャラクタースタンプには声もある()
     {
-        string root = Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "src", "Mahjong.Web", "wwwroot");
-        Assert.Equal(8, Stamps.All.Count);
+        Assert.Equal(8, Stamps.TextStamps.Count);
+        Assert.Equal(4, Stamps.CharacterStamps.Count);
         Assert.Equal(Stamps.All.Count, Stamps.All.Select(s => s.Id).Distinct().Count());
         foreach (var s in Stamps.All)
         {
             Assert.True(SeatStamp.IsValidId(s.Id), s.Id);
-            Assert.True(File.Exists(Path.Combine(root, s.Image)), $"{s.Image} が無い");
+            Assert.True(File.Exists(Path.Combine(Root, s.Image)), $"{s.Image} が無い");
             Assert.Same(s, Stamps.Find(s.Id));
+            if (s.IsCharacter)
+            {
+                Assert.Contains(Stamps.Characters, c => c.Id == s.Character);
+                Assert.True(File.Exists(Path.Combine(Root, s.Voice!)), $"{s.Voice} が無い");
+            }
+            else
+            {
+                Assert.Null(s.Voice);
+            }
         }
         Assert.Null(Stamps.Find("nothing"));
+    }
+
+    [Fact]
+    public void キャラクタースタンプの声はスタンプを出している間に言い終わる()
+    {
+        foreach (var s in Stamps.CharacterStamps)
+        {
+            byte[] wav = File.ReadAllBytes(Path.Combine(Root, s.Voice!));
+            double ms = (wav.Length - 44) * 1000.0 / BitConverter.ToInt32(wav, 28);
+            Assert.True(ms <= Stamps.ShowMs, $"{s.Id} の声は {ms:0} ms");
+        }
+    }
+
+    [Fact]
+    public void 使えるキャラクタースタンプはURLの値で決まり_付いていなければ文字のスタンプだけ()
+    {
+        Assert.Empty(Stamps.ParseAllowed(null));
+        Assert.Equal(Stamps.TextStamps, Stamps.Palette(Stamps.ParseAllowed(null)));
+        var allowed = Stamps.ParseAllowed("zundamon_2, rena_1,hello,nothing");   // 文字のスタンプ・知らない ID は捨てる
+        Assert.Equal(["rena_1", "zundamon_2"], allowed.Order());
+        Assert.Equal("rena_1,zundamon_2", Stamps.ToQuery(allowed));
+        Assert.Equal(["rena_1", "zundamon_2", .. Stamps.TextStamps.Select(s => s.Id)], Stamps.Palette(allowed).Select(s => s.Id));
+        Assert.Equal("", Stamps.ToQuery([]));
+    }
+
+    [Fact]
+    public void 管理者画面で発行するURLに使えるキャラクタースタンプが入る()
+    {
+        Assert.Equal("https://x/?stamps=rena_2,zundamon_1", GameModes.ShareUrl("https://x/", [GameMode.Normal], stamps: ["zundamon_1", "rena_2"]));
+        Assert.Equal("https://x/", GameModes.ShareUrl("https://x/", [GameMode.Normal], stamps: []));
+    }
+
+    [Fact]
+    public void 使えるキャラクタースタンプの声のクレジットを載せる()
+    {
+        var credits = Credits.For(GameMode.Normal, VoiceSettings.Standard, VoiceSettings.Standard, null, stamps: Stamps.ParseAllowed("rena_1"));
+        var e = Assert.Single(credits);
+        Assert.Equal("VOICEVOX:四国めたん", e.Credit);
+        Assert.Contains("スタンプ", e.Usage);
+        Assert.Empty(Credits.For(GameMode.Normal, VoiceSettings.Standard, VoiceSettings.Standard, null, stamps: Stamps.ParseAllowed(null)));
     }
 
     [Fact]

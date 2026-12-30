@@ -21,7 +21,7 @@
     <p class="sub">上から順に設定を選び、いちばん下で URL を発行して送ってください。遊ぶ人はこれらの設定を変えられません。</p>
 
     @{
-        string settingsUrl = GameModes.ShareUrl(Nav.BaseUri, modes, cpuLevels, table, autoLevel, Seed, confessed, hearts, voice, heroineVoices, yakuVoice, bgms, loveBgms, unlockedHeroines);
+        string settingsUrl = GameModes.ShareUrl(Nav.BaseUri, modes, cpuLevels, table, autoLevel, Seed, confessed, hearts, voice, heroineVoices, yakuVoice, bgms, loveBgms, unlockedHeroines, allowedStamps);
         bool hasCpu = modes.Any(m => m != GameMode.Battle);
         int step = 0;   // 見出しの番号
     }
@@ -146,6 +146,35 @@
             </div>
         </div>
         <p class="note">VOICEVOX の声の表記(音声ソフトの利用規約による)は、開始画面などの右下の「クレジット」に載せています。</p>
+    </section>
+
+    @* ───── スタンプ(キャラクタースタンプを 1 つずつ使えるようにする) ───── *@
+    <section class="mode-card admin-step">
+        <h2><span class="step-no">@(++step)</span>スタンプ</h2>
+        <p class="lead">対局中に出せるキャラクタースタンプを 1 つずつ選びます。選んだものだけ、遊ぶ画面のスタンプの一覧(右上の 💬)に出ます。押すと声を試聴できます。文字のスタンプ(よろしく！など)はいつでも使えます。</p>
+        <div class="setting-list">
+            @foreach (var c in Stamps.Characters)
+            {
+                <div class="setting-row">
+                    <span class="setting-label">@c.Name</span>
+                    <div class="stamp-options">
+                        @foreach (var s in Stamps.CharacterStamps.Where(s => s.Character == c.Id))
+                        {
+                            var ss = s;   // ラムダ式で使うため写しておく
+                            bool on = allowedStamps.Contains(ss.Id);
+                            <button class="stamp-option @(on ? "on" : "")" title="@ss.Text" @onclick="() => ToggleStamp(ss)">
+                                <img src="@ss.Image" alt="@ss.Text" draggable="false" />
+                                <span class="check">@(on ? "☑ 使える" : "☐ 使えない")</span>
+                            </button>
+                        }
+                    </div>
+                </div>
+            }
+        </div>
+        @if (stampPreviewCount > 0 && stampPreview is not null)
+        {
+            <audio @key="stampPreviewCount" src="@stampPreview" autoplay></audio>
+        }
     </section>
 
     @* ───── 5. BGM(場面ごと) ───── *@
@@ -319,6 +348,20 @@
     }
 
     // URL を開いた人を告白済みにする女の子(最初はなし)
+    private readonly HashSet<string> allowedStamps = [];   // この URL で使えるキャラクタースタンプ(最初はどれも使えない)
+    private string? stampPreview;   // 試聴するスタンプの声
+    private int stampPreviewCount;
+
+    private void ToggleStamp(Stamp stamp)
+    {
+        if (!allowedStamps.Remove(stamp.Id))
+        {
+            allowedStamps.Add(stamp.Id);
+            stampPreview = stamp.Voice;   // 使えるようにしたら声を試聴する
+            stampPreviewCount++;
+        }
+    }
+
     private readonly HashSet<string> unlockedHeroines = HeroineCatalog.All.Select(h => h.Id).ToHashSet();   // この URL で遊べる(解放した)女の子。最初は全員
 
     /// <summary>解放を付け外しする(最後の 1 人は外さない)。</summary>

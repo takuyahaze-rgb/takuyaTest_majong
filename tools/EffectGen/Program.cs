@@ -42,7 +42,7 @@ if (args.Contains("--stamps"))
     string appDir = Path.Combine(repo, "src", "Mahjong.Web", "wwwroot", "images", "stamps");
     Directory.CreateDirectory(assetDir);
     Directory.CreateDirectory(appDir);
-    foreach (var stamp in Mahjong.Web.Game.Stamps.All)
+    foreach (var stamp in Mahjong.Web.Game.Stamps.TextStamps)
     {
         using var img = StampArt.Draw(stamp);
         foreach (var p in new[] { Path.Combine(assetDir, stamp.Id + ".png"), Path.Combine(appDir, stamp.Id + ".png") })
@@ -50,6 +50,22 @@ if (args.Contains("--stamps"))
             img.Save(p, ImageFormat.Png);
             Console.WriteLine(p);
         }
+    }
+    // キャラクタースタンプ: 素材フォルダ stamp/{キャラ}/ の絵(スマホに合う 370×320 の方。_large は使わない)と、voice/ の番号の同じ声を写す
+    string soundDir = Path.Combine(repo, "src", "Mahjong.Web", "wwwroot", "sounds", "stamps");
+    Directory.CreateDirectory(soundDir);
+    foreach (var stamp in Mahjong.Web.Game.Stamps.CharacterStamps)
+    {
+        var chara = Mahjong.Web.Game.Stamps.Characters.Single(c => c.Id == stamp.Character);
+        string no = stamp.Id[(stamp.Id.LastIndexOf('_') + 1)..];
+        string dir = Path.Combine(repo, "stamp", chara.Folder);
+        string image = Path.Combine(dir, $"{chara.Id}_stamp_{no}.png");
+        File.Copy(image, Path.Combine(appDir, stamp.Id + ".png"), overwrite: true);
+        Console.WriteLine($"{Path.Combine(appDir, stamp.Id + ".png")} ← {image}");
+        string? voice = Directory.GetFiles(Path.Combine(dir, "voice"), "*.wav").FirstOrDefault(f => Path.GetFileName(f).StartsWith(no.PadLeft(3, '0') + "_"));
+        if (voice is null) { Console.WriteLine($"{stamp.Id} の声がありません(stamp/{chara.Folder}/voice/{no.PadLeft(3, '0')}_….wav)。"); continue; }
+        File.Copy(voice, Path.Combine(soundDir, stamp.Id + ".wav"), overwrite: true);
+        Console.WriteLine($"{Path.Combine(soundDir, stamp.Id + ".wav")} ← {voice}");
     }
     return;
 }

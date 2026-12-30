@@ -83,7 +83,7 @@ public static class GameModes
         Mahjong.AI.AiLevel? autoLevel = null, int? seed = null, IEnumerable<string>? confessed = null,
         IReadOnlyDictionary<string, int>? hearts = null, VoiceStyle? voice = null, IReadOnlyDictionary<string, HeroineVoice>? heroineVoices = null,
         VoiceStyle? yakuVoice = null, IReadOnlyDictionary<BgmScene, BgmTrack>? bgms = null, IReadOnlyDictionary<string, BgmTrack>? loveBgms = null,
-        IEnumerable<string>? heroines = null)
+        IEnumerable<string>? heroines = null, IEnumerable<string>? stamps = null)
     {
         var set = modes.ToHashSet();
         var list = All.Where(set.Contains).ToList();
@@ -116,6 +116,8 @@ public static class GameModes
         if (list.Contains(GameMode.Heroine) && HeroineVoices.ToQuery(heroineVoices) is { Length: > 0 } hv) query.Add($"hvoice={hv}");
         // 告白の場面の BGM(ヒロインモードがあるときだけ。既定の曲の子は付けない)
         if (list.Contains(GameMode.Heroine) && LoveBgm.ToQuery(loveBgms) is { Length: > 0 } lb) query.Add($"{LoveBgm.Key}={lb}");
+        // 使えるキャラクタースタンプ(1 つも無ければ付けない。付いていなければキャラクタースタンプは出ない)
+        if (Stamps.ToQuery(stamps) is { Length: > 0 } st) query.Add($"{Stamps.Key}={st}");
         return query.Count == 0 ? baseUri : $"{baseUri}?{string.Join("&", query)}";
     }
 

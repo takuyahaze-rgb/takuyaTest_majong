@@ -1,16 +1,30 @@
 namespace Mahjong.Web.Game;
 
 /// <summary>
-/// 対局中に出せるスタンプ 1 つ。画像は images/stamps/{Id}.png(いまは文字だけの仮のスタンプ。tools/EffectGen -- --stamps で作る)。
-/// 画像を差し替えるときは、同じ名前の透過 PNG(正方形でなくてもよい)を wwwroot/images/stamps/ と素材フォルダ mahjong_stamps/ に置く。
+/// 対局中に出せるスタンプ 1 つ。画像は images/stamps/{Id}.png。
+/// - 文字のスタンプ: 文字だけの仮の画像(tools/EffectGen -- --stamps で作り、素材フォルダ mahjong_stamps/ にも置く)。いつでも使える
+/// - キャラクタースタンプ: 素材フォルダ stamp/{キャラ}/ の絵と声(tools/EffectGen -- --stamps で写す)。管理者画面で 1 つずつ使えるようにする(URL の stamps=)
 /// </summary>
 /// <param name="Id">スタンプの ID(対戦サーバーに送る。英小文字・数字・_ だけ)。</param>
-/// <param name="Text">スタンプの文字(仮の画像に描く文字。画像の代わりの説明にも使う)。</param>
-/// <param name="Color">仮の画像の縁と文字の色(#rrggbb)。</param>
-public sealed record Stamp(string Id, string Text, string Color)
+/// <param name="Text">スタンプの文字(画像の代わりの説明にも使う)。</param>
+/// <param name="Color">文字のスタンプの縁と文字の色(#rrggbb)。</param>
+/// <param name="Character">キャラクタースタンプのキャラの ID(<see cref="Stamps.Characters"/>)。文字のスタンプは null。</param>
+public sealed record Stamp(string Id, string Text, string Color, string? Character = null)
 {
     public string Image => $"images/stamps/{Id}.png";
+
+    /// <summary>出したときに鳴らす声(キャラクタースタンプだけ)。</summary>
+    public string? Voice => Character is null ? null : $"sounds/stamps/{Id}.wav";
+
+    public bool IsCharacter => Character is not null;
 }
+
+/// <summary>キャラクタースタンプのキャラ。</summary>
+/// <param name="Id">ID(スタンプの ID の頭。素材フォルダの画像の名前の頭にもなる)。</param>
+/// <param name="Name">管理者画面に出す名前。</param>
+/// <param name="Folder">素材フォルダ stamp/ の中のフォルダの名前。</param>
+/// <param name="Credit">声のクレジット(VOICEVOX の利用規約による表記)。</param>
+public sealed record StampCharacter(string Id, string Name, string Folder, string Credit);
 
 public static class Stamps
 {
@@ -20,9 +34,25 @@ public static class Stamps
     /// <summary>続けて出せるまでの間(ミリ秒)。連打で画面を埋めないようにする。対戦サーバーも同じ間で断る(BattleTiming.StampCooldownMs)。</summary>
     public const int CooldownMs = 4000;
 
-    /// <summary>出せるスタンプ(パレットに並べる順。2 列 × 4 段)。</summary>
+    /// <summary>URL のキー(使えるキャラクタースタンプ。stamps=rena_1,zundamon_2)。</summary>
+    public const string Key = "stamps";
+
+    /// <summary>キャラクタースタンプのキャラ(管理者画面に並べる順)。</summary>
+    public static readonly IReadOnlyList<StampCharacter> Characters =
+    [
+        new("rena", "月城 玲奈", "Rena", "VOICEVOX:四国めたん"),
+        new("zundamon", "ずんだもん", "Zundamon", "VOICEVOX:ずんだもん"),
+    ];
+
+    /// <summary>すべてのスタンプ(キャラクタースタンプ → 文字のスタンプの順。パレットもこの順に並べる)。</summary>
     public static readonly IReadOnlyList<Stamp> All =
     [
+        // キャラクタースタンプ(stamp/{Folder}/{キャラ}_stamp_{番号}.png と、voice/ の番号の同じ声)
+        new("rena_1", "ほんとっ分かりやすいですよね！", "#8e5bb5", "rena"),
+        new("rena_2", "私も本物が欲しくなったんです！", "#8e5bb5", "rena"),
+        new("zundamon_1", "こんにちは。ずんだもんなのだ！", "#5cbf3a", "zundamon"),
+        new("zundamon_2", "これは美味しいのだ！", "#5cbf3a", "zundamon"),
+        // 文字のスタンプ
         new("hello", "よろしく！", "#4fa3e0"),
         new("nice", "ナイス！", "#f0a030"),
         new("thanks", "ありがとう", "#5cbf6a"),
@@ -33,7 +63,30 @@ public static class Stamps
         new("gg", "おつかれさま", "#3fb0a8"),
     ];
 
+    public static IReadOnlyList<Stamp> TextStamps => All.Where(s => !s.IsCharacter).ToArray();
+
+    public static IReadOnlyList<Stamp> CharacterStamps => All.Where(s => s.IsCharacter).ToArray();
+
     /// <summary>ID からスタンプを探す(知らない ID なら null)。</summary>
     public static Stamp? Find(string? id) => All.FirstOrDefault(s => s.Id == id);
-}
 
+    /// <summary>
+    /// URL の stamps= の値から、使えるキャラクタースタンプの ID を読む(知らない ID は捨てる)。
+    /// 付いていなければキャラクタースタンプは使えない(管理者画面で使えるようにしたものだけ出す)。
+    /// </summary>
+    public static IReadOnlySet<string> ParseAllowed(string? value) =>
+        (value ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Where(id => Find(id) is { IsCharacter: true })
+            .ToHashSet();
+
+    /// <summary>使えるキャラクタースタンプを URL の値にする(並びは <see cref="All"/> の順。1 つも無ければ空)。</summary>
+    public static string ToQuery(IEnumerable<string>? allowed)
+    {
+        var set = allowed?.ToHashSet() ?? [];
+        return string.Join(",", CharacterStamps.Where(s => set.Contains(s.Id)).Select(s => s.Id));
+    }
+
+    /// <summary>パレットに並べるスタンプ(使えるキャラクタースタンプと、文字のスタンプ)。</summary>
+    public static IReadOnlyList<Stamp> Palette(IReadOnlySet<string> allowedCharacterStamps) =>
+        All.Where(s => !s.IsCharacter || allowedCharacterStamps.Contains(s.Id)).ToArray();
+}

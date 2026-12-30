@@ -11,8 +11,9 @@ public sealed record CreditEntry(string Credit, string Usage);
 public static class Credits
 {
     /// <param name="heroines">遊べる女の子(管理者が URL の設定 heroines= で解放した子。null なら全員)。解放していない子の声は載せない。</param>
+    /// <param name="stamps">使えるキャラクタースタンプ(URL の stamps=)。スタンプの声のクレジットを載せる。</param>
     public static IReadOnlyList<CreditEntry> For(GameMode mode, VoiceStyle voice, VoiceStyle yakuVoice,
-        IReadOnlyDictionary<string, HeroineVoice>? heroineVoices, IReadOnlyCollection<Heroine>? heroines = null)
+        IReadOnlyDictionary<string, HeroineVoice>? heroineVoices, IReadOnlyCollection<Heroine>? heroines = null, IReadOnlySet<string>? stamps = null)
     {
         var uses = new List<CreditEntry>();
         if (voice.Credit is { } v) uses.Add(new(v, "掛け声"));
@@ -21,6 +22,10 @@ public static class Credits
         if (mode == GameMode.Heroine && heroineVoices is not null)
             foreach (var h in heroines ?? HeroineCatalog.All)
                 if (heroineVoices.TryGetValue(h.Id, out var hv) && hv.Credit is { } hc) uses.Add(new(hc, $"{h.Name}の声"));
+        // キャラクタースタンプの声(使えるようにしたスタンプのキャラだけ)
+        if (stamps is not null)
+            foreach (var c in Stamps.Characters.Where(c => Stamps.CharacterStamps.Any(s => s.Character == c.Id && stamps.Contains(s.Id))))
+                uses.Add(new(c.Credit, $"{c.Name}のスタンプの声"));
         // 同じ表記はまとめる
         return uses.GroupBy(u => u.Credit)
             .Select(g => new CreditEntry(g.Key, string.Join("・", g.Select(u => u.Usage).Distinct())))

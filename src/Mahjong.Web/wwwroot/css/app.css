@@ -1766,3 +1766,22 @@ img.tile.wait-tile { width: 5cqh; }
     85%  { opacity: 1; }
     100% { opacity: 0; }
 }
+/* キャラクタースタンプ(絵と文字。370×320)。文字が読めるよう大きく出す(スマホの横向きで高さ 100px ほど) */
+.stage .stamp-palette.wide { grid-template-columns: repeat(3, 9.5cqh); }   /* キャラクタースタンプがあるときは 3 列 */
+.stage .stamp-pick.chara { background: rgba(255, 255, 255, 0.18); }
+.stage img.seat-stamp.chara { width: 30cqh; height: 26cqh; }
+.stage img.seat-stamp.chara.pos-0 { left: calc(50cqw - 42cqh); top: 54cqh; }   /* 自分: 自分の河の左(手牌のすぐ上) */
+.stage img.seat-stamp.chara.pos-1 { left: calc(50cqw + 50cqh); top: 20cqh; }   /* 右の人: 名札の上 */
+.stage img.seat-stamp.chara.pos-3 { right: calc(50cqw + 50cqh); top: 20cqh; }  /* 左の人: 名札の上 */
+.stage img.seat-stamp.chara.pos-2 { left: calc(50cqw + 26cqh); top: 8cqh; }    /* 正面の人: 手牌の右下 */
+
+/* 管理者画面: 使えるキャラクタースタンプを 1 つずつ選ぶ */
+.stamp-options { display: flex; flex-wrap: wrap; gap: 10px; }
+.stamp-option {
+    display: flex; flex-direction: column; align-items: center; gap: 4px; width: 150px; padding: 6px;
+    border-radius: 12px; border: 2px dashed #9aa4b2; background: rgba(0, 0, 0, 0.15); color: #c3cad4; opacity: 0.8;
+}
+.stamp-option img { width: 136px; height: auto; display: block; filter: grayscale(0.7); }
+.stamp-option .check { font-size: 0.9rem; font-weight: bold; }
+.stamp-option.on { border: 2px solid #00c8e8; background: rgba(0, 168, 198, 0.18); color: #7fe9ff; opacity: 1; }
+.stamp-option.on img { filter: none; }
