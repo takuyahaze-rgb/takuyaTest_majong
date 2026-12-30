@@ -132,7 +132,8 @@ public sealed class RoundEngine
             }
 
             if (IsSuufonRenda()) return Abortive("四風連打");
-            if (_kanSeats.Count == 4 && _kanSeats.Distinct().Count() > 1 && calls.Call is null) return Abortive("四開槓");
+            // 四槓散了: 2 人以上で 4 回槓したあとの打牌がロンされなければ流局(雀魂と同じ。この打牌は鳴けない)
+            if (IsSuukanSanra) return Abortive("四開槓");
 
             if (calls.Call is { } call)
             {
@@ -172,6 +173,9 @@ public sealed class RoundEngine
     // ───────────────────────── 合法手の生成 ─────────────────────────
 
     private bool CanKan => _kanSeats.Count < 4 && _s.Wall.Remaining > 0 && _s.Wall.RinshanRemaining > 0;
+
+    /// <summary>2 人以上で合わせて 4 回槓した(次の打牌がロンされなければ四槓散了)。</summary>
+    private bool IsSuukanSanra => _kanSeats.Count == 4 && _kanSeats.Distinct().Count() > 1;
 
     private TurnOptions BuildTurnOptions(int seat, bool afterCall, bool isRinshan)
     {
@@ -279,8 +283,8 @@ public sealed class RoundEngine
 
         bool canPon = false, canKan = false;
         var chi = new List<IReadOnlyList<Tile>>();
-        // 槍槓・北抜きはロンのみ。リーチ中・海底牌(河底)は鳴けない
-        if (!isChankan && !isKita && !p.IsRiichi && _s.Wall.Remaining > 0)
+        // 槍槓・北抜きはロンのみ。リーチ中・海底牌(河底)・四槓散了になる打牌は鳴けない
+        if (!isChankan && !isKita && !p.IsRiichi && _s.Wall.Remaining > 0 && !IsSuukanSanra)
         {
             var counts = p.Hand.ToCounts();
             canPon = counts[tile.Kind] >= 2;

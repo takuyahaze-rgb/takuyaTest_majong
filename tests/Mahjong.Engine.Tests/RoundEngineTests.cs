@@ -193,6 +193,44 @@ public class RoundEngineTests
         Assert.Equal(2, state.Wall.DoraIndicators.Count);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task 二人で四回槓したあとの打牌はロンだけでき_ロンされなければ四槓散了(bool ron)
+    {
+        // 親が 1m・2m・3m を暗槓、席1 が 4p を暗槓(合わせて 4 回)し、嶺上牌の發を切る。
+        // 席2 は 發の対子を持つ聴牌(5p・發待ち)。雀魂と同じく、この打牌はポンできず、ロンされなければ流局
+        var wall = WallBuilder.Build(["1111m2222m3333m4z", "4444p58m258s1235z", "123s456s789s55p66z", null],
+            draws: "7z9m", rinshan: "9s9p5z6z");
+        var agents = Tsumogiri(canWin: false);
+        agents[0] = new ScriptedAgent(turn: (_, o) => o.AnkanKinds.Count > 0 ? TurnAction.Ankan(o.AnkanKinds[0]) : null);
+        agents[1] = new ScriptedAgent(turn: (_, o) => o.AnkanKinds.Count > 0 ? TurnAction.Ankan(o.AnkanKinds[0]) : null);
+        var asked = new List<CallOptions>();
+        agents[2] = new ScriptedAgent(call: (_, o) =>
+        {
+            asked.Add(o);
+            if (o.Tile.Kind != (int)TileKind.Green) return CallDecision.Pass;
+            return ron && o.CanRon ? CallDecision.Ron : o.CanPon ? CallDecision.Pon() : CallDecision.Pass;
+        });
+        var (r, _, log) = await Play(wall, agents);
+
+        Assert.Equal(4, log.Events.Count(e => e is MeldDeclared { Meld.Type: MeldType.Ankan }));
+        var green = Assert.Single(asked, o => o.Tile.Kind == (int)TileKind.Green);
+        Assert.True(green.CanRon);
+        Assert.False(green.CanPon);
+        Assert.False(green.CanDaiminkan);
+        if (ron)
+        {
+            Assert.Equal(RoundEndType.Ron, r.Type);
+            Assert.Equal((2, (int?)1), (r.Wins[0].Winner, r.Wins[0].Loser));
+        }
+        else
+        {
+            Assert.Equal(RoundEndType.AbortiveDraw, r.Type);
+            Assert.Equal("四開槓", r.AbortiveReason);
+        }
+    }
+
     [Fact]
     public async Task 他家のツモ牌と配牌は伏せて通知される()
     {
