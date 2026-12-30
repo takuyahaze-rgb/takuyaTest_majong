@@ -77,6 +77,27 @@ public class SanmaTests
         Assert.Equal([4000, -2000, -2000], r.ScoreDeltas);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ほかの人が北を抜くとリーチした人の一発も消える(bool kita)
+    {
+        // 親: 123p456p789s 11s 5s 西 に 6s をツモって西切りリーチ(4s・7s 待ち)。席1 が北を抜くかどうかを変え、
+        // 親が次のツモの 7s で和了したときに一発が付くかを見る(雀魂と同じく、北抜きは全員の一発を消す)
+        var wall = WallBuilder.Build(["123p456p789s115s3z", "19m258p369s12334z", "19m258p369s12366z"], draws: "6s1p2p7s", doraIndicator: "6z", rinshan: "9p");
+        var dealer = new ScriptedAgent(turn: (_, o) =>
+            o.CanTsumo ? TurnAction.Tsumo()
+            : o.RiichiDiscards.FirstOrDefault(t => t.Kind == (int)TileKind.West) is { Kind: (int)TileKind.West } west ? TurnAction.Discard(west, riichi: true)
+            : null);
+        var other = new ScriptedAgent(turn: (_, o) => kita && o.CanKita ? TurnAction.Kita() : null);
+        var (r, _, log) = await Play(wall, [dealer, other, new TsumogiriAgent(false)]);
+
+        Assert.Equal(RoundEndType.Tsumo, r.Type);
+        Assert.Equal(0, r.Wins[0].Winner);
+        Assert.Equal(kita, log.Events.Any(e => e is KitaDeclared { Seat: 1 }));
+        Assert.Equal(!kita, r.Wins[0].Score.Yaku.Any(y => y.Name == "一発"));
+    }
+
     [Fact]
     public async Task 抜いた北でロンできる_槍槓は付かない()
     {

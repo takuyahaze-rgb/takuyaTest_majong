@@ -477,7 +477,7 @@ public sealed class RoundEngine
         return tile;
     }
 
-    /// <summary>北を 1 枚抜いて脇に置く(ツモった北があればそれを優先)。抜いた人の一発は消える。</summary>
+    /// <summary>北を 1 枚抜いて脇に置く(ツモった北があればそれを優先)。全員の一発が消える(雀魂と同じ)。</summary>
     private Tile DoKita(int seat)
     {
         var p = _s.Players[seat];
@@ -485,7 +485,7 @@ public sealed class RoundEngine
         p.Hand.Closed.Remove(north);
         p.Kita.Add(north);
         p.DrawnTile = null;
-        p.IsIppatsu = false;
+        foreach (var x in _s.Players) x.IsIppatsu = false;
         _hub.Publish(new KitaDeclared(seat, north));
         return north;
     }
