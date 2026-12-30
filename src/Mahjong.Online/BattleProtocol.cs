@@ -83,6 +83,17 @@ public sealed record SeatStyle(string? HeroineId = null, string? Voice = null, s
     }
 }
 
+/// <summary>
+/// 席に出ているスタンプ。Serial は部屋で出した順の番号で、番号が変わったら新しく出たもの(同じスタンプを続けて出しても分かる)。
+/// ID は Mahjong.Web の Stamps のもの。
+/// </summary>
+public sealed record SeatStamp(string Id, int Serial)
+{
+    /// <summary>ID に使える文字(英小文字・数字・_、24 文字まで)だけか。</summary>
+    public static bool IsValidId(string? id) =>
+        id is { Length: > 0 and <= 24 } && id.All(c => c is (>= 'a' and <= 'z') or (>= '0' and <= '9') or '_');
+}
+
 /// <summary>演出 1 回分(Mahjong.Web の EffectInfo と同じ意味)。</summary>
 public sealed record BattleEffect(int Id, string Name, int Seat, bool IsBig);
 
@@ -131,6 +142,9 @@ public sealed record BattleSnapshot
     /// <summary>席 0〜3 の見た目と声(席 0 が自分。管理者が「みんなにも」を選んだ席だけ入り、ほかは null)。</summary>
     public IReadOnlyList<SeatStyle?> SeatStyles { get; init; } = [];
 
+    /// <summary>席 0〜3 に出ているスタンプ(出してから表示の時間が過ぎた席・出していない席は null)。</summary>
+    public IReadOnlyList<SeatStamp?> SeatStamps { get; init; } = [];
+
     public RoundResult? RoundResult { get; init; }
 
     /// <summary>和了・流局の演出が終わり、結果を出してよいか。</summary>
@@ -171,6 +185,7 @@ public static class BattleHubNames
     public const string LeaveRoom = nameof(LeaveRoom);
     public const string SetAiSupport = nameof(SetAiSupport);
     public const string SetSeatStyle = nameof(SetSeatStyle);
+    public const string SendStamp = nameof(SendStamp);
 
     // サーバー → ブラウザ
     public const string RoomUpdated = nameof(RoomUpdated);

@@ -65,6 +65,10 @@ public sealed class BattleHub(RoomRegistry rooms, OwnerKey ownerKey) : Hub
         return true;
     }
 
+    /// <summary>対局中にスタンプを出す。返り値は出せたか(続けて出しすぎたとき・知らない ID は断る)。</summary>
+    public bool SendStamp(string stampId) =>
+        rooms.Current(Context.ConnectionId) is var (room, id) && room.SendStamp(id, stampId);
+
     public void LeaveRoom() => rooms.Leave(Context.ConnectionId);
 
     public override Task OnDisconnectedAsync(Exception? exception)

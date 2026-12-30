@@ -338,6 +338,25 @@ else
                 }
             }
 
+            @* ───── スタンプ(右上のボタンで選ぶと、出した人の席の近くに 3 秒出る。対戦では全員の画面に出る。CPU は出さない) ───── *@
+            @for (int seat = 0; seat < n; seat++)
+            {
+                if (StampOf(seat) is { } shown && Stamps.Find(shown.Id) is { } stamp)
+                {
+                    <img @key="shown.Serial" class="seat-stamp pos-@SeatLayout.Position(seat, n)" src="@stamp.Image" alt="@stamp.Text" draggable="false" />
+                }
+            }
+            <button class="stamp-btn @(stampOpen ? "on" : "")" disabled="@StampCoolingDown" title="スタンプ" @onclick="() => stampOpen = !stampOpen">💬</button>
+            @if (stampOpen)
+            {
+                <div class="stamp-palette">
+                    @foreach (var s in Stamps.All)
+                    {
+                        <button class="stamp-pick" title="@s.Text" @onclick="() => SendStampAsync(s)"><img src="@s.Image" alt="@s.Text" draggable="false" /></button>
+                    }
+                </div>
+            }
+
             @* ───── みんなの河 ───── *@
             @for (int seat = 0; seat < n; seat++)
             {
@@ -678,6 +697,36 @@ else
     private VoiceStyle yakuVoice = VoiceSettings.Default;   // 役の読み上げの声(URL の設定 yvoice=…。無ければ掛け声と同じ)
 
     /// <summary>対戦で、その席(席 0 が自分)の見た目と声(管理者が決めたもの。ほかのモード・決めていない席は null)。</summary>
+    // ───── スタンプ ─────
+    private bool stampOpen;                       // スタンプを選ぶパレットを開いているか
+    private Mahjong.Online.SeatStamp? localStamp; // 通常・ヒロインモードで自分が出したスタンプ(対戦ではサーバーから届く)
+    private int localStampSerial;
+    private DateTime stampReadyAt;                // 次にスタンプを出せる時刻(連打で画面を埋めないように)
+
+    private bool StampCoolingDown => DateTime.UtcNow < stampReadyAt;
+
+    /// <summary>席に出ているスタンプ(対戦はサーバーが送る全員の分、ほかのモードは自分の分だけ)。</summary>
+    private Mahjong.Online.SeatStamp? StampOf(int seat) =>
+        mode == GameMode.Battle ? (seat < Battle.SeatStamps.Count ? Battle.SeatStamps[seat] : null) : seat == 0 ? localStamp : null;
+
+    private async Task SendStampAsync(Stamp stamp)
+    {
+        stampOpen = false;
+        if (StampCoolingDown) return;
+        if (mode == GameMode.Battle)
+        {
+            if (!await Battle.SendStampAsync(stamp.Id)) return;
+        }
+        else
+        {
+            localStamp = new Mahjong.Online.SeatStamp(stamp.Id, ++localStampSerial);
+        }
+        stampReadyAt = DateTime.UtcNow.AddMilliseconds(Stamps.CooldownMs);
+        StateHasChanged();
+        await Task.Delay(Stamps.CooldownMs);
+        StateHasChanged();   // ボタンを押せるように戻す
+    }
+
     private Mahjong.Online.SeatStyle? SeatStyleOf(int seat) => mode == GameMode.Battle ? OwnerStyles.Of(seat, Battle.SeatStyles, Battle.IsOwner, Battle.OwnerStyle) : null;
 
     /// <summary>いまの演出(鳴き・和了など)の掛け声の声。その演出の席の人が声を決めていれば、その声。</summary>

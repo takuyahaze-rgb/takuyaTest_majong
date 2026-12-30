@@ -303,6 +303,17 @@ public sealed class BattleClient(IKeyValueStorage storage) : IGameSession, IAsyn
     /// <summary>席 0〜3 の見た目と声(席 0 が自分。管理者が「みんなにも」を選んだ席だけ)。</summary>
     public IReadOnlyList<SeatStyle?> SeatStyles => _snapshot?.SeatStyles ?? [];
 
+    /// <summary>席 0〜3 に出ているスタンプ(席 0 が自分)。</summary>
+    public IReadOnlyList<SeatStamp?> SeatStamps => _snapshot?.SeatStamps ?? [];
+
+    /// <summary>対局中にスタンプを出す(全員の画面に出る)。返り値は出せたか(つながっていない・続けて出しすぎたときは false)。</summary>
+    public async Task<bool> SendStampAsync(string stampId)
+    {
+        if (_hub is null) return false;
+        try { return await _hub.InvokeAsync<bool>(BattleHubNames.SendStamp, stampId); }
+        catch (Exception) { return false; }
+    }
+
     /// <summary>対局を始める(部屋主だけ)。<paramref name="seed"/> は管理者が URL で決めたシード(null ならランダム)。</summary>
     public async Task<bool> StartGameAsync(int? seed = null) => _hub is not null && await _hub.InvokeAsync<bool>(BattleHubNames.StartGame, seed);
 

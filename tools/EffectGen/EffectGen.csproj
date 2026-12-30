@@ -15,6 +15,7 @@
   <!-- 役の一覧はアプリと同じファイルから読む(二重管理にしない) -->
   <ItemGroup>
     <Compile Include="..\..\src\Mahjong.Web\Game\YakuEffects.cs" Link="YakuEffects.cs" />
+    <Compile Include="..\..\src\Mahjong.Web\Game\Stamps.cs" Link="Stamps.cs" />
   </ItemGroup>
 
 </Project>

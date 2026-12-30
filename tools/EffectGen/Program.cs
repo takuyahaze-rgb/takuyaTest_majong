@@ -34,6 +34,26 @@ if (onlyAt >= 0)
     return;
 }
 
+// --stamps を付けると、対局中のスタンプの仮の画像(文字だけ)だけを作る(StampArt.cs)
+if (args.Contains("--stamps"))
+{
+    string repo = FindRepoRoot();
+    string assetDir = Path.Combine(repo, "mahjong_stamps");
+    string appDir = Path.Combine(repo, "src", "Mahjong.Web", "wwwroot", "images", "stamps");
+    Directory.CreateDirectory(assetDir);
+    Directory.CreateDirectory(appDir);
+    foreach (var stamp in Mahjong.Web.Game.Stamps.All)
+    {
+        using var img = StampArt.Draw(stamp);
+        foreach (var p in new[] { Path.Combine(assetDir, stamp.Id + ".png"), Path.Combine(appDir, stamp.Id + ".png") })
+        {
+            img.Save(p, ImageFormat.Png);
+            Console.WriteLine(p);
+        }
+    }
+    return;
+}
+
 // --result を付けると、和了したときの WIN・LOSE の演出の画像と効果音だけを作る(ほかの画像は書き換えない。ResultEffects.cs)
 if (args.Contains("--result"))
 {

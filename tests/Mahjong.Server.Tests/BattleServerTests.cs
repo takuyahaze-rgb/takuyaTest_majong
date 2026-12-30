@@ -171,6 +171,28 @@ public class BattleServerTests : IClassFixture<BattleServerTests.Server>
     }
 
     [Fact]
+    public async Task 対局中に出したスタンプが相手の画面の自分の席に届き_続けては出せない()
+    {
+        var a = await ConnectAsync("A", new MemoryStorage());
+        var b = await ConnectAsync("B", new MemoryStorage());
+        Assert.True(await a.CreateRoomAsync());
+        Assert.True(await b.JoinAsync(a.Room!.Code));
+        Assert.False(await a.SendStampAsync("nice"));   // 待機画面では出せない
+        AutoPlay(a);
+        AutoPlay(b);
+        Assert.True(await a.StartGameAsync(seed: 5));
+        await WaitUntilAsync(() => a.HasGame, 20_000);
+
+        Assert.True(await a.SendStampAsync("nice"));
+        await WaitUntilAsync(() => b.SeatStamps.Count == 4 && b.SeatStamps[3] is not null, 20_000);   // B の画面では A は席 3(左)
+        Assert.Equal("nice", b.SeatStamps[3]!.Id);
+        Assert.False(await a.SendStampAsync("thanks"));   // 続けては出せない
+
+        await a.LeaveRoomAsync();
+        await b.LeaveRoomAsync();
+    }
+
+    [Fact]
     public async Task 対局が止まっている間に読み込み直しても対局画面に戻れる()
     {
         var a = await ConnectAsync("A");

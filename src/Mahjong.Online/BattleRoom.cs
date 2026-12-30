@@ -38,6 +38,12 @@ public sealed class BattleTiming
     /// </summary>
     public int RoundIntroMs { get; init; } = 1800;
 
+    /// <summary>スタンプを出しておく時間(Mahjong.Web の Stamps.ShowMs と同じ)。</summary>
+    public int StampShowMs { get; init; } = 3000;
+
+    /// <summary>同じ人が続けてスタンプを出せるまでの間(Mahjong.Web の Stamps.CooldownMs と同じ。連打で画面を埋めないようにする)。</summary>
+    public int StampCooldownMs { get; init; } = 4000;
+
     /// <summary>その局の結果を出すまでの時間(和了は勝利演出のぶん長く待つ)。</summary>
     public int ResultDelayOf(RoundResult result) =>
         result.Type is RoundEndType.Ron or RoundEndType.Tsumo ? WinResultDelayMs : ResultDelayMs;
@@ -86,6 +92,10 @@ public sealed class BattleMember(string playerId, string name, int seat)
     /// <summary>管理者が「みんなにも」を選んだ見た目と声(管理者でなければ、選んでいなければ null)。</summary>
     public SeatStyle? Style { get; set; }
 
+    /// <summary>最後に出したスタンプと、出した時刻(Environment.TickCount64)。</summary>
+    public SeatStamp? Stamp { get; set; }
+    public long StampAt { get; set; }
+
     internal RemotePlayerAgent? Agent { get; set; }
 }
 
@@ -116,6 +126,7 @@ public sealed class BattleRoom
     private GameResult? _finalResult;
     private BattleEffect? _effect;
     private int _effectId;
+    private int _stampSerial;
     private readonly List<string> _log = new();
     private string[]? _endOfRoundLog;   // 局が終わった時点の出来事(結果を出している間に見せる)
     private int _seed;
@@ -350,6 +361,27 @@ public sealed class BattleRoom
             m.Style = style?.Normalize();
         }
         Broadcast();
+    }
+
+    /// <summary>
+    /// 対局中にスタンプを出す(全員の画面の、その人の席の近くに出る)。前に出してから <see cref="BattleTiming.StampCooldownMs"/> 経っていなければ断る。
+    /// 返り値は出せたか。
+    /// </summary>
+    public bool SendStamp(string playerId, string? stampId)
+    {
+        if (!SeatStamp.IsValidId(stampId)) return false;
+        lock (_lock)
+        {
+            var m = _members.FirstOrDefault(x => x.PlayerId == playerId);
+            if (m is null || m.HasLeft || _engine is null) return false;
+            long now = Environment.TickCount64;
+            if (m.Stamp is not null && now - m.StampAt < Timing.StampCooldownMs) return false;
+            Touch();
+            m.Stamp = new SeatStamp(stampId!, ++_stampSerial);
+            m.StampAt = now;
+        }
+        Broadcast();
+        return true;
     }
 
     /// <summary>局の結果で「次へ」を押した。全員が押したら次の局へ進む。</summary>
@@ -601,6 +633,7 @@ public sealed class BattleRoom
             CurrentSeat = rot.Rel(_currentSeat),
             SeatNames = rot.List(_seatNames),
             SeatStyles = rot.List(SeatStylesLocked()),
+            SeatStamps = rot.List(SeatStampsLocked()),
             RoundResult = _roundResult is null ? null : rot.Result(_roundResult),
             IsResultReady = _resultReady,
             ScoresBeforeRound = rot.List(_scoresBeforeRound),
@@ -616,6 +649,16 @@ public sealed class BattleRoom
     }
 
     // ───── 補助 ─────
+
+    /// <summary>席の順の、いま出ているスタンプ(出してから表示の時間が過ぎたもの・部屋を出た人・CPU の席は null)。</summary>
+    private SeatStamp?[] SeatStampsLocked()
+    {
+        int count = _engine?.State.PlayerCount ?? Settings.PlayerCount;
+        long now = Environment.TickCount64;
+        return Enumerable.Range(0, count)
+            .Select(s => _members.FirstOrDefault(m => m.Seat == s && !m.HasLeft) is { Stamp: { } st } m && now - m.StampAt < Timing.StampShowMs ? st : null)
+            .ToArray();
+    }
 
     /// <summary>席の順の見た目と声(部屋を出た人・CPU の席は null)。</summary>
     private SeatStyle?[] SeatStylesLocked()
