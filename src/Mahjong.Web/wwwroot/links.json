@@ -107,6 +107,12 @@
       "createdAt": "2026-12-30T19:06:22.371+09:00",
       "enabled": true,
       "query": "modes=normal,heroine,battle&cpu=111&confessed=rena&hearts=rena:5"
+    },
+    {
+      "id": "6qu45nqvax",
+      "createdAt": "2026-12-30T20:04:07.099+09:00",
+      "enabled": true,
+      "query": "modes=normal,heroine,battle&heroines=rena&confessed=rena&hearts=rena:5"
     }
   ]
 }
