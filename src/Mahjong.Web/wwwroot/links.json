@@ -137,6 +137,12 @@
       "createdAt": "2026-12-31T01:42:10.405+09:00",
       "enabled": true,
       "query": "modes=normal,battle&stamps=zundamon_1,zundamon_2"
+    },
+    {
+      "id": "u6fu6j7fkh",
+      "createdAt": "2026-12-31T02:36:54.784+09:00",
+      "enabled": true,
+      "query": "modes=normal,heroine,battle&cpu=111&heroines=rena,zundamon&stamps=zundamon_1,zundamon_2"
     }
   ]
 }
