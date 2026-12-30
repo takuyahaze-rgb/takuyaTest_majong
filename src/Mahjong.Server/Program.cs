@@ -30,6 +30,8 @@ string[] origins = builder.Configuration.GetSection("AllowedOrigins").Get<string
 builder.Services.AddCors(o => o.AddDefaultPolicy(p => p.WithOrigins(origins).AllowAnyHeader().AllowAnyMethod().AllowCredentials()));
 
 var app = builder.Build();
+// 合言葉が読み込めたかを、起動のログに出す(合言葉そのものは出さない)
+app.Logger.LogInformation("管理者の合言葉: {State}", app.Services.GetRequiredService<OwnerKey>().IsConfigured ? "設定あり" : "設定なし");
 app.UseCors();
 
 app.MapGet("/", (RoomRegistry rooms) => $"麻雀 対戦サーバー(部屋 {rooms.Count} 個)");
