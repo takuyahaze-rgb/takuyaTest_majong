@@ -112,7 +112,9 @@
 
     @* ───── 4. 声(掛け声・役の声) ───── *@
     <section class="mode-card admin-step">
-        <h2><span class="step-no">@(++step)</span>声</h2>
+        <h2><span class="step-no">@(++step)</span>声
+            @* 試聴の声を鳴らす・止める(BGM と同じく、この端末に覚えておく) *@
+            <button class="toggle small admin-bgm-toggle @(voiceOn ? "on" : "off")" title="試聴の声を鳴らす・止める" @onclick="ToggleVoiceAsync">@(voiceOn ? "🔊 声 ON" : "🔇 声 OFF")</button></h2>
         <div class="setting-list">
             <div class="setting-row">
                 <span class="setting-label" title="バトルスタート・チー・ポン・カン・リーチ・ロン・ツモ・流局の掛け声">掛け声</span>
@@ -124,7 +126,7 @@
                     }
                 </div>
                 <p class="hint">チー・ポン・リーチ・ロンなどの声です。押すと「バトルスタート」で試聴できます。</p>
-                @if (previewCount > 0)
+                @if (voiceOn && previewCount > 0)
                 {
                     <audio @key="previewCount" src="@VoiceSettings.SoundOf(voice, "battle_start")" autoplay></audio>
                 }
@@ -139,7 +141,7 @@
                     }
                 </div>
                 <p class="hint">和了したときの役の読み上げです(掛け声とは別に選べます)。押すと「タンヤオ」で試聴できます。</p>
-                @if (yakuPreviewCount > 0)
+                @if (voiceOn && yakuPreviewCount > 0)
                 {
                     <audio @key="yakuPreviewCount" src="@YakuPreview" autoplay></audio>
                 }
@@ -150,7 +152,8 @@
 
     @* ───── スタンプ(キャラクタースタンプを 1 つずつ使えるようにする) ───── *@
     <section class="mode-card admin-step">
-        <h2><span class="step-no">@(++step)</span>スタンプ</h2>
+        <h2><span class="step-no">@(++step)</span>スタンプ
+            <button class="toggle small admin-bgm-toggle @(voiceOn ? "on" : "off")" title="試聴の声を鳴らす・止める" @onclick="ToggleVoiceAsync">@(voiceOn ? "🔊 声 ON" : "🔇 声 OFF")</button></h2>
         <p class="lead">対局中に出せるキャラクタースタンプを 1 つずつ選びます。選んだものだけ、遊ぶ画面のスタンプの一覧(右上の 💬)に出ます。押すと声を試聴できます。文字のスタンプ(よろしく！など)はいつでも使えます。</p>
         <div class="setting-list">
             @foreach (var c in Stamps.Characters)
@@ -171,7 +174,7 @@
                 </div>
             }
         </div>
-        @if (stampPreviewCount > 0 && stampPreview is not null)
+        @if (voiceOn && stampPreviewCount > 0 && stampPreview is not null)
         {
             <audio @key="stampPreviewCount" src="@stampPreview" autoplay></audio>
         }
@@ -452,6 +455,29 @@ Mahjong.AI.AiLevel level)
     }
 
 
+    // ───── 試聴の声(掛け声・役の声・スタンプの声)の ON/OFF(この端末に覚えておく。遊ぶ画面の音の設定とは別) ─────
+
+    private const string VoiceOffKey = "mahjong.admin.voice.off";
+    private bool voiceOn = true;
+
+    private async Task LoadVoiceOnAsync()
+    {
+        try { voiceOn = await Storage.GetAsync(VoiceOffKey) != "1"; }
+        catch (Exception ex) when (ex is JSException or InvalidOperationException) { }
+    }
+
+    /// <summary>試聴の声を止める・鳴らす(止めているあいだは、声やスタンプを押しても鳴らさない)。</summary>
+    private async Task ToggleVoiceAsync()
+    {
+        voiceOn = !voiceOn;
+        try
+        {
+            if (voiceOn) await Storage.RemoveAsync(VoiceOffKey);
+            else await Storage.SetAsync(VoiceOffKey, "1");
+        }
+        catch (Exception ex) when (ex is JSException or InvalidOperationException) { }
+    }
+
     // ───── 試聴の BGM の ON/OFF(遊ぶ画面の「BGM」ボタンと同じ localStorage に覚えておく) ─────
 
     private const string BgmOffKey = "mahjong.bgm.off";
@@ -522,6 +548,7 @@ TableStyle t)
         await Repo.LoadAsync();
         await Memos.LoadAsync();
         await LoadBgmOnAsync();
+        await LoadVoiceOnAsync();
     }
 
     private string memo = "";          // 発行する URL のメモ(誰に送るか)

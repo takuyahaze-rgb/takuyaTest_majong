@@ -1737,19 +1737,27 @@ img.tile.wait-tile { width: 5cqh; }
 /* ───── 対局中のスタンプ(Home.razor・Stamps.cs)。右上のボタンでパレットを開き、選ぶと出した人の席の近くに 3 秒出る ───── */
 .stage .stamp-btn {
     position: absolute; right: 3cqh; top: 14cqh; z-index: 9;
-    width: 8cqh; height: 8cqh; padding: 0; border-radius: 50%;
-    font-size: 4.2cqh; line-height: 1; background: rgba(0, 0, 0, 0.5); color: #fff;
-    border: 0.3cqh solid rgba(255, 255, 255, 0.5);
+    width: 11cqh; height: 11cqh; padding: 0; border-radius: 50%;
+    font-size: 6cqh; line-height: 1; background: rgba(0, 0, 0, 0.55); color: #fff;
+    border: 0.4cqh solid rgba(255, 255, 255, 0.6);
+    box-shadow: 0 0.5cqh 1cqh rgba(0, 0, 0, 0.4);
 }
+.stage .stamp-btn.chara { top: 27cqh; overflow: hidden; background: #fff; }   /* キャラクタースタンプ: 吹き出しのボタンの下 */
+.stage .stamp-btn.chara img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; display: block; pointer-events: none; }
+.stage audio.stamp-preload { display: none; }
 .stage .stamp-btn.on { background: #00a8c6; border-color: #fff; }
 .stage .stamp-btn:disabled { opacity: 0.4; cursor: default; }
+/* 一覧はボタンの左に開く。下端は 44cqh より上(鳴き・リーチのポップアップは上端が約 46〜50cqh なので重ならない) */
 .stage .stamp-palette {
-    position: absolute; right: 3cqh; top: 23.5cqh; z-index: 30;
-    display: grid; grid-template-columns: repeat(2, 9.5cqh); gap: 1cqh; padding: 1.2cqh;
-    border-radius: 1.6cqh; background: rgba(0, 0, 0, 0.72); border: 0.25cqh solid rgba(255, 255, 255, 0.35);
+    position: absolute; right: 16cqh; top: 12cqh; z-index: 30;
+    display: grid; gap: 1cqh; padding: 1.2cqh;
+    border-radius: 1.6cqh; background: rgba(0, 0, 0, 0.75); border: 0.25cqh solid rgba(255, 255, 255, 0.35);
 }
-.stage .stamp-pick { width: 9.5cqh; height: 9.5cqh; padding: 0.4cqh; border-radius: 1.2cqh; background: rgba(255, 255, 255, 0.08); }
+.stage .stamp-palette.text { grid-template-columns: repeat(4, 14cqh); }    /* 吹き出し 8 個: 4 列 × 2 段 */
+.stage .stamp-palette.chara { grid-template-columns: repeat(4, 21cqh); }   /* キャラクタースタンプ: 4 列 × 1 段(絵が 370×320 なので横長の枠。下端 約 33cqh) */
+.stage .stamp-pick { width: 14cqh; height: 14cqh; padding: 0.4cqh; border-radius: 1.2cqh; background: rgba(255, 255, 255, 0.08); }
 .stage .stamp-pick img { width: 100%; height: 100%; object-fit: contain; display: block; pointer-events: none; }
+.stage .stamp-palette.chara .stamp-pick { width: 21cqh; height: 18.2cqh; background: rgba(255, 255, 255, 0.18); }
 .stage img.seat-stamp {
     position: absolute; z-index: 9; width: 14cqh; height: 14cqh; object-fit: contain; pointer-events: none;   /* 正方形でない絵のスタンプも縦横の比を保つ */
     filter: drop-shadow(0 0.6cqh 1cqh rgba(0, 0, 0, 0.5));
@@ -1767,8 +1775,6 @@ img.tile.wait-tile { width: 5cqh; }
     100% { opacity: 0; }
 }
 /* キャラクタースタンプ(絵と文字。370×320)。文字が読めるよう大きく出す(スマホの横向きで高さ 100px ほど) */
-.stage .stamp-palette.wide { grid-template-columns: repeat(3, 9.5cqh); }   /* キャラクタースタンプがあるときは 3 列 */
-.stage .stamp-pick.chara { background: rgba(255, 255, 255, 0.18); }
 .stage img.seat-stamp.chara { width: 30cqh; height: 26cqh; }
 .stage img.seat-stamp.chara.pos-0 { left: calc(50cqw - 42cqh); top: 54cqh; }   /* 自分: 自分の河の左(手牌のすぐ上) */
 .stage img.seat-stamp.chara.pos-1 { left: calc(50cqw + 50cqh); top: 20cqh; }   /* 右の人: 名札の上 */

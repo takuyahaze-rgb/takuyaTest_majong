@@ -34,5 +34,5 @@
 
 - 絵: `stamp/Rena/rena_stamp_1.png` など(スマホに合う 370×320 の方を使う。`_large` は使わない)
 - 声: `stamp/Rena/voice/001_….wav` など(番号が絵の番号と同じもの)
-- `dotnet run --project tools/EffectGen -- --stamps` で、`wwwroot/images/stamps/{キャラ}_{番号}.png` と `wwwroot/sounds/stamps/{キャラ}_{番号}.wav` に写す
+- 絵は `dotnet run --project tools/EffectGen -- --stamps` で `wwwroot/images/stamps/{キャラ}_{番号}.png` に、声は前後の無音を削るので `dotnet run --project tools/VoiceGen -- --voicevox` で `wwwroot/sounds/stamps/{キャラ}_{番号}.wav` に写す
 - 使えるかは管理者画面の「スタンプ」で 1 つずつ選ぶ(URL の `stamps=`)。足すときは `Stamps.cs` の一覧にも足す

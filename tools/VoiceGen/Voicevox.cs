@@ -60,6 +60,7 @@ static class Voicevox
             CopyAll(Path.Combine(repoRoot, "mahjong_effects", "voice", callDir), outDir, Calls);
             CopyAll(Path.Combine(repoRoot, "mahjong_yaku_effects", "voice", yakuDir), Path.Combine(outDir, "yaku"), Yaku);
         }
+        CopyStamps(repoRoot, soundsDir);
         // 女の子ごとのオリジナルの声(声の枠ごとに、HerionImage/{名前}Voice から写す)
         foreach (var v in Mahjong.Web.Game.HeroineVoices.Slots)
         {
@@ -71,6 +72,29 @@ static class Voicevox
             }
             CopyHeroine(source, Path.Combine(soundsDir, v.Folder.Replace('/', Path.DirectorySeparatorChar)["sounds/".Length..]), v.HeroineId);
             if (!v.Ready) Console.WriteLine($"{v.HeroineId} の声を写しました。HeroineVoices.cs の声の枠に名前・クレジットを入れて Ready を true にすると、管理者画面で選べます。");
+        }
+    }
+
+    /// <summary>
+    /// キャラクタースタンプの声(素材フォルダ stamp/{キャラ}/voice/ の、番号がスタンプの番号と同じもの)を、前後の無音を削って sounds/stamps/{ID}.wav に写す。
+    /// 頭の無音があると、スタンプの絵が出てから声が遅れて聞こえるため。
+    /// </summary>
+    private static void CopyStamps(string repoRoot, string soundsDir)
+    {
+        string outDir = Path.Combine(soundsDir, "stamps");
+        Directory.CreateDirectory(outDir);
+        foreach (var stamp in Mahjong.Web.Game.Stamps.CharacterStamps)
+        {
+            var chara = Mahjong.Web.Game.Stamps.Characters.Single(c => c.Id == stamp.Character);
+            string no = stamp.Id[(stamp.Id.LastIndexOf('_') + 1)..].PadLeft(3, '0');
+            string dir = Path.Combine(repoRoot, "stamp", chara.Folder, "voice");
+            string? source = Directory.Exists(dir) ? Directory.GetFiles(dir, no + "_*.wav").OrderBy(f => f, StringComparer.Ordinal).LastOrDefault() : null;
+            if (source is null) { Console.WriteLine($"{stamp.Id} の声がありません(stamp/{chara.Folder}/voice/{no}_….wav)。"); continue; }
+            var (rate, samples) = ReadWav(source);
+            short[] trimmed = Trim(samples, rate);
+            string path = Path.Combine(outDir, stamp.Id + ".wav");
+            WriteWav(path, rate, trimmed);
+            Console.WriteLine($"{path} ← {Path.GetFileName(source)} ({samples.Length / (double)rate:0.00} 秒 → {trimmed.Length / (double)rate:0.00} 秒)");
         }
     }
 

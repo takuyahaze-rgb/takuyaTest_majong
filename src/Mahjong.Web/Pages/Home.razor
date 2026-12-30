@@ -346,13 +346,26 @@ else
                     <img @key="shown.Serial" class="seat-stamp @(stamp.IsCharacter ? "chara" : "") pos-@SeatLayout.Position(seat, n)" src="@stamp.Image" alt="@stamp.Text" draggable="false" />
                 }
             }
-            <button class="stamp-btn @(stampOpen ? "on" : "")" disabled="@StampCoolingDown" title="スタンプ" @onclick="() => stampOpen = !stampOpen">💬</button>
-            @if (stampOpen)
+            @* 吹き出しのスタンプ(文字)のボタンと、その下にキャラクタースタンプのボタン(管理者画面で使えるようにしたものがあるときだけ)。
+               一覧はボタンの左に開く(鳴き・リーチのボタンより上なので重ならない) *@
+            <button class="stamp-btn @(stampPanel == "text" ? "on" : "")" disabled="@StampCoolingDown" title="スタンプ" @onclick='() => ToggleStampPanel("text")'>💬</button>
+            @if (CharacterStampPalette.Count > 0)
             {
-                <div class="stamp-palette @(StampPalette.Count > 8 ? "wide" : "")">
-                    @foreach (var s in StampPalette)
+                <button class="stamp-btn chara @(stampPanel == "chara" ? "on" : "")" disabled="@StampCoolingDown" title="キャラクタースタンプ" @onclick='() => ToggleStampPanel("chara")'>
+                    <img src="@CharacterStampPalette[0].Image" alt="" draggable="false" />
+                </button>
+                @* 声を前もって読み込んでおく(出したときに、絵より声が遅れないように) *@
+                @foreach (var s in CharacterStampPalette)
+                {
+                    <audio class="stamp-preload" src="@s.Voice" preload="auto"></audio>
+                }
+            }
+            @if (stampPanel is { } panel)
+            {
+                <div class="stamp-palette @panel">
+                    @foreach (var s in panel == "chara" ? CharacterStampPalette : Stamps.TextStamps)
                     {
-                        <button class="stamp-pick @(s.IsCharacter ? "chara" : "")" title="@s.Text" @onclick="() => SendStampAsync(s)"><img src="@s.Image" alt="@s.Text" draggable="false" /></button>
+                        <button class="stamp-pick" title="@s.Text" @onclick="() => SendStampAsync(s)"><img src="@s.Image" alt="@s.Text" draggable="false" /></button>
                     }
                 </div>
             }
@@ -698,14 +711,17 @@ else
 
     /// <summary>対戦で、その席(席 0 が自分)の見た目と声(管理者が決めたもの。ほかのモード・決めていない席は null)。</summary>
     // ───── スタンプ ─────
-    private bool stampOpen;                       // スタンプを選ぶパレットを開いているか
+    private string? stampPanel;                   // 開いているスタンプの一覧(text: 吹き出し、chara: キャラクタースタンプ、null: 閉じている)
     private Mahjong.Online.SeatStamp? localStamp; // 通常・ヒロインモードで自分が出したスタンプ(対戦ではサーバーから届く)
     private int localStampSerial;
     private DateTime stampReadyAt;                // 次にスタンプを出せる時刻(連打で画面を埋めないように)
     private IReadOnlySet<string> allowedStamps = new HashSet<string>();   // この URL で使えるキャラクタースタンプ(URL の stamps=)
     private readonly int[] stampVoiceSerial = [0, 0, 0, 0];   // 席ごとに、声を鳴らしたスタンプの番号(同じスタンプで二度鳴らさない)
 
-    private IReadOnlyList<Stamp> StampPalette => Stamps.Palette(allowedStamps);
+    /// <summary>キャラクタースタンプの一覧に並べるもの(管理者画面で使えるようにしたものだけ)。</summary>
+    private IReadOnlyList<Stamp> CharacterStampPalette => Stamps.Palette(allowedStamps).Where(s => s.IsCharacter).ToArray();
+
+    private void ToggleStampPanel(string panel) => stampPanel = stampPanel == panel ? null : panel;
 
     /// <summary>新しく出たキャラクタースタンプの声を鳴らす(描き直したあとに呼ぶ。対戦ではほかの人が出したものも)。</summary>
     private void PlayStampVoices()
@@ -727,7 +743,7 @@ else
 
     private async Task SendStampAsync(Stamp stamp)
     {
-        stampOpen = false;
+        stampPanel = null;
         if (StampCoolingDown) return;
         if (mode == GameMode.Battle)
         {
@@ -736,6 +752,9 @@ else
         else
         {
             localStamp = new Mahjong.Online.SeatStamp(stamp.Id, ++localStampSerial);
+            // 声は描き直しを待たずに鳴らし始める(絵より声が遅れないように)
+            stampVoiceSerial[0] = localStampSerial;
+            if (Play.SoundOn && stamp.Voice is { } voicePath) Sounds.Play(voicePath);
         }
         stampReadyAt = DateTime.UtcNow.AddMilliseconds(Stamps.CooldownMs);
         StateHasChanged();

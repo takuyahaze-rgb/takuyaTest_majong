@@ -51,9 +51,8 @@ if (args.Contains("--stamps"))
             Console.WriteLine(p);
         }
     }
-    // キャラクタースタンプ: 素材フォルダ stamp/{キャラ}/ の絵(スマホに合う 370×320 の方。_large は使わない)と、voice/ の番号の同じ声を写す
-    string soundDir = Path.Combine(repo, "src", "Mahjong.Web", "wwwroot", "sounds", "stamps");
-    Directory.CreateDirectory(soundDir);
+    // キャラクタースタンプ: 素材フォルダ stamp/{キャラ}/ の絵(スマホに合う 370×320 の方。_large は使わない)を写す。
+    // 声は前後の無音を削るので tools/VoiceGen -- --voicevox で写す
     foreach (var stamp in Mahjong.Web.Game.Stamps.CharacterStamps)
     {
         var chara = Mahjong.Web.Game.Stamps.Characters.Single(c => c.Id == stamp.Character);
@@ -62,10 +61,6 @@ if (args.Contains("--stamps"))
         string image = Path.Combine(dir, $"{chara.Id}_stamp_{no}.png");
         File.Copy(image, Path.Combine(appDir, stamp.Id + ".png"), overwrite: true);
         Console.WriteLine($"{Path.Combine(appDir, stamp.Id + ".png")} ← {image}");
-        string? voice = Directory.GetFiles(Path.Combine(dir, "voice"), "*.wav").FirstOrDefault(f => Path.GetFileName(f).StartsWith(no.PadLeft(3, '0') + "_"));
-        if (voice is null) { Console.WriteLine($"{stamp.Id} の声がありません(stamp/{chara.Folder}/voice/{no.PadLeft(3, '0')}_….wav)。"); continue; }
-        File.Copy(voice, Path.Combine(soundDir, stamp.Id + ".wav"), overwrite: true);
-        Console.WriteLine($"{Path.Combine(soundDir, stamp.Id + ".wav")} ← {voice}");
     }
     return;
 }
