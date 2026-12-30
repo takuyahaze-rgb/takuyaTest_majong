@@ -261,16 +261,33 @@ public sealed class BattleClient(IKeyValueStorage storage) : IGameSession, IAsyn
     public async Task<bool> HasOwnerKeyAsync() => !string.IsNullOrWhiteSpace(await storage.GetAsync(OwnerKeyName));
 
     /// <summary>
-    /// 管理者の合言葉をこの端末に保存する(null・空なら消す)。つながっていれば、すぐサーバーに確かめてもらう。
-    /// 返り値は管理者になったか(つながっていなければ false。部屋に入ったときに確かめる)。
+    /// 管理者の合言葉をこの端末に保存する(null・空なら消す)。つながっていれば、すぐサーバーに確かめてもらい、違っていたら保存しない。
+    /// 返り値は true: 合っていた(管理者になった)、false: 違っていた(保存しない)、null: 確かめられなかった(保存だけして、部屋に入ったときに確かめる)。
     /// </summary>
-    public async Task<bool> SaveOwnerKeyAsync(string? key)
+    public async Task<bool?> SaveOwnerKeyAsync(string? key)
     {
-        if (string.IsNullOrWhiteSpace(key)) await storage.RemoveAsync(OwnerKeyName);
-        else await storage.SetAsync(OwnerKeyName, key.Trim());
-        if (string.IsNullOrWhiteSpace(key)) { IsOwner = false; Notify(); return false; }
-        if (Connection == BattleConnection.Connected) await VerifyOwnerAsync();
-        return IsOwner;
+        if (string.IsNullOrWhiteSpace(key))
+        {
+            await storage.RemoveAsync(OwnerKeyName);
+            IsOwner = false;
+            Notify();
+            return false;
+        }
+        key = key.Trim();
+        bool? matched = null;
+        if (Connection == BattleConnection.Connected && _hub is not null)
+        {
+            try { matched = await _hub.InvokeAsync<bool>(BattleHubNames.SetSeatStyle, key, OwnerStyle.Shared); }
+            catch (Exception) { matched = null; }   // 送れなかったら確かめられなかったことにする
+        }
+        if (matched == false)
+        {
+            // 違う合言葉は残さない(前に入れていた合言葉もそのまま。管理者かどうかも今のまま)
+            return false;
+        }
+        await storage.SetAsync(OwnerKeyName, key);
+        if (matched == true && !IsOwner) { IsOwner = true; Notify(); }
+        return matched;
     }
 
     /// <summary>管理者が自分の席の見た目と声を変えた(この端末に保存し、「みんなにも」ならサーバーにも送る。「自分だけ」に戻したら取り消す)。</summary>

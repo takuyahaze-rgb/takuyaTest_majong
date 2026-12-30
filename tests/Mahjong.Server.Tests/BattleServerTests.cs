@@ -146,6 +146,9 @@ public class BattleServerTests : IClassFixture<BattleServerTests.Server>
         Assert.True(await b.JoinAsync(a.Room!.Code));
         Assert.True(a.IsOwner);
         Assert.False(b.IsOwner);   // 合言葉が違えば管理者にならない
+        Assert.False(await b.SaveOwnerKeyAsync("まちがい"));   // 入れ直しても違えば保存しない(前のものはそのまま)
+        Assert.Equal("ちがう合言葉", await guestStorage.GetAsync(BattleClient.OwnerKeyName));
+        Assert.True(await a.SaveOwnerKeyAsync(Server.OwnerKeyForTest));
 
         await a.SetOwnerStyleAsync(new OwnerStyle("rena", "standard", null, Share: true));
         await b.SetOwnerStyleAsync(new OwnerStyle("miu", "standard", null, Share: true));   // 管理者でない人は送っても届かない

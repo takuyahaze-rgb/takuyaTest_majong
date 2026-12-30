@@ -54,7 +54,7 @@
     private bool ownerKeyOpen;
     private bool hasOwnerKey;
     private string ownerKeyInput = "";
-    private string? ownerKeyResult;   // 入れたあとの結果(✓ 合っている・× 違う・… つながっていないので保存だけした)
+    private string? ownerKeyResult;   // 入れたあとの結果(✓ 合っている・× 違うので保存しない・… つながっていないので保存だけした)
 
     private async Task SecretTapAsync()
     {
@@ -68,10 +68,10 @@
     private async Task SaveOwnerKeyAsync()
     {
         if (string.IsNullOrWhiteSpace(ownerKeyInput)) return;
-        bool owner = await Battle.SaveOwnerKeyAsync(ownerKeyInput);
+        bool? matched = await Battle.SaveOwnerKeyAsync(ownerKeyInput);   // 違う合言葉は保存しない
         ownerKeyInput = "";
-        hasOwnerKey = true;
-        ownerKeyResult = owner ? "✓" : Battle.Connection == BattleConnection.Connected ? "×" : "…";
+        hasOwnerKey = await Battle.HasOwnerKeyAsync();
+        ownerKeyResult = matched switch { true => "✓", false => "×", null => "…" };
     }
 
     private async Task ClearOwnerKeyAsync()
