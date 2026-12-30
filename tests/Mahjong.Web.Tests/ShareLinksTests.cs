@@ -243,6 +243,17 @@ public class VoiceSettingsTests
     }
 
     [Fact]
+    public void 四国めたんの声は役もすべてそろいバトルスタートだけ標準の声で鳴らす()
+    {
+        var metan = VoiceSettings.Parse("metan");
+        Assert.Equal("metan", metan.Id);
+        Assert.Equal("VOICEVOX:四国めたん", metan.Credit);
+        Assert.Equal("sounds/voices/metan/pon.wav", VoiceSettings.SoundOf(metan, "pon"));
+        Assert.Equal("sounds/battle_start.wav", VoiceSettings.SoundOf(metan, "battle_start"));
+        Assert.All(YakuEffects.All, y => Assert.StartsWith("sounds/voices/metan/yaku/", VoiceSettings.YakuSoundOf(metan, y)));
+    }
+
+    [Fact]
     public void ずんだもんの役の掛け声は役牌をまとめて読みドラや満貫もずんだもんで読む()
     {
         var zundamon = VoiceSettings.Parse("zundamon");

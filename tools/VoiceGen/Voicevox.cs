@@ -1,5 +1,5 @@
 // VOICEVOX で作った声を、アプリで鳴らすファイルに写す。
-// - ずんだもん: 掛け声(mahjong_effects/voice)と役(mahjong_yaku_effects/voice)→ wwwroot/sounds/voices/zundamon/
+// - 掛け声(mahjong_effects/voice/{声})と役(mahjong_yaku_effects/voice/{声})→ wwwroot/sounds/voices/{Id}/(ずんだもん → zundamon、四国めたん あまあま → metan)
 // - 女の子の声: HerionImage/{名前}Voice(月城玲奈は RenaVoice。四国めたん)→ HeroineVoices の声のフォルダ(玲奈は wwwroot/sounds/voices/metan/rena/)。
 //   ほかの子(MitsukiVoice・HiyoriVoice・MiuVoice)も、フォルダに声を置けば同じように写す(まだ無ければ飛ばす)
 // 元のファイルは素材フォルダのまま変えず、前後の無音を削って、アプリで使う名前を付けて書き出す。
@@ -41,11 +41,22 @@ static class Voicevox
         ("ヌキドラ", "nukidora"),
     ];
 
+    // 掛け声・役の声の種類(素材フォルダの中の、声ごとのフォルダ → wwwroot/sounds/voices/{Id})。
+    // ここに足したら、アプリの VoiceSettings.All にも同じ Id で足す
+    private static readonly (string Id, string CallDir, string YakuDir)[] Voices =
+    [
+        ("zundamon", "ずんだもん", "ずんだもん_あまあま"),
+        ("metan", "四国めたん_あまあま（月城玲奈）", "四国めたん_あまあま（月城玲奈）"),
+    ];
+
     public static void Copy(string repoRoot, string soundsDir)
     {
-        string outDir = Path.Combine(soundsDir, "voices", "zundamon");
-        CopyAll(Path.Combine(repoRoot, "mahjong_effects", "voice"), outDir, Calls);
-        CopyAll(Path.Combine(repoRoot, "mahjong_yaku_effects", "voice"), Path.Combine(outDir, "yaku"), Yaku);
+        foreach (var (id, callDir, yakuDir) in Voices)
+        {
+            string outDir = Path.Combine(soundsDir, "voices", id);
+            CopyAll(Path.Combine(repoRoot, "mahjong_effects", "voice", callDir), outDir, Calls);
+            CopyAll(Path.Combine(repoRoot, "mahjong_yaku_effects", "voice", yakuDir), Path.Combine(outDir, "yaku"), Yaku);
+        }
         // 女の子ごとのオリジナルの声(声の枠ごとに、HerionImage/{名前}Voice から写す)
         foreach (var v in Mahjong.Web.Game.HeroineVoices.Slots)
         {
@@ -134,7 +145,15 @@ static class Voicevox
                 continue;
             }
             if (source is null) throw new FileNotFoundException($"{sourceDir} に「{kana}」の声がありません。");
-            var (rate, samples) = ReadWav(source);
+            (int rate, short[] samples) wav;
+            try { wav = ReadWav(source); }
+            catch (IOException e)
+            {
+                // ディスクの上でファイルが壊れているときなど。ほかの声は写し、前に写した声があればそのまま残す
+                Console.WriteLine($"{Path.GetFileName(source)} を読めません(飛ばします。書き出し直してください): {e.Message}");
+                continue;
+            }
+            var (rate, samples) = wav;
             short[] trimmed = Trim(samples, rate);
             string path = Path.Combine(outDir, id + ".wav");
             WriteWav(path, rate, trimmed);

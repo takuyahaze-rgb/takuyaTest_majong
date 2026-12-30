@@ -13,7 +13,9 @@ namespace Mahjong.Web.Game;
 /// 用意していない役(ドラや満貫などの区切り)は、標準の掛け声で鳴らす。
 /// </param>
 /// <param name="YakuMs">役 1 つを見せる時間の下限(ミリ秒)。役の声が長い声では、声が途中で切れないよう延ばす(0 なら標準のまま)。</param>
-public sealed record VoiceStyle(string Id, string Name, string Folder, string? Credit = null, IReadOnlySet<string>? YakuIds = null, int YakuMs = 0);
+/// <param name="MissingCalls">この声でまだ用意できていない掛け声(演出の名前)。標準の声(sounds/)で鳴らす。</param>
+public sealed record VoiceStyle(string Id, string Name, string Folder, string? Credit = null, IReadOnlySet<string>? YakuIds = null, int YakuMs = 0,
+    IReadOnlySet<string>? MissingCalls = null);
 
 public static class VoiceSettings
 {
@@ -22,7 +24,7 @@ public static class VoiceSettings
     /// <summary>「ヤクハイ」と読む役(白・發・中・自風牌・場風牌)。</summary>
     private static readonly HashSet<string> YakuhaiIds = ["haku", "hatsu", "chun", "jikaze", "bakaze"];
 
-    /// <summary>ずんだもんで用意してある役の掛け声(すべての役・ドラ・満貫〜トリプル役満の区切り。ここに無い役は標準の声で読む)。</summary>
+    /// <summary>ずんだもん・四国めたんで用意してある役の掛け声(すべての役・ドラ・満貫〜トリプル役満の区切り。ここに無い役は標準の声で読む)。</summary>
     private static readonly HashSet<string> ZundamonYaku =
     [
         "riichi", "ippatsu", "menzen_tsumo", "yakuhai", "tanyao", "pinfu", "iipeikou", "rinshan", "chankan", "haitei", "houtei",
@@ -46,6 +48,9 @@ public static class VoiceSettings
         // 役の声は最長 1.3 秒ほど(メンゼンチンツモ)あるので、役 1 つを 1.45 秒見せる
         // 元のファイルは tools/VoiceGen -- --voicevox で前後の無音を削って写す
         new("zundamon", "ずんだもん", "sounds/voices/zundamon", "VOICEVOX:ずんだもん", ZundamonYaku, YakuMs: 1450),
+        // 四国めたん(あまあま。月城玲奈の声)。素材は mahjong_effects/voice・mahjong_yaku_effects/voice の「四国めたん_あまあま(月城玲奈)」。
+        // 役はずんだもんと同じくすべてそろっている(最長 1.2 秒ほど)。バトルスタートは素材のファイルが読めなかったので、書き出し直すまで標準の声で鳴らす
+        new("metan", "四国めたん あまあま(月城玲奈)", "sounds/voices/metan", "VOICEVOX:四国めたん", ZundamonYaku, YakuMs: 1450, MissingCalls: new HashSet<string> { "battle_start" }),
     ];
 
     /// <summary>標準の声(Windows の音声合成で作ったもの。URL では voice=standard と書く)。</summary>
@@ -71,7 +76,8 @@ public static class VoiceSettings
         string.IsNullOrWhiteSpace(yakuValue) ? callVoice : Parse(yakuValue);
 
     /// <summary>演出の掛け声のファイル。</summary>
-    public static string SoundOf(VoiceStyle voice, string effectName) => $"{voice.Folder}/{effectName}.wav";
+    public static string SoundOf(VoiceStyle voice, string effectName) =>
+        $"{(voice.MissingCalls?.Contains(effectName) == true ? Standard.Folder : voice.Folder)}/{effectName}.wav";
 
     /// <summary>役の掛け声のファイル。その声で用意していない役は標準の掛け声にする。</summary>
     public static string YakuSoundOf(VoiceStyle voice, YakuEffect yaku)
