@@ -77,6 +77,12 @@
       "createdAt": "2026-12-30T16:49:40.412+09:00",
       "enabled": true,
       "query": "modes=normal,heroine,battle&cpu=234&hearts=rena:3"
+    },
+    {
+      "id": "tm8j53xss8",
+      "createdAt": "2026-12-30T16:54:07.945+09:00",
+      "enabled": true,
+      "query": "modes=normal,heroine,battle&cpu=234&hearts=rena:3,mitsuki:0,hiyori:0,miu:0"
     }
   ]
 }
