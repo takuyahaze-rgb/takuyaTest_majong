@@ -1510,7 +1510,7 @@ img.tile.win-banner-tile { width: 8cqh; filter: drop-shadow(0 0 1.2cqh #ffd75e);
 
 /* 和了したときの「WIN」(和了した人)と、1 秒後の「LOSE」(放銃した人。ツモはほかの全員)。名札の近くに出す(WinBanner の WinMarkMs・LoseMarkMs と合わせる) */
 .stage img.result-mark {
-    position: absolute; z-index: 61; width: 22cqh; height: auto; pointer-events: none;
+    position: absolute; z-index: 8;   /* 勝利演出(7)の上、退出の確認(25)などのダイアログの下 */ width: 22cqh; height: auto; pointer-events: none;
     opacity: 0; filter: drop-shadow(0 0.6cqh 1.2cqh rgba(0,0,0,0.6));
 }
 .stage img.result-mark.win  { animation: result-mark-in 0.45s ease-out 1.1s forwards, result-mark-win 1.2s ease-in-out 1.6s infinite alternate; }

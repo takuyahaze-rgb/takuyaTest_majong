@@ -348,6 +348,9 @@ static void WriteWav(string path, float[] samples)
 /// <summary>作った音を素材フォルダ mahjong_sounds/{sub}/ にも置く(アプリ用の wwwroot/sounds/ と同じもの)。</summary>
 static void StoreAsset(string file, string sub)
 {
+    // 出力先を引数で別のフォルダにしたとき(試しに作るときなど)は、素材フォルダを書き換えない
+    string appSounds = Path.GetFullPath(Path.Combine(FindRepoRoot(), "src", "Mahjong.Web", "wwwroot", "sounds"));
+    if (!Path.GetFullPath(file).StartsWith(appSounds + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)) return;
     string dir = Path.Combine(FindRepoRoot(), "mahjong_sounds", sub);
     Directory.CreateDirectory(dir);
     File.Copy(file, Path.Combine(dir, Path.GetFileName(file)), overwrite: true);

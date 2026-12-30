@@ -69,7 +69,7 @@ public sealed class WebHumanAgent(Gate gate, Func<int>? autoDiscardDelayMs = nul
 
     /// <summary>
     /// リーチ中に自動で行うツモ切り。ツモ和了・暗槓・加槓・北抜きのどれかができるときは、
-    /// 人に選ばせるため null を返す(画面に「ツモ」「暗槓」「ツモ切り」のボタンが出る)。
+    /// 人に選ばせるため null を返す(手番のポップアップに「ツモ」「暗槓」などが出て、ツモ切りはツモった牌をタップする)。
     /// </summary>
     public static TurnAction? AutoTsumogiri(PlayerView view, TurnOptions options)
     {
