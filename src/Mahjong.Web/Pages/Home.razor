@@ -270,7 +270,7 @@ else
                             @ShareButtons(os, OwnerShare.Icon)
                         </div>
                         <div class="detail-row owner-row">
-                            <span class="detail-label">掛け声<small>自分のポン・ロンなど</small></span>
+                            <span class="detail-label">掛け声<small>ポン・ロンなど</small></span>
                             <div class="detail-choices">
                                 <button class="toggle @(os.Voice is null ? "on" : "")" @onclick="() => Battle.SetOwnerStyleAsync(os with { Voice = null })">いつもの</button>
                                 @foreach (var v in VoiceSettings.All)
@@ -279,10 +279,10 @@ else
                                     <button class="toggle @(os.Voice == vv.Id ? "on" : "")" @onclick="() => Battle.SetOwnerStyleAsync(os with { Voice = vv.Id })">@vv.Name</button>
                                 }
                             </div>
-                            @ShareButtons(os, OwnerShare.Voice)
+                            @VoiceShareButtons(os, OwnerShare.Voice)
                         </div>
                         <div class="detail-row owner-row">
-                            <span class="detail-label">役の声<small>自分の和了</small></span>
+                            <span class="detail-label">役の声<small>和了したとき</small></span>
                             <div class="detail-choices">
                                 <button class="toggle @(os.YakuVoice is null ? "on" : "")" @onclick="() => Battle.SetOwnerStyleAsync(os with { YakuVoice = null })">いつもの</button>
                                 @foreach (var v in VoiceSettings.All)
@@ -291,23 +291,26 @@ else
                                     <button class="toggle @(os.YakuVoice == vv.Id ? "on" : "")" @onclick="() => Battle.SetOwnerStyleAsync(os with { YakuVoice = vv.Id })">@vv.Name</button>
                                 }
                             </div>
-                            @ShareButtons(os, OwnerShare.YakuVoice)
+                            @VoiceShareButtons(os, OwnerShare.YakuVoice)
                         </div>
                         <div class="detail-row owner-row">
                             <span class="detail-label">スタンプ解放<small>吹き出しのスタンプ</small></span>
                             <div class="detail-choices">
-                                <button class="toggle @(os.TextStamps ? "on" : "")" @onclick="() => Battle.SetOwnerStyleAsync(os with { TextStamps = true })">解放する</button>
-                                <button class="toggle @(!os.TextStamps ? "on" : "")" @onclick="() => Battle.SetOwnerStyleAsync(os with { TextStamps = false })">しない</button>
+                                <button class="toggle @(os.TextStamps is null ? "on" : "")" @onclick="() => Battle.SetOwnerStyleAsync(os with { TextStamps = null })">いつもの</button>
+                                <button class="toggle @(os.TextStamps == true ? "on" : "")" @onclick="() => Battle.SetOwnerStyleAsync(os with { TextStamps = true })">解放する</button>
+                                <button class="toggle @(os.TextStamps == false ? "on" : "")" @onclick="() => Battle.SetOwnerStyleAsync(os with { TextStamps = false })">しない</button>
                             </div>
                             @ShareButtons(os, OwnerShare.TextStamps)
                         </div>
                         <div class="detail-row owner-row">
                             <span class="detail-label">キャラクタースタンプ解放<small>押すごとに切り替え</small></span>
                             <div class="detail-choices">
+                                @* いつもの = URL の設定のまま。スタンプを押すと、いつもの(URL の設定で使えるもの)から切り替えて、これだけを使えるようにする *@
+                                <button class="toggle @(os.Stamps is null ? "on" : "")" @onclick="() => Battle.SetOwnerStyleAsync(os with { Stamps = null })">いつもの</button>
                                 @foreach (var s in Stamps.CharacterStamps)
                                 {
                                     var ss = s;
-                                    <button class="toggle owner-stamp @(os.Unlocks(ss.Id) ? "on" : "")" title="@ss.Text" @onclick="() => Battle.SetOwnerStyleAsync(os.ToggleStamp(ss.Id))"><img src="@ss.Image" alt="@ss.Text" draggable="false" /></button>
+                                    <button class="toggle owner-stamp @(os.Unlocks(ss.Id, allowedStamps) ? "on" : "")" title="@ss.Text" @onclick="() => Battle.SetOwnerStyleAsync(os.ToggleStamp(ss.Id, allowedStamps))"><img src="@ss.Image" alt="@ss.Text" draggable="false" /></button>
                                 }
                             </div>
                             @ShareButtons(os, OwnerShare.Stamps)
@@ -414,7 +417,7 @@ else
             }
             @if (stampPanel is { } panel && (panel == "chara" ? CharacterStampPalette.Count > 0 : TextStampsOn))
             {
-                <div class="stamp-palette @panel">
+                <div class="stamp-palette @panel" style="@(panel == "chara" ? $"--stamp-cols:{Math.Min(4, CharacterStampPalette.Count)}" : "")">
                     @foreach (var s in panel == "chara" ? CharacterStampPalette : Stamps.TextStamps)
                     {
                         <button class="stamp-pick" title="@s.Text" @onclick="() => SendStampAsync(s)"><img src="@s.Image" alt="@s.Text" draggable="false" /></button>
@@ -438,7 +441,7 @@ else
             }
 
             @* ───── 中央: 局・残り枚数・各家の風と点数 ───── *@
-            <div class="center-panel">
+            <div class="center-panel @(HidingHands ? "intro-hidden" : "")">   @* 局の始めの演出(バトルスタート・積み直し)の間は、手牌と一緒に隠す *@
                 @for (int seat = 0; seat < n; seat++)
                 {
                     var p = view.Players[seat];
@@ -706,7 +709,12 @@ else
     {
         @* 終局の順位表(メダル・点数の棒・1 位の光と紙吹雪。FinalResultView) *@
         <FinalResultView Result="g" SeatNames="Play.SeatNames" Seed="Play.Seed">
-                @if (mode == GameMode.Battle)
+                @if (mode == GameMode.Battle && Battle.NextGameStarting)
+                {
+                    @* 次の対局が始まり、最初の配牌が届くのを待っている(待機画面には戻らず、届いたら対局画面に切り替わる) *@
+                    <p class="continue-note">次の対局を始めています…</p>
+                }
+                else if (mode == GameMode.Battle)
                 {
                     @* 部屋主は同じ部屋・同じ設定で続けて次の対局を始められる(ほかの人の画面も、始まると対局画面に切り替わる) *@
                     @if (Battle.Room?.IsHost == true)
@@ -867,6 +875,21 @@ else
         </div>
     };
 
+    /// <summary>
+    /// 掛け声・役の声の行の右端(対戦のときだけ)。「自分だけ」(自分の席の声を自分の画面だけ)・「みんなにも」(自分の席の声をみんなの画面でも)・
+    /// 「全員の声」(全員(CPU も)の声を、みんなの画面でこの声にする)。
+    /// </summary>
+    private RenderFragment VoiceShareButtons(OwnerStyle os, OwnerShare item) => __builder =>
+    {
+        if (mode != GameMode.Battle) return;
+        var share = os.VoiceShareOf(item);
+        <div class="detail-share three">
+            <button class="toggle @(share == VoiceShare.Mine ? "on" : "")" title="自分の席の声を、自分の画面だけで" @onclick="() => Battle.SetOwnerStyleAsync(os.WithVoiceShare(item, VoiceShare.Mine))">自分だけ</button>
+            <button class="toggle @(share == VoiceShare.Shared ? "on" : "")" title="自分の席の声を、みんなの画面でも" @onclick="() => Battle.SetOwnerStyleAsync(os.WithVoiceShare(item, VoiceShare.Shared))">みんなにも</button>
+            <button class="toggle @(share == VoiceShare.All ? "on" : "")" title="全員(CPU も)の声を、みんなの画面でこの声に" @onclick="() => Battle.SetOwnerStyleAsync(os.WithVoiceShare(item, VoiceShare.All))">全員の声</button>
+        </div>
+    };
+
     private readonly SecretTaps doraTaps = new();   // ドラの枠のいちばん右の牌のタップ(7 回で合言葉の欄を出す)
     private bool ownerKeyOpen;        // 対局中の合言葉の欄を出しているか
     private string ownerKeyInput = "";
@@ -899,10 +922,11 @@ else
     }
 
     /// <summary>いまの演出(鳴き・和了など)の掛け声の声。その演出の席の人が声を決めていれば、その声。</summary>
-    private VoiceStyle EffectVoice => Play.Effect is { Seat: >= 0 } e ? OwnerStyles.VoiceOf(SeatStyleOf(e.Seat), voice) : voice;
+    // 決めていなければ、管理者が「全員の声」にした声(席の無い演出(流局・バトルスタート)も)、無ければ URL の設定の声。
+    private VoiceStyle EffectVoice => OwnerStyles.VoiceOf(Play.Effect is { Seat: >= 0 } e ? SeatStyleOf(e.Seat) : null, SeatStylesNow, voice);
 
     /// <summary>局の結果の役の読み上げの声。和了した人が役の声を決めていれば、その声。</summary>
-    private VoiceStyle RevealVoice(RoundResult r) => r.Wins.Count > 0 ? OwnerStyles.YakuVoiceOf(SeatStyleOf(r.Wins[0].Winner), yakuVoice) : yakuVoice;
+    private VoiceStyle RevealVoice(RoundResult r) => r.Wins.Count > 0 ? OwnerStyles.YakuVoiceOf(SeatStyleOf(r.Wins[0].Winner), SeatStylesNow, yakuVoice) : yakuVoice;
     private IReadOnlyList<Heroine> heroines = HeroineCatalog.All;   // 遊べる女の子(URL の設定 heroines=…。管理者が解放した子。無ければ全員)
 
     /// <summary>その ID の女の子(解放されていなければ null)。</summary>

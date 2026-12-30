@@ -17,8 +17,12 @@ public class SeatStyleTests
     public void 解放するスタンプは使えない文字と重なりを捨て_多すぎたら切る()
     {
         Assert.Equal(new SeatStyle(Stamps: ["rena_1", "zundamon_2"]), new SeatStyle(Stamps: ["rena_1", "<x>", "rena_1", "zundamon_2"]).Normalize());
-        Assert.Equal(new SeatStyle(TextStamps: true), new SeatStyle(TextStamps: true, Stamps: ["BAD"]).Normalize());
-        Assert.Null(new SeatStyle(Stamps: []).Normalize());
+        Assert.Equal(new SeatStyle(TextStamps: true, Stamps: []), new SeatStyle(TextStamps: true, Stamps: ["BAD"]).Normalize());   // 使えない ID だけなら「1 つも使えない」
+        Assert.Equal(new SeatStyle(Stamps: []), new SeatStyle(Stamps: []).Normalize());   // 空は「1 つも使えない」(いつもの null とは別)
+        Assert.NotEqual(new SeatStyle(Stamps: []), new SeatStyle());
+        Assert.Equal(new SeatStyle(TextStamps: false), new SeatStyle(TextStamps: false).Normalize());   // 使えなくする
+        Assert.Null(new SeatStyle(VoiceForAll: true).Normalize());   // 「全員の声」は声を決めているときだけ
+        Assert.Equal(new SeatStyle(Voice: "standard", VoiceForAll: true), new SeatStyle(Voice: "standard", VoiceForAll: true).Normalize());
         var many = Enumerable.Range(0, 100).Select(i => $"s{i}").ToArray();
         Assert.Equal(SeatStyle.MaxStamps, new SeatStyle(Stamps: many).Normalize()!.Stamps!.Count);
         Assert.NotEqual(new SeatStyle(Stamps: ["a", "b"]), new SeatStyle(Stamps: ["b", "a"]));

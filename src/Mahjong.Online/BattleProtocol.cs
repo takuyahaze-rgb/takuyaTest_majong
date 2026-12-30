@@ -70,34 +70,40 @@ public sealed record RoomState(string Code, IReadOnlyList<SeatInfo> Seats, Battl
 
 /// <summary>
 /// 管理者だけが決められる、席ごとの見た目・声・スタンプ(席の近くに出すアイコン、その人の鳴き・和了の掛け声と役の読み上げの声、
-/// 解放するスタンプ)。管理者が項目ごとに「みんなにも」を選んだものだけサーバーが預かり、部屋の全員の画面に送る。
+/// スタンプの解放)。管理者が項目ごとに「みんなにも」を選んだものだけサーバーが預かり、部屋の全員の画面に送る。
 /// ID は Mahjong.Web の OwnerIcons・VoiceSettings・Stamps のもの(null は「いつもの」)。
 /// </summary>
-/// <param name="TextStamps">吹き出しのスタンプ(文字のスタンプ)を解放するか(管理者画面で使えなくしていても使えるようにする)。</param>
-/// <param name="Stamps">解放するキャラクタースタンプの ID(管理者画面で選んでいなくても使えるようにする)。</param>
+/// <param name="TextStamps">吹き出しのスタンプ(文字のスタンプ)を使えるようにするか(true 解放する・false 使えなくする・null いつもの=URL の設定のまま)。</param>
+/// <param name="Stamps">使えるキャラクタースタンプの ID(URL の設定の代わりに、これだけを使えるようにする。空は 1 つも使えない。null はいつもの)。</param>
+/// <param name="VoiceForAll">掛け声を、この席だけでなく全員(CPU も)の掛け声にするか。</param>
+/// <param name="YakuVoiceForAll">役の読み上げの声を、全員の和了の声にするか。</param>
 public sealed record SeatStyle(string? HeroineId = null, string? Voice = null, string? YakuVoice = null,
-    bool TextStamps = false, IReadOnlyList<string>? Stamps = null)
+    bool? TextStamps = null, IReadOnlyList<string>? Stamps = null, bool VoiceForAll = false, bool YakuVoiceForAll = false)
 {
-    /// <summary>解放するキャラクタースタンプの数の上限(送られてくる量を抑える)。</summary>
+    /// <summary>キャラクタースタンプの数の上限(送られてくる量を抑える)。</summary>
     public const int MaxStamps = 32;
 
     /// <summary>
-    /// ID に使える文字(英小文字・数字・_、24 文字まで)だけを残す(スタンプは重なりを除き、多すぎたら切る)。何も残らなければ null。
+    /// ID に使える文字(英小文字・数字・_、24 文字まで)だけを残す(スタンプは重なりを除き、多すぎたら切る)。何も決めていなければ null。
+    /// 「全員の声」は声を決めているときだけ残す。
     /// </summary>
     public SeatStyle? Normalize()
     {
         static string? Id(string? s) => SeatStamp.IsValidId(s) ? s : null;
-        var stamps = (Stamps ?? []).Where(SeatStamp.IsValidId).Distinct().Take(MaxStamps).ToArray();
-        var n = new SeatStyle(Id(HeroineId), Id(Voice), Id(YakuVoice), TextStamps, stamps.Length > 0 ? stamps : null);
-        return n.HeroineId is null && n.Voice is null && n.YakuVoice is null && !n.TextStamps && n.Stamps is null ? null : n;
+        var stamps = Stamps?.Where(SeatStamp.IsValidId).Distinct().Take(MaxStamps).ToArray();
+        string? voice = Id(Voice), yakuVoice = Id(YakuVoice);
+        var n = new SeatStyle(Id(HeroineId), voice, yakuVoice, TextStamps, stamps, VoiceForAll && voice is not null, YakuVoiceForAll && yakuVoice is not null);
+        return n.HeroineId is null && n.Voice is null && n.YakuVoice is null && n.TextStamps is null && n.Stamps is null ? null : n;
     }
 
-    /// <summary>中身で比べる(スタンプの ID は並びも含めて比べる)。</summary>
+    /// <summary>中身で比べる(スタンプの ID は並びも含めて比べる。null(いつもの)と空(1 つも使えない)は別)。</summary>
     public bool Equals(SeatStyle? other) =>
         other is not null && HeroineId == other.HeroineId && Voice == other.Voice && YakuVoice == other.YakuVoice && TextStamps == other.TextStamps
-        && (Stamps ?? []).SequenceEqual(other.Stamps ?? []);
+        && VoiceForAll == other.VoiceForAll && YakuVoiceForAll == other.YakuVoiceForAll
+        && (Stamps is null) == (other.Stamps is null) && (Stamps ?? []).SequenceEqual(other.Stamps ?? []);
 
-    public override int GetHashCode() => HashCode.Combine(HeroineId, Voice, YakuVoice, TextStamps, string.Join(",", Stamps ?? []));
+    public override int GetHashCode() =>
+        HashCode.Combine(HeroineId, Voice, YakuVoice, TextStamps, Stamps is null ? null : string.Join(",", Stamps), VoiceForAll, YakuVoiceForAll);
 }
 
 /// <summary>

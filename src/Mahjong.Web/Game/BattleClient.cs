@@ -405,6 +405,7 @@ public sealed class BattleClient(IKeyValueStorage storage) : IGameSession, IAsyn
     {
         _snapshot = null;   // 画面の番号(_lastVersion)は同じ部屋の中では増え続けるので戻さない(ほかの部屋に入るときに戻す)
         _showGame = false;
+        NextGameStarting = false;
         _sentTurn = _sentCall = _sentReady = false;
     }
 
@@ -429,6 +430,15 @@ public sealed class BattleClient(IKeyValueStorage storage) : IGameSession, IAsyn
         // 後から作られた画面より遅れて届いた古い画面は捨てる(番号 0 は番号を付けない古いサーバーなので、そのまま使う)
         if (snapshot.Version != 0 && snapshot.Version <= _lastVersion) return;
         if (snapshot.Version != 0) _lastVersion = snapshot.Version;
+        // 終局の結果を見ているときに次の対局が始まっても、サーバーは最初の配牌まで盤面の無い画面を送ってくる。
+        // それを使うと対局画面が無くなり、待機画面が一瞬出てしまうので、盤面が届くまでは終局の画面のまま「始めています」と出す
+        if (snapshot.IsRunning && snapshot.View is null && _snapshot is { View: not null, FinalResult: not null })
+        {
+            NextGameStarting = true;
+            Notify();
+            return;
+        }
+        NextGameStarting = false;
         // 対局が始まったら数える(画面の局の切り替わりの演出を、対局ごとに作り直すため)
         if (snapshot.IsRunning && _snapshot?.IsRunning != true) GameCount++;
         // 新しい対局が始まったら(終局の結果を見ていても)対局画面に切り替える
@@ -465,6 +475,9 @@ public sealed class BattleClient(IKeyValueStorage storage) : IGameSession, IAsyn
         System.Text.Json.JsonSerializer.Serialize(a) == System.Text.Json.JsonSerializer.Serialize(b);
 
     // ───── 対局画面(IGameSession) ─────
+
+    /// <summary>終局の結果を見ているときに次の対局が始まり、最初の盤面が届くのを待っているところか。</summary>
+    public bool NextGameStarting { get; private set; }
 
     /// <summary>この部屋で対局が始まった回数(続けて次の対局を始めたときも増える)。</summary>
     public int GameCount { get; private set; }

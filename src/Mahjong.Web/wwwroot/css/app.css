@@ -193,6 +193,7 @@ img.tile.kita { margin-left: 0.4cqh; }
 .opp-plate.pos-2 { right: calc(50cqw + 31cqh); top: 1cqh; }
 
 /* 中央パネル */
+.center-panel.intro-hidden { visibility: hidden; }   /* 局の始めの演出(バトルスタート・積み直し)の間は、手牌と一緒に隠す */
 .center-panel {
     position: absolute;
     left: 50cqw;
@@ -1720,6 +1721,7 @@ img.tile.wait-tile { width: 5cqh; }
 .detail-choices { display: flex; flex-wrap: wrap; align-items: center; gap: 0.8cqh; }
 .detail-share { display: flex; gap: 0.6cqh; padding-left: 1.2cqh; border-left: 0.15cqh dashed rgba(255, 210, 90, 0.5); }
 .detail-panel .detail-share button.toggle { font-size: 2.2cqh; padding: 0.7cqh 1.6cqh; }
+.detail-panel .detail-share.three button.toggle { padding: 0.7cqh 1.1cqh; }   /* 掛け声・役の声は「自分だけ・みんなにも・全員の声」の 3 つ */
 .detail-panel button.toggle.owner-icon { padding: 0.35cqh; border-radius: 50%; line-height: 0; }
 .detail-panel button.toggle.owner-icon img { width: 6.4cqh; height: 6.4cqh; border-radius: 50%; display: block; }
 .detail-panel button.toggle.owner-stamp { padding: 0.35cqh; border-radius: 1cqh; line-height: 0; background: #fff; opacity: 0.55; }
@@ -1763,12 +1765,12 @@ img.tile.wait-tile { width: 5cqh; }
 /* ───── 対局中のスタンプ(Home.razor・Stamps.cs)。右上のボタンでパレットを開き、選ぶと出した人の席の近くに 3 秒出る ───── */
 .stage .stamp-btn {
     position: absolute; right: 3cqh; top: 14cqh; z-index: 9;
-    width: 11cqh; height: 11cqh; padding: 0; border-radius: 50%;
-    font-size: 6cqh; line-height: 1; background: rgba(0, 0, 0, 0.55); color: #fff;
+    width: 16.5cqh; height: 16.5cqh; padding: 0; border-radius: 50%;   /* 押しやすいよう大きめ(前の 1.5 倍) */
+    font-size: 9cqh; line-height: 1; background: rgba(0, 0, 0, 0.55); color: #fff;
     border: 0.4cqh solid rgba(255, 255, 255, 0.6);
     box-shadow: 0 0.5cqh 1cqh rgba(0, 0, 0, 0.4);
 }
-.stage .stamp-btn.chara { top: 27cqh; overflow: hidden; background: #fff; }   /* キャラクタースタンプ: 吹き出しのボタンの下 */
+.stage .stamp-btn.chara { top: 32.5cqh; overflow: hidden; background: #fff; }   /* キャラクタースタンプ: 吹き出しのボタンの下 */
 .stage .stamp-btn.chara.alone { top: 14cqh; }   /* 吹き出しのスタンプが使えないときは、吹き出しのボタンの場所に出す */
 .stage .stamp-btn.chara img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; display: block; pointer-events: none; }
 .stage audio.stamp-preload { display: none; }
@@ -1776,12 +1778,12 @@ img.tile.wait-tile { width: 5cqh; }
 .stage .stamp-btn:disabled { opacity: 0.4; cursor: default; }
 /* 一覧はボタンの左に開く。下端は 44cqh より上(鳴き・リーチのポップアップは上端が約 46〜50cqh なので重ならない) */
 .stage .stamp-palette {
-    position: absolute; right: 16cqh; top: 12cqh; z-index: 30;
+    position: absolute; right: 22cqh; top: 12cqh; z-index: 30;
     display: grid; gap: 1cqh; padding: 1.2cqh;
     border-radius: 1.6cqh; background: rgba(0, 0, 0, 0.75); border: 0.25cqh solid rgba(255, 255, 255, 0.35);
 }
 .stage .stamp-palette.text { grid-template-columns: repeat(4, 14cqh); }    /* 吹き出し 8 個: 4 列 × 2 段 */
-.stage .stamp-palette.chara { grid-template-columns: repeat(4, 21cqh); }   /* キャラクタースタンプ: 4 列 × 1 段(絵が 370×320 なので横長の枠。下端 約 33cqh) */
+.stage .stamp-palette.chara { grid-template-columns: repeat(var(--stamp-cols, 4), 21cqh); }   /* キャラクタースタンプ: 使えるものだけを詰めて 1 段(4 個まで。絵が 370×320 なので横長の枠。下端 約 33cqh) */
 .stage .stamp-pick { width: 14cqh; height: 14cqh; padding: 0.4cqh; border-radius: 1.2cqh; background: rgba(255, 255, 255, 0.08); }
 .stage .stamp-pick img { width: 100%; height: 100%; object-fit: contain; display: block; pointer-events: none; }
 .stage .stamp-palette.chara .stamp-pick { width: 21cqh; height: 18.2cqh; background: rgba(255, 255, 255, 0.18); }

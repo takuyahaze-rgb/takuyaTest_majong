@@ -110,4 +110,33 @@ public class BattleClientSnapshotTests
         client.OnSnapshot(new BattleSnapshot { Version = 5, FinalResult = new Mahjong.Engine.GameResult([30000, 20000, 25000, 25000], [0, 2, 3, 1], 8) });
         Assert.Same(final, client.FinalResult);
     }
+
+    private static PlayerView SomeView()
+    {
+        PublicPlayerInfo P(int seat) => new(seat, 35000, TileKind.East, [], [], false, 13);
+        return new PlayerView(0, [], [], null, false, [P(0), P(1), P(2)], [], TileKind.East, TileKind.East, 1, 0, 0, 0, 30, RuleSet.Sanma);
+    }
+
+    [Fact]
+    public void 終局の画面で次の対局が始まっても_最初の盤面が届くまで待機画面に戻らない()
+    {
+        var client = InRoom();
+        client.OnSnapshot(new BattleSnapshot { Version = 1, IsRunning = true, View = SomeView() });
+        var final = new Mahjong.Engine.GameResult([35000, 35000, 35000], [0, 1, 2], 3);
+        client.OnSnapshot(new BattleSnapshot { Version = 2, IsRunning = false, View = SomeView(), FinalResult = final });
+        int games = client.GameCount;
+
+        // 部屋主が「続けて対局する」を押した直後: サーバーは盤面の無い画面を送ってくる
+        client.OnSnapshot(new BattleSnapshot { Version = 3, IsRunning = true });
+        Assert.True(client.HasGame);             // 対局画面(終局の画面)のまま。待機画面には戻らない
+        Assert.True(client.NextGameStarting);    // 「次の対局を始めています」
+        Assert.Same(final, client.FinalResult);
+
+        // 最初の盤面が届いたら、新しい対局の画面に切り替わる
+        client.OnSnapshot(new BattleSnapshot { Version = 4, IsRunning = true, View = SomeView() });
+        Assert.True(client.HasGame);
+        Assert.False(client.NextGameStarting);
+        Assert.Null(client.FinalResult);
+        Assert.Equal(games + 1, client.GameCount);
+    }
 }
