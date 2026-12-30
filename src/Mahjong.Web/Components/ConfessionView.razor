@@ -10,6 +10,13 @@
 <div class="confession" style="--heroine-color:@Heroine.Color" @onclick="Next">
     @* 場面ごとの挿絵。絵が変わったら、ふわっと切り替える *@
     <img class="confession-picture" @key="Picture" src="@Picture" alt="" draggable="false" />
+    @* 次の場面の挿絵を先に読み込んでおく(スマホで絵が替わるときに遅れて出ないように) *@
+    <div class="confession-preload" aria-hidden="true">
+        @foreach (var src in Heroine.ConfessionPictures)
+        {
+            <img src="@src" alt="" />
+        }
+    </div>
     @if (Corner is not null)
     {
         @* 右上のボタン(BGM の ON/OFF)。押してもセリフは進めない *@

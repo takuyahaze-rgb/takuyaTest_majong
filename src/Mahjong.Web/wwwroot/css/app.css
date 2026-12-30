@@ -787,6 +787,8 @@ button.heroine-card { position: relative; }
 @keyframes confession-zoom { from { scale: 1.08; } to { scale: 1; } }
 /* 場面が変わって挿絵が替わったときは、ふわっと出す */
 @keyframes confession-picture-in { from { opacity: 0; } to { opacity: 1; } }
+/* 次の場面の挿絵の先読み(見せない) */
+.confession-preload { position: absolute; width: 1px; height: 1px; overflow: hidden; opacity: 0; pointer-events: none; }
 /* ふわふわ上っていくハート */
 .confession-hearts { position: absolute; inset: 0; pointer-events: none; display: flex; justify-content: space-around; align-items: flex-end; }
 .confession-hearts span {
@@ -834,7 +836,7 @@ button.heroine-card { position: relative; }
 .confession-box .next-mark { position: absolute; right: 14px; bottom: 4px; font-size: 0.75em; color: var(--heroine-color); animation: hint-blink 0.8s ease-in-out infinite alternate; }
 .confession-reward {
     position: absolute;
-    width: min(620px, 94cqw);
+    width: min(620px, 94cqw, calc(100cqw - 150px));   /* 右上の BGM ボタンに重ならないよう、左右をあける */
     max-height: 92cqh;
     overflow-y: auto;
     padding: 16px;
@@ -850,7 +852,7 @@ button.heroine-card { position: relative; }
 .confession-reward p { margin: 0 0 10px; }
 .reward-thumbs { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
 .reward-thumbs img { height: 110px; border-radius: 8px; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3); }
-.reward-thumbs.many img { height: 64px; }
+.reward-thumbs.many img { height: min(64px, 14cqh); }   /* 枚数が多いときは小さく。低い画面ではさらに小さく */
 .confession-reward button.primary { margin-top: 12px; background: var(--heroine-color); color: #fff; }
 
 /* アルバム(ヒロインごとのタブ + 一覧) */
