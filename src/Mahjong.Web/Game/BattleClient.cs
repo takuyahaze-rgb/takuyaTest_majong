@@ -28,6 +28,9 @@ public sealed class BattleClient(IKeyValueStorage storage) : IGameSession, IAsyn
     /// <summary>管理者が決めた自分の席の見た目と声を保存しておく名前。</summary>
     public const string OwnerStyleName = "mahjong.battle.ownerStyle";
 
+    /// <summary>自分の席の近くに出すアイコン(誰でも選べる。詳細設定で選ぶ)を保存するキー。</summary>
+    public const string IconKey = "mahjong.icon";
+
     private HubConnection? _hub;
     private BattleSnapshot? _snapshot;
     private bool _showGame;        // 対局画面を出すか(終局のあと「待機画面へ」で false)
@@ -77,6 +80,7 @@ public sealed class BattleClient(IKeyValueStorage storage) : IGameSession, IAsyn
         Name = await storage.GetAsync(NameKey) ?? "";
         AiSupport = await storage.GetAsync(AiSupportKey) == "1";
         OwnerStyle = OwnerStyle.Parse(await storage.GetAsync(OwnerStyleName));
+        PlayerIcon = OwnerIcons.Find(await storage.GetAsync(IconKey))?.Id;
     }
 
     /// <summary>前に入っていた部屋の番号(読み込み直したときに戻るため)。</summary>
@@ -206,6 +210,7 @@ public sealed class BattleClient(IKeyValueStorage storage) : IGameSession, IAsyn
         OnRoom(result.Room);
         await storage.SetAsync(RoomKey, result.Room.Code);
         if (result.Room.Seats.FirstOrDefault(s => s.Seat == result.Room.YourSeat)?.AiSupport != AiSupport) await SetAiSupportAsync(AiSupport);
+        _sentIcon = Unsent;   // 部屋に入ったら(つなぎ直したときも)アイコンを送り直す
         await VerifyOwnerAsync();
         return true;
     }
@@ -377,6 +382,35 @@ public sealed class BattleClient(IKeyValueStorage storage) : IGameSession, IAsyn
 
     /// <summary>席 0〜3 の見た目と声(席 0 が自分。管理者が「みんなにも」を選んだ席だけ)。</summary>
     public IReadOnlyList<SeatStyle?> SeatStyles => _snapshot?.SeatStyles ?? [];
+
+    /// <summary>席 0〜3 の人が選んだアイコン(席 0 が自分)。</summary>
+    public IReadOnlyList<string?> SeatIcons => _snapshot?.SeatIcons ?? [];
+
+    /// <summary>自分が選んだアイコンの ID(選んでいなければ null。選べなくなったアイコンでも覚えておき、出すかは画面が決める)。</summary>
+    public string? PlayerIcon { get; private set; }
+
+    /// <summary>自分の席の近くに出すアイコンを選ぶ(null で外す。この端末に保存する)。</summary>
+    public async Task SetPlayerIconAsync(string? iconId)
+    {
+        PlayerIcon = OwnerIcons.Find(iconId)?.Id;
+        if (PlayerIcon is null) await storage.RemoveAsync(IconKey);
+        else await storage.SetAsync(IconKey, PlayerIcon);
+        Notify();
+    }
+
+    private const string Unsent = "\u0000";
+    private string? _sentIcon = Unsent;   // サーバーに送ったアイコン(まだ送っていなければ Unsent)
+
+    /// <summary>
+    /// 部屋にいるとき、いま出すアイコン(選んだアイコンのうち、URL の設定と管理者の設定で選べるもの。無ければ null)をサーバーに送る(前に送ったものと同じなら送らない)。
+    /// </summary>
+    public async Task SyncIconAsync(string? iconId)
+    {
+        if (Room is null || _hub is null || Connection != BattleConnection.Connected || iconId == _sentIcon) return;
+        _sentIcon = iconId;
+        try { await _hub.InvokeAsync(BattleHubNames.SetIcon, iconId); }
+        catch (Exception) { _sentIcon = Unsent; }   // 送れなかったら、次に描き直したときにもう一度送る
+    }
 
     /// <summary>席 0〜3 に出ているスタンプ(席 0 が自分)。</summary>
     public IReadOnlyList<SeatStamp?> SeatStamps => _snapshot?.SeatStamps ?? [];

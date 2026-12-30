@@ -3,111 +3,120 @@ using Mahjong.Web.Game;
 
 namespace Mahjong.Web.Tests;
 
-/// <summary>管理者が決める、自分の席のアイコン・声・スタンプの解放と、項目ごとの「みんなにも」。</summary>
+/// <summary>管理者が項目ごとに決める「初期設定・みんなにも・自分のみ」(アイコン・掛け声・役の声・吹き出しのスタンプ・キャラクタースタンプ)。</summary>
 public class OwnerStyleTests
 {
+    private static readonly OwnerScope D = OwnerScope.Default, E = OwnerScope.Everyone, M = OwnerScope.OnlyMe;
+
     [Fact]
     public void 端末に保存した形から読み戻せる_壊れた値は捨てる()
     {
-        var style = new OwnerStyle("rena", "standard", "zundamon", true, ["zundamon_2", "rena_1"], OwnerShare.Icon | OwnerShare.Stamps);
+        var style = new OwnerStyle(E, "standard", M, "zundamon", E, M, ["zundamon_2", "rena_1"], E, ["rena", "zundamon"]);
         Assert.Equal(style, OwnerStyle.Parse(style.Format()));
-        Assert.Equal(new OwnerStyle("zundamon"), OwnerStyle.Parse(new OwnerStyle("zundamon").Format()));
-        Assert.Equal(new OwnerStyle(Stamps: ["rena_1"]), OwnerStyle.Parse("c=rena_1,nobody,hello"));   // 知らない ID・文字のスタンプは捨てる
+        foreach (var s in new[] { OwnerStyle.None, new OwnerStyle(StampScope: M, Stamps: []), new OwnerStyle(IconScope: E, Icons: []), new OwnerStyle(D, "metan") })
+            Assert.Equal(s, OwnerStyle.Parse(s.Format()));
+        Assert.Equal(new OwnerStyle(StampScope: E, Stamps: ["rena_1"]), OwnerStyle.Parse("vs=;cs=e;c=rena_1,nobody,hello"));   // 知らない ID・文字のスタンプは捨てる
+        Assert.Equal(new OwnerStyle(IconScope: M, Icons: ["miu"]), OwnerStyle.Parse("vs=x;v=<bad>;is=m;i=miu,nobody"));
         Assert.Equal(OwnerStyle.None, OwnerStyle.Parse(null));
-        Assert.Equal(new OwnerStyle("miu"), OwnerStyle.Parse("h=miu;v=<bad>;s=0;x"));
     }
 
     [Fact]
-    public void 前の形のs1はアイコンと声をまとめてみんなにも()
+    public void 前の形は_みんなにもにした項目はみんなにも_ほかの選んでいた項目は自分のみ()
     {
-        var old = OwnerStyle.Parse("h=rena;v=standard;y=;s=1");
-        Assert.Equal(new OwnerStyle("rena", "standard", Share: OwnerShare.Icon | OwnerShare.Voice | OwnerShare.YakuVoice), old);
-        Assert.Equal(OwnerShare.None, OwnerStyle.Parse("h=rena;s=0").Share);
+        Assert.Equal(new OwnerStyle(E, "standard", D, null), OwnerStyle.Parse("h=rena;v=standard;y=;s=1"));
+        Assert.Equal(new OwnerStyle(M, "standard", E, "metan", E, M, ["rena_1"]), OwnerStyle.Parse("h=;v=standard;y=metan;t=on;c=rena_1;s=y,t"));
+        Assert.Equal(OwnerStyle.None, OwnerStyle.Parse("h=;v=;y=;t=off;c=;s=t"));   // 前の「しない」は初期設定
     }
 
     [Fact]
-    public void 相手に送るのはみんなにもにした項目だけ_何も無ければ送らない()
+    public void 管理者の端末では_自分のみでも使える()
     {
-        var style = new OwnerStyle("rena", "standard", "zundamon", true, ["rena_1"]);
-        Assert.Null(style.Shared);   // 自分だけ
-        Assert.Equal(new SeatStyle("rena"), style.WithShare(OwnerShare.Icon, true).Shared);
-        Assert.Equal(new SeatStyle(Voice: "standard", TextStamps: true),
-            style.WithShare(OwnerShare.Voice, true).WithShare(OwnerShare.TextStamps, true).Shared);
-        Assert.Equal(new SeatStyle(YakuVoice: "zundamon", Stamps: ["rena_1"]),
-            style.WithShare(OwnerShare.YakuVoice, true).WithShare(OwnerShare.Stamps, true).Shared);
-        Assert.Null(style.WithShare(OwnerShare.Icon, true).WithShare(OwnerShare.Icon, false).Shared);
-        Assert.Null(new OwnerStyle(Share: OwnerShare.Icon | OwnerShare.TextStamps).Shared);   // 選んでいない項目は「みんなにも」でも送らない
-        Assert.Equal(new SeatStyle("rena", "standard", "zundamon", true, ["rena_1"]), style.Style);
+        var style = new OwnerStyle(M, "standard", M, "zundamon", M, M, ["rena_1"], M, ["rena"]);
+        Assert.Equal(new SeatStyle("standard", "zundamon", true, ["rena_1"], ["rena"]), style.Style);
+        Assert.Null(OwnerStyle.None.Style);
+        Assert.Null(new OwnerStyle(D, "standard", StampScope: D, Stamps: ["rena_1"]).Style);   // 初期設定なら、選んであっても使わない
     }
 
     [Fact]
-    public void キャラクタースタンプの解放は押すごとに切り替わり_並びはスタンプの順()
+    public void ほかの人に送るのは_みんなにもなら選んだもの_自分のみなら使えないこと()
     {
-        var style = OwnerStyle.None.ToggleStamp("zundamon_2").ToggleStamp("rena_1");
-        Assert.Equal(["zundamon_2", "rena_1"], style.Stamps);
-        Assert.True(style.Unlocks("rena_1"));
-        Assert.Equal([], style.ToggleStamp("rena_1").ToggleStamp("zundamon_2").Stamps!);   // 全部外すと「1 つも使えない」
+        var everyone = new OwnerStyle(E, "standard", E, "zundamon", E, E, ["rena_1"], E, ["rena"]);
+        Assert.Equal(new SeatStyle("standard", "zundamon", true, ["rena_1"], ["rena"]), everyone.Shared);
+        var mine = new OwnerStyle(M, "standard", M, "zundamon", M, M, ["rena_1"], M, ["rena"]);
+        Assert.Equal(new SeatStyle(null, null, false, [], []), mine.Shared);   // 声は送らず、スタンプ・アイコンは「使えない」
+        Assert.Null(OwnerStyle.None.Shared);
+        Assert.Null(new OwnerStyle(M, "standard").Shared);   // 声だけ「自分のみ」なら何も送らない
+    }
+
+    [Fact]
+    public void 初期設定から切り替えると_URLの設定で使えるものを選んでおく_声も()
+    {
+        string[] usualStamps = ["zundamon_1", "zundamon_2"];
+        var s = OwnerStyle.None.WithStampScope(E, usualStamps);
+        Assert.Equal(["zundamon_1", "zundamon_2"], s.Stamps);
+        Assert.Equal(["zundamon_2"], s.ToggleStamp("zundamon_1").Stamps);
+        Assert.Equal(["zundamon_2"], s.ToggleStamp("zundamon_1").WithStampScope(D, usualStamps).WithStampScope(M, usualStamps).Stamps);   // 選んだものは覚えておく
         Assert.Equal([], OwnerStyle.None.ToggleStamp("hello").Stamps!);   // 文字のスタンプ・知らない ID は入らない
-        // いつもの(Stamps が null)からは、URL の設定で使えるものから切り替える
-        string[] usual = ["zundamon_1", "zundamon_2"];
-        Assert.True(OwnerStyle.None.Unlocks("zundamon_1", usual));
-        Assert.Equal(["zundamon_2"], OwnerStyle.None.ToggleStamp("zundamon_1", usual).Stamps);
+        Assert.True(OwnerStyle.None.Unlocks("zundamon_1", usualStamps));
+
+        var i = OwnerStyle.None.WithIconScope(M, ["zundamon"]);
+        Assert.Equal(["zundamon"], i.Icons);
+        Assert.Equal(["rena", "zundamon"], i.ToggleIcon("rena").Icons);   // 並びはアイコンの順
+        Assert.True(i.HasIcon("zundamon"));
+        Assert.Equal([], i.ToggleIcon("zundamon").Icons!);
+
+        Assert.Equal("metan", OwnerStyle.None.WithVoiceScope(E, "metan").Voice);
+        Assert.Equal("standard", new OwnerStyle(D, "standard").WithVoiceScope(M, "metan").Voice);
+        Assert.Equal(E, OwnerStyle.None.WithYakuVoiceScope(E, "metan").YakuVoiceScope);
     }
 
     [Fact]
-    public void スタンプは管理者が決めたものが_URLの設定の代わりになる()
+    public void スタンプとアイコンは管理者が決めたものが_URLの設定の代わりになる()
     {
         // 誰も決めていなければ URL の設定のまま
-        SeatStyle?[] none = [null, new SeatStyle("rena"), null, null];
+        SeatStyle?[] none = [null, new SeatStyle("standard"), null, null];
         Assert.False(OwnerStyles.TextStampsOn(false, none));
         Assert.True(OwnerStyles.TextStampsOn(true, none));
         Assert.Equal(new HashSet<string> { "zundamon_1", "zundamon_2" }, OwnerStyles.CharacterStampsOn(["zundamon_1", "zundamon_2"], none));
-        // 管理者が「しない」・使うスタンプを決めたら、URL で使えても、そのとおりにする
-        SeatStyle?[] off = [null, new SeatStyle(TextStamps: false, Stamps: []), null, null];
-        Assert.False(OwnerStyles.TextStampsOn(true, off));
-        Assert.Empty(OwnerStyles.CharacterStampsOn(["zundamon_1", "zundamon_2"], off));
-        Assert.True(OwnerStyles.TextStampsOn(false, [null, new SeatStyle(TextStamps: true)]));
-        Assert.Equal(new HashSet<string> { "rena_1" }, OwnerStyles.CharacterStampsOn(["zundamon_1"], [null, new SeatStyle(Stamps: ["rena_1"])]));
-        // 自分の席(席 0)の設定が先
-        Assert.False(OwnerStyles.TextStampsOn(true, [new SeatStyle(TextStamps: false), new SeatStyle(TextStamps: true)]));
+        Assert.Equal(["rena", "zundamon"], OwnerStyles.IconsOn(["zundamon", "rena"], none).Select(i => i.Id));
+        // 管理者が「自分のみ」にしたら、ほかの人は URL で使えても使えない
+        var onlyMe = new OwnerStyle(TextStampScope: M, StampScope: M, Stamps: ["rena_1"], IconScope: M, Icons: ["rena"]);
+        SeatStyle?[] guest = [null, onlyMe.Shared, null, null];
+        Assert.False(OwnerStyles.TextStampsOn(true, guest));
+        Assert.Empty(OwnerStyles.CharacterStampsOn(["zundamon_1", "zundamon_2"], guest));
+        Assert.Empty(OwnerStyles.IconsOn(["zundamon"], guest));
+        // 管理者自身(自分の席が先)は使える
+        SeatStyle?[] owner = [onlyMe.Style, null, null, null];
+        Assert.True(OwnerStyles.TextStampsOn(false, owner));
+        Assert.Equal(new HashSet<string> { "rena_1" }, OwnerStyles.CharacterStampsOn([], owner));
+        Assert.Equal(["rena"], OwnerStyles.IconsOn([], owner).Select(i => i.Id));
+        // 「みんなにも」なら、ほかの人も選んだものを使える
+        var everyone = new OwnerStyle(TextStampScope: E, StampScope: E, Stamps: ["rena_1"], IconScope: E, Icons: ["miu"]);
+        SeatStyle?[] all = [null, everyone.Shared, null, null];
+        Assert.True(OwnerStyles.TextStampsOn(false, all));
+        Assert.Equal(new HashSet<string> { "rena_1" }, OwnerStyles.CharacterStampsOn([], all));
+        Assert.Equal(["miu"], OwnerStyles.IconsOn([], all).Select(i => i.Id));
     }
 
     [Fact]
-    public void 掛け声と役の声は_自分だけ_みんなにも_全員の声から選べる()
+    public void 自分の席に出すアイコンは_いま選べるものだけ()
     {
-        var style = new OwnerStyle(Voice: "standard", YakuVoice: "zundamon");
-        Assert.Equal(VoiceShare.Mine, style.VoiceShareOf(OwnerShare.Voice));
-        Assert.Null(style.Shared);
-        var shared = style.WithVoiceShare(OwnerShare.Voice, VoiceShare.Shared);
-        Assert.Equal(VoiceShare.Shared, shared.VoiceShareOf(OwnerShare.Voice));
-        Assert.Equal(new SeatStyle(Voice: "standard"), shared.Shared);
-        var all = style.WithVoiceShare(OwnerShare.Voice, VoiceShare.All).WithVoiceShare(OwnerShare.YakuVoice, VoiceShare.All);
-        Assert.Equal(VoiceShare.All, all.VoiceShareOf(OwnerShare.YakuVoice));
-        Assert.Equal(new SeatStyle(Voice: "standard", YakuVoice: "zundamon", VoiceForAll: true, YakuVoiceForAll: true), all.Shared);
-        Assert.Equal(VoiceShare.Mine, all.WithVoiceShare(OwnerShare.Voice, VoiceShare.Mine).VoiceShareOf(OwnerShare.Voice));
-        Assert.Equal(all, OwnerStyle.Parse(all.Format()));   // 保存して読み戻せる
-
-        // 「全員の声」にした席があれば、声を決めていない席(CPU も)もその声。席が決めた声が先
-        var usual = VoiceSettings.Default;
-        SeatStyle?[] seats = [null, null, null, all.Shared];
-        Assert.Equal(VoiceSettings.Standard, OwnerStyles.VoiceOf(null, seats, usual));
-        Assert.Equal(usual, OwnerStyles.VoiceOf(null, [null, shared.Shared], usual));   // 「みんなにも」はその席だけ
-        Assert.Equal(VoiceSettings.Standard, OwnerStyles.VoiceOf(shared.Shared, [null, shared.Shared], usual));
-
-        // 通常・ヒロインモード(「全員の声」のボタンが無い)では、対戦で選んだ「全員の声」は使わず、CPU の声は変えない
-        Assert.Equal(new SeatStyle(Voice: "standard", YakuVoice: "zundamon"), all.LocalStyle);
-        Assert.Equal(usual, OwnerStyles.VoiceOf(null, [all.LocalStyle, null, null, null], usual));
-        Assert.Null(OwnerStyle.None.LocalStyle);
+        var available = OwnerStyles.IconsOn(["zundamon"], []);
+        Assert.Equal("zundamon", OwnerStyles.IconOf("zundamon", available)?.Id);
+        Assert.Null(OwnerStyles.IconOf("rena", available));   // 選んでいても、選べなくなったら出さない
+        Assert.Null(OwnerStyles.IconOf(null, available));
     }
 
     [Fact]
-    public void スタンプの解放は_いつもの_解放する_しないを保存できる_前の形も読める()
+    public void URLの選べるアイコンは知らないものを捨て_アイコンの順に並べる()
     {
-        foreach (var s in new[] { new OwnerStyle(TextStamps: true), new OwnerStyle(TextStamps: false), new OwnerStyle(Stamps: []), new OwnerStyle(Stamps: ["rena_2"]) })
-            Assert.Equal(s, OwnerStyle.Parse(s.Format()));
-        // 前の形: t=0 と空の c= は「いつもの」(前は解放を足すだけだったので、今までの動きを変えない)
-        Assert.Equal(OwnerStyle.None, OwnerStyle.Parse("h=;v=;y=;t=0;c=;s="));
-        Assert.Equal(new OwnerStyle(TextStamps: true), OwnerStyle.Parse("t=1"));
+        Assert.Equal(["rena", "zundamon"], OwnerIcons.ParseAllowed("zundamon,nobody,rena"));
+        Assert.Empty(OwnerIcons.ParseAllowed(null));
+        Assert.Equal("rena,zundamon", OwnerIcons.ToQuery(["zundamon", "rena", "x"]));
+        Assert.Equal(["zundamon"], OwnerIcons.DefaultAllowed);
+        string url = GameModes.ShareUrl("https://example/", [GameMode.Normal], icons: ["zundamon"]);
+        Assert.Equal("https://example/?icons=zundamon", url);
+        Assert.Equal("https://example/", GameModes.ShareUrl("https://example/", [GameMode.Normal], icons: []));
     }
 
     [Fact]
@@ -129,11 +138,11 @@ public class OwnerStyleTests
     [Fact]
     public void 自分の席は管理者なら自分の設定_ほかの席は届いたもの()
     {
-        var own = new OwnerStyle("rena", "standard");   // 自分だけ
-        SeatStyle?[] shared = [null, new SeatStyle("miu"), null, null];
-        Assert.Equal(new SeatStyle("rena", "standard"), OwnerStyles.Of(0, shared, isOwner: true, own));
+        var own = new OwnerStyle(M, "standard");   // 自分のみ
+        SeatStyle?[] shared = [null, new SeatStyle("metan"), null, null];
+        Assert.Equal(new SeatStyle("standard"), OwnerStyles.Of(0, shared, isOwner: true, own));
         Assert.Null(OwnerStyles.Of(0, shared, isOwner: false, own));   // 合言葉が合わなければ使わない
-        Assert.Equal(new SeatStyle("miu"), OwnerStyles.Of(1, shared, isOwner: false, own));
+        Assert.Equal(new SeatStyle("metan"), OwnerStyles.Of(1, shared, isOwner: false, own));
         Assert.Null(OwnerStyles.Of(5, shared, isOwner: true, own));
     }
 

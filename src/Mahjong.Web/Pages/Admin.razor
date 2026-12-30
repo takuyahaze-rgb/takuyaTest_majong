@@ -21,7 +21,7 @@
     <p class="sub">上から順に設定を選び、いちばん下で URL を発行して送ってください。遊ぶ人はこれらの設定を変えられません。</p>
 
     @{
-        string settingsUrl = GameModes.ShareUrl(Nav.BaseUri, modes, cpuLevels, table, autoLevel, Seed, confessed, hearts, voice, heroineVoices, yakuVoice, bgms, loveBgms, unlockedHeroines, allowedStamps, textStamps);
+        string settingsUrl = GameModes.ShareUrl(Nav.BaseUri, modes, cpuLevels, table, autoLevel, Seed, confessed, hearts, voice, heroineVoices, yakuVoice, bgms, loveBgms, unlockedHeroines, allowedStamps, textStamps, allowedIcons);
         bool hasCpu = modes.Any(m => m != GameMode.Battle);
         int step = 0;   // 見出しの番号
     }
@@ -148,6 +148,28 @@
             </div>
         </div>
         <p class="note">VOICEVOX の声の表記(音声ソフトの利用規約による)は、開始画面などの右下の「クレジット」に載せています。</p>
+    </section>
+
+    @* ───── アイコン(遊ぶ人が詳細設定で選び、自分の席の近くに出せるアイコンを 1 つずつ選ぶ) ───── *@
+    <section class="mode-card admin-step">
+        <h2><span class="step-no">@(++step)</span>アイコン</h2>
+        <p class="lead">遊ぶ人が対局画面の「詳細設定」で選べるアイコンを選びます。選んだアイコンは自分の手牌の左上と、対戦ではほかの人の画面の名札の近くに出ます。1 つも選ばなければ、アイコンの設定は出ません。</p>
+        <div class="setting-list">
+            <div class="setting-row">
+                <span class="setting-label">アイコン</span>
+                <div class="stamp-options">
+                    @foreach (var ic in OwnerIcons.All)
+                    {
+                        var icon = ic;   // ラムダ式で使うため写しておく
+                        bool on = allowedIcons.Contains(icon.Id);
+                        <button class="stamp-option icon-option @(on ? "on" : "")" title="@icon.Name" @onclick="() => { if (!allowedIcons.Remove(icon.Id)) allowedIcons.Add(icon.Id); }">
+                            <img src="@icon.Icon" alt="@icon.Name" draggable="false" />
+                            <span class="check">@(on ? "☑ 使える" : "☐ 使えない")</span>
+                        </button>
+                    }
+                </div>
+            </div>
+        </div>
     </section>
 
     @* ───── キャラクタースタンプ(キャラクタースタンプを 1 つずつ、吹き出しのスタンプをまとめて使えるようにする) ───── *@
@@ -361,6 +383,7 @@
 
     // URL を開いた人を告白済みにする女の子(最初はなし)
     private readonly HashSet<string> allowedStamps = ["zundamon_1", "zundamon_2"];   // この URL で使えるキャラクタースタンプ(最初はずんだもんの 2 つ)
+    private readonly HashSet<string> allowedIcons = [.. OwnerIcons.DefaultAllowed];   // この URL で選べるアイコン(最初はずんだもん)
     private bool textStamps = true;   // 吹き出しのスタンプ(文字のスタンプ)を使えるか(最初は使える。使えないときだけ URL に tstamp=0)
     private string? stampPreview;   // 試聴するスタンプの声
     private int stampPreviewCount;

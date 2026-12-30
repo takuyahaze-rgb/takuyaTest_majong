@@ -133,7 +133,7 @@ public class BattleServerTests : IClassFixture<BattleServerTests.Server>
     }
 
     [Fact]
-    public async Task 合言葉が合う人だけが管理者になり_みんなにもを選ぶと相手の画面にも自分の席のアイコンと声が届く()
+    public async Task 合言葉が合う人だけが管理者になり_みんなにもを選ぶと相手の画面にも声とスタンプの設定が届く()
     {
         var ownerStorage = new MemoryStorage();
         await ownerStorage.SetAsync(BattleClient.OwnerKeyName, Server.OwnerKeyForTest);
@@ -150,20 +150,26 @@ public class BattleServerTests : IClassFixture<BattleServerTests.Server>
         Assert.Equal("ちがう合言葉", await guestStorage.GetAsync(BattleClient.OwnerKeyName));
         Assert.True(await a.SaveOwnerKeyAsync(Server.OwnerKeyForTest));
 
-        await a.SetOwnerStyleAsync(new OwnerStyle("rena", "standard", null, Stamps: ["zundamon_1"], Share: OwnerShare.Icon | OwnerShare.Voice | OwnerShare.YakuVoice | OwnerShare.Stamps));
-        await b.SetOwnerStyleAsync(new OwnerStyle("miu", "standard", null, Share: OwnerShare.Icon | OwnerShare.Voice | OwnerShare.YakuVoice | OwnerShare.Stamps));   // 管理者でない人は送っても届かない
+        await a.SetOwnerStyleAsync(new OwnerStyle(OwnerScope.Everyone, "standard", StampScope: OwnerScope.Everyone, Stamps: ["zundamon_1"]));
+        await b.SetOwnerStyleAsync(new OwnerStyle(OwnerScope.Everyone, "standard", StampScope: OwnerScope.Everyone));   // 管理者でない人は送っても届かない
+        await a.SetPlayerIconAsync("rena");   // アイコンは誰でも選べる
+        await b.SetPlayerIconAsync("miu");
         AutoPlay(a);
         AutoPlay(b);
         Assert.True(await a.StartGameAsync(seed: 5));
 
-        // B の画面では A は席 3(左)。A の決めたアイコンと声が届き、B の席には何も無い
+        // B の画面では A は席 3(左)。A の決めた声とスタンプの設定が届き、B の席には何も無い
         await WaitUntilAsync(() => b.SeatStyles.Count == 4 && b.SeatStyles[3] is not null, 20_000);
-        Assert.Equal(new SeatStyle("rena", "standard", Stamps: ["zundamon_1"]), b.SeatStyles[3]);   // 解放したキャラクタースタンプも届く
+        Assert.Equal(new SeatStyle("standard", Stamps: ["zundamon_1"]), b.SeatStyles[3]);   // 選んだキャラクタースタンプも届く
+        // アイコンは送った人の席に届く(画面が描き直すたびに送るので、ここでは手で送る)
+        await a.SyncIconAsync("rena");
+        await b.SyncIconAsync("miu");
+        await WaitUntilAsync(() => b.SeatIcons.Count == 4 && b.SeatIcons[3] == "rena" && a.SeatIcons.Count == 4 && a.SeatIcons[1] == "miu", 20_000);
         Assert.Null(b.SeatStyles[0]);
         Assert.Null(a.SeatStyles[1]);
 
-        // 「自分だけ」に戻すと、相手の画面からは消える
-        await a.SetOwnerStyleAsync(a.OwnerStyle with { Share = OwnerShare.None });
+        // 初期設定に戻すと、相手の画面からは消える
+        await a.SetOwnerStyleAsync(a.OwnerStyle with { VoiceScope = OwnerScope.Default, StampScope = OwnerScope.Default });
         await WaitUntilAsync(() => b.SeatStyles.Count == 4 && b.SeatStyles[3] is null, 20_000);
 
         await a.LeaveRoomAsync();
@@ -179,7 +185,7 @@ public class BattleServerTests : IClassFixture<BattleServerTests.Server>
         Assert.True(await a.CreateRoomAsync());
         Assert.True(await b.JoinAsync(a.Room!.Code));
         Assert.False(a.IsOwner);
-        await a.SetOwnerStyleAsync(new OwnerStyle("zundamon", Share: OwnerShare.Icon));
+        await a.SetOwnerStyleAsync(new OwnerStyle(OwnerScope.Everyone, "zundamon"));
 
         Assert.False(await a.TryOwnerKeyOnceAsync("まちがい", battle: true, ""));
         Assert.True(await a.TryOwnerKeyOnceAsync(Server.OwnerKeyForTest, battle: true, ""));

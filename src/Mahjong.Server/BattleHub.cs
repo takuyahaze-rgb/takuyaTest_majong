@@ -65,6 +65,12 @@ public sealed class BattleHub(RoomRegistry rooms, OwnerKey ownerKey) : Hub
         return true;
     }
 
+    /// <summary>自分の席の近くに出すアイコンを選ぶ(誰でも。null で外す)。</summary>
+    public void SetIcon(string? iconId)
+    {
+        if (rooms.Current(Context.ConnectionId) is var (room, id)) room.SetIcon(id, iconId);
+    }
+
     /// <summary>対局中にスタンプを出す。返り値は出せたか(続けて出しすぎたとき・知らない ID は断る)。</summary>
     public bool SendStamp(string stampId) =>
         rooms.Current(Context.ConnectionId) is var (room, id) && room.SendStamp(id, stampId);

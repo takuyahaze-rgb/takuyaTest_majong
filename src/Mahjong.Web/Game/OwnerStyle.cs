@@ -2,126 +2,111 @@ using Mahjong.Online;
 
 namespace Mahjong.Web.Game;
 
-/// <summary>管理者の設定のうち、対戦相手の画面にも出す(「みんなにも」)項目。項目ごとに選ぶ。</summary>
-[Flags]
-public enum OwnerShare
+/// <summary>管理者の設定の項目ごとの効かせ方。</summary>
+public enum OwnerScope
 {
-    None = 0,
-    /// <summary>席の近くのアイコン。</summary>
-    Icon = 1,
-    /// <summary>鳴き・和了の掛け声(自分の席の声を、みんなの画面でも)。</summary>
-    Voice = 2,
-    /// <summary>役の読み上げの声(自分の和了の声を、みんなの画面でも)。</summary>
-    YakuVoice = 4,
-    /// <summary>吹き出しのスタンプの解放(部屋の全員に効く)。</summary>
-    TextStamps = 8,
-    /// <summary>キャラクタースタンプの解放(部屋の全員に効く)。</summary>
-    Stamps = 16,
-    /// <summary>掛け声を全員(CPU も)の掛け声にする(<see cref="Voice"/> と一緒に入れる)。</summary>
-    VoiceAll = 32,
-    /// <summary>役の読み上げの声を全員の和了の声にする(<see cref="YakuVoice"/> と一緒に入れる)。</summary>
-    YakuVoiceAll = 64,
-}
-
-/// <summary>掛け声・役の声の「自分だけ・みんなにも・全員の声」。</summary>
-public enum VoiceShare
-{
-    /// <summary>自分の席の声を、自分の画面だけで。</summary>
-    Mine,
-    /// <summary>自分の席の声を、みんなの画面でも。</summary>
-    Shared,
-    /// <summary>全員(CPU も)の声を、みんなの画面で。</summary>
-    All,
+    /// <summary>初期設定(管理者画面で決めた URL の設定のまま)。</summary>
+    Default,
+    /// <summary>みんなにも(部屋の全員の端末で使える・聞こえる)。</summary>
+    Everyone,
+    /// <summary>自分のみ(管理者の端末だけで使える・聞こえる。ほかの人は、URL の設定で使えても使えない)。</summary>
+    OnlyMe,
 }
 
 /// <summary>
-/// 管理者だけが決められる、自分の席の見た目・声・スタンプ(管理者の端末に保存する)。
-/// 自分の席の近くに出すアイコン、自分の鳴き・和了の掛け声、和了したときの役の読み上げの声(null は「いつもの」=URL の設定の声)、
-/// 吹き出しのスタンプとキャラクタースタンプの解放(null は「いつもの」=URL の設定のまま。決めると URL の設定の代わりにそれを使う)。
-/// <see cref="Share"/> に入っている項目は、対戦相手の画面にも同じものを出す(サーバーが合言葉を確かめてから全員に送る)。
-/// スタンプの解放を「みんなにも」にすると、部屋の全員がそのとおりになる(使えなくすることもできる)。
-/// 掛け声・役の声は「全員の声」にすると、全員(CPU も)の声がその声になる。
+/// 合言葉を入れた管理者だけが決められる設定(管理者の端末に保存する)。項目ごとに「初期設定・みんなにも・自分のみ」を選ぶ。
+/// - アイコン・キャラクタースタンプ: 選べる(使える)ものをタップで選ぶ。「みんなにも」なら部屋の全員がそれを使え、「自分のみ」なら管理者だけが使える。
+/// - 掛け声・役の声: 管理者の鳴き・和了の声。「みんなにも」ならほかの人の端末でもその声、「自分のみ」なら管理者の端末だけ。
+/// - 吹き出しのスタンプ: 「みんなにも」なら全員が使え、「自分のみ」なら管理者だけが使える。
+/// 「自分のみ」でも、管理者が出したスタンプ・選んだアイコンはみんなの画面に出る。
 /// </summary>
-public sealed record OwnerStyle(string? HeroineId = null, string? Voice = null, string? YakuVoice = null,
-    bool? TextStamps = null, IReadOnlyList<string>? Stamps = null, OwnerShare Share = OwnerShare.None)
+/// <param name="Voice">掛け声の声の ID(初期設定に戻しても覚えておく)。</param>
+/// <param name="YakuVoice">役の読み上げの声の ID。</param>
+/// <param name="Stamps">使えるキャラクタースタンプの ID(null は、まだ選んでいない=URL の設定で使えるもの)。</param>
+/// <param name="Icons">選べるアイコンの ID(null は、まだ選んでいない=URL の設定で選べるもの)。</param>
+public sealed record OwnerStyle(
+    OwnerScope VoiceScope = OwnerScope.Default, string? Voice = null,
+    OwnerScope YakuVoiceScope = OwnerScope.Default, string? YakuVoice = null,
+    OwnerScope TextStampScope = OwnerScope.Default,
+    OwnerScope StampScope = OwnerScope.Default, IReadOnlyList<string>? Stamps = null,
+    OwnerScope IconScope = OwnerScope.Default, IReadOnlyList<string>? Icons = null)
 {
     /// <summary>何も変えない設定。</summary>
     public static readonly OwnerStyle None = new();
 
-    /// <summary>その項目を「みんなにも」にしているか。</summary>
-    public bool Shares(OwnerShare item) => (Share & item) == item;
+    /// <summary>掛け声の効かせ方を変えた設定(声をまだ選んでいなければ <paramref name="usual"/>(URL の設定の声)を選んでおく)。</summary>
+    public OwnerStyle WithVoiceScope(OwnerScope scope, string usual) => this with { VoiceScope = scope, Voice = Voice ?? usual };
 
-    /// <summary>その項目の「自分だけ・みんなにも」を変えた設定。</summary>
-    public OwnerStyle WithShare(OwnerShare item, bool on) => this with { Share = on ? Share | item : Share & ~item };
+    /// <summary>役の声の効かせ方を変えた設定(声をまだ選んでいなければ <paramref name="usual"/> を選んでおく)。</summary>
+    public OwnerStyle WithYakuVoiceScope(OwnerScope scope, string usual) => this with { YakuVoiceScope = scope, YakuVoice = YakuVoice ?? usual };
 
-    /// <summary>掛け声(<see cref="OwnerShare.Voice"/>)・役の声(<see cref="OwnerShare.YakuVoice"/>)の「自分だけ・みんなにも・全員の声」。</summary>
-    public VoiceShare VoiceShareOf(OwnerShare item) =>
-        !Shares(item) ? VoiceShare.Mine : Shares(AllOf(item)) ? VoiceShare.All : VoiceShare.Shared;
+    /// <summary>キャラクタースタンプの効かせ方を変えた設定(まだ選んでいなければ <paramref name="usual"/>(URL の設定で使えるもの)を選んでおく)。</summary>
+    public OwnerStyle WithStampScope(OwnerScope scope, IEnumerable<string>? usual) =>
+        this with { StampScope = scope, Stamps = Stamps ?? global::Mahjong.Web.Game.Stamps.KnownCharacterIds(usual) };
 
-    /// <summary>掛け声・役の声の「自分だけ・みんなにも・全員の声」を変えた設定。</summary>
-    public OwnerStyle WithVoiceShare(OwnerShare item, VoiceShare share) =>
-        WithShare(item, share != VoiceShare.Mine).WithShare(AllOf(item), share == VoiceShare.All);
+    /// <summary>アイコンの効かせ方を変えた設定(まだ選んでいなければ <paramref name="usual"/>(URL の設定で選べるもの)を選んでおく)。</summary>
+    public OwnerStyle WithIconScope(OwnerScope scope, IEnumerable<string>? usual) =>
+        this with { IconScope = scope, Icons = Icons ?? OwnerIcons.KnownIds(usual) };
 
-    private static OwnerShare AllOf(OwnerShare item) => item == OwnerShare.YakuVoice ? OwnerShare.YakuVoiceAll : OwnerShare.VoiceAll;
+    /// <summary>そのキャラクタースタンプを選んでいるか(まだ選んでいなければ <paramref name="usual"/> = URL の設定で使えるもの)。</summary>
+    public bool Unlocks(string stampId, IEnumerable<string>? usual = null) => (Stamps ?? usual ?? []).Contains(stampId);
 
-    /// <summary>そのキャラクタースタンプを使えるようにしているか(いつものときは <paramref name="usual"/> = URL の設定で使えるもの)。</summary>
-    public bool Unlocks(string stampId, IEnumerable<string>? usual = null) => (Stamps ?? usual ?? [])?.Contains(stampId) == true;
+    /// <summary>そのキャラクタースタンプを選ぶ・外す(並びは Stamps.All の順。全部外すと「1 つも使えない」)。</summary>
+    public OwnerStyle ToggleStamp(string stampId, IEnumerable<string>? usual = null) =>
+        this with { Stamps = global::Mahjong.Web.Game.Stamps.KnownCharacterIds(Toggle(Stamps ?? usual, stampId)) };
 
-    /// <summary>
-    /// そのキャラクタースタンプを使えるか使えないかを切り替えた設定(並びは Stamps.All の順)。
-    /// いつものときは、<paramref name="usual"/>(URL の設定で使えるもの)から切り替える。全部外すと「1 つも使えない」になる。
-    /// </summary>
-    public OwnerStyle ToggleStamp(string stampId, IEnumerable<string>? usual = null)
+    /// <summary>そのアイコンを選んでいるか(まだ選んでいなければ <paramref name="usual"/> = URL の設定で選べるもの)。</summary>
+    public bool HasIcon(string iconId, IEnumerable<string>? usual = null) => (Icons ?? usual ?? []).Contains(iconId);
+
+    /// <summary>そのアイコンを選ぶ・外す(並びは OwnerIcons.All の順。全部外すと「1 つも選べない」)。</summary>
+    public OwnerStyle ToggleIcon(string iconId, IEnumerable<string>? usual = null) =>
+        this with { Icons = OwnerIcons.KnownIds(Toggle(Icons ?? usual, iconId)) };
+
+    private static HashSet<string> Toggle(IEnumerable<string>? ids, string id)
     {
-        var set = (Stamps ?? usual ?? []).ToHashSet();
-        if (!set.Remove(stampId)) set.Add(stampId);
-        return this with { Stamps = global::Mahjong.Web.Game.Stamps.KnownCharacterIds(set) };
+        var set = (ids ?? []).ToHashSet();
+        if (!set.Remove(id)) set.Add(id);
+        return set;
     }
 
-    /// <summary>自分の画面で使う見た目・声・スタンプ(何も選んでいなければ null)。</summary>
-    public SeatStyle? Style => new SeatStyle(HeroineId, Voice, YakuVoice, TextStamps, Stamps,
-        Shares(OwnerShare.Voice | OwnerShare.VoiceAll), Shares(OwnerShare.YakuVoice | OwnerShare.YakuVoiceAll)).Normalize();
+    /// <summary>管理者の端末で使うもの(初期設定でない項目は、「自分のみ」でも管理者は使える)。何も決めていなければ null。</summary>
+    public SeatStyle? Style => new SeatStyle(
+        VoiceScope != OwnerScope.Default ? Voice : null,
+        YakuVoiceScope != OwnerScope.Default ? YakuVoice : null,
+        TextStampScope != OwnerScope.Default ? true : null,
+        StampScope != OwnerScope.Default ? Stamps ?? [] : null,
+        IconScope != OwnerScope.Default ? Icons ?? [] : null).Normalize();
 
     /// <summary>
-    /// 通常・ヒロインモードで使う見た目・声・スタンプ。そのモードには「全員の声」を選ぶボタンが無いので、
-    /// 対戦で選んだ「全員の声」は使わない(CPU の声は変えない)。
+    /// サーバーに預けて、ほかの人の端末に効かせるもの。声は「みんなにも」のときだけ。スタンプ・アイコンは「みんなにも」なら選んだもの、
+    /// 「自分のみ」なら「使えない」(空・false)。何も無ければ null。
     /// </summary>
-    public SeatStyle? LocalStyle => Style is { } s ? s with { VoiceForAll = false, YakuVoiceForAll = false } : null;
-
-    /// <summary>サーバーに預けて、対戦相手の画面にも出すもの(「みんなにも」にした項目だけ。1 つも無ければ null)。</summary>
     public SeatStyle? Shared => new SeatStyle(
-        Shares(OwnerShare.Icon) ? HeroineId : null,
-        Shares(OwnerShare.Voice) ? Voice : null,
-        Shares(OwnerShare.YakuVoice) ? YakuVoice : null,
-        Shares(OwnerShare.TextStamps) ? TextStamps : null,
-        Shares(OwnerShare.Stamps) ? Stamps : null,
-        Shares(OwnerShare.Voice | OwnerShare.VoiceAll),
-        Shares(OwnerShare.YakuVoice | OwnerShare.YakuVoiceAll)).Normalize();
+        VoiceScope == OwnerScope.Everyone ? Voice : null,
+        YakuVoiceScope == OwnerScope.Everyone ? YakuVoice : null,
+        TextStampScope switch { OwnerScope.Everyone => true, OwnerScope.OnlyMe => false, _ => null },
+        StampScope switch { OwnerScope.Everyone => Stamps ?? [], OwnerScope.OnlyMe => [], _ => null },
+        IconScope switch { OwnerScope.Everyone => Icons ?? [], OwnerScope.OnlyMe => [], _ => null }).Normalize();
 
     /// <summary>
-    /// 端末に保存する形(h=rena;v=standard;y=;t=on;c=rena_1,zundamon_2;s=i,v,y,t,c,va,ya)。
-    /// t= は on(解放する)・off(使えなくする)・空(いつもの)。c= は空がいつもの、- が 1 つも使えない。
+    /// 端末に保存する形(vs=e;v=zundamon;ys=;y=;ts=m;cs=e;c=zundamon_1;is=m;i=rena)。
+    /// 効かせ方は 空(初期設定)・e(みんなにも)・m(自分のみ)。c= と i= は空がまだ選んでいない、- が 1 つも選ばない。
     /// </summary>
-    public string Format()
-    {
-        var share = new List<string>();
-        foreach (var (item, code) in ShareCodes)
-            if (Shares(item)) share.Add(code);
-        string stamps = Stamps is null ? "" : Stamps.Count == 0 ? NoStamps : string.Join(",", Stamps);
-        return $"h={HeroineId};v={Voice};y={YakuVoice};t={TextStamps switch { true => "on", false => "off", null => "" }};c={stamps};s={string.Join(",", share)}";
-    }
+    public string Format() =>
+        $"vs={Code(VoiceScope)};v={Voice};ys={Code(YakuVoiceScope)};y={YakuVoice};ts={Code(TextStampScope)};" +
+        $"cs={Code(StampScope)};c={Ids(Stamps)};is={Code(IconScope)};i={Ids(Icons)}";
 
-    private const string NoStamps = "-";
+    private const string NoIds = "-";
 
-    private static readonly (OwnerShare Item, string Code)[] ShareCodes =
-    [
-        (OwnerShare.Icon, "i"), (OwnerShare.Voice, "v"), (OwnerShare.YakuVoice, "y"), (OwnerShare.TextStamps, "t"), (OwnerShare.Stamps, "c"),
-        (OwnerShare.VoiceAll, "va"), (OwnerShare.YakuVoiceAll, "ya"),
-    ];
+    private static string Ids(IReadOnlyList<string>? ids) => ids is null ? "" : ids.Count == 0 ? NoIds : string.Join(",", ids);
+
+    private static string Code(OwnerScope scope) => scope switch { OwnerScope.Everyone => "e", OwnerScope.OnlyMe => "m", _ => "" };
+
+    private static OwnerScope ScopeOf(string? code) => code switch { "e" => OwnerScope.Everyone, "m" => OwnerScope.OnlyMe, _ => OwnerScope.Default };
 
     /// <summary>
-    /// 保存した形から読む(壊れていたら、読めた分だけ)。前の形の s=1(アイコンと声をまとめて「みんなにも」)は、アイコン・掛け声・役の声の 3 つにする。
-    /// 前の形の t=1 は「解放する」、t=0 と空の c= は「いつもの」(前は解放を足すだけで、使えなくすることはできなかったため)。
+    /// 保存した形から読む(壊れていたら、読めた分だけ)。前の形(h=;v=;y=;t=;c=;s=i,v,y,t,c)は、選んでいた声・スタンプを
+    /// 「みんなにも」(s= に入っていた項目)か「自分のみ」として読む(前の「しない」(t=off)と、前のアイコン h= は初期設定に戻す)。
     /// </summary>
     public static OwnerStyle Parse(string? text)
     {
@@ -131,41 +116,54 @@ public sealed record OwnerStyle(string? HeroineId = null, string? Voice = null, 
             .GroupBy(p => p[0])
             .ToDictionary(g => g.Key, g => g.First()[1]);
         string? Get(string key) => values.TryGetValue(key, out var v) && v.Length > 0 ? v : null;
-        bool? textStamps = Get("t") switch { "1" or "on" => true, "off" => false, _ => null };
-        IReadOnlyList<string>? stamps = Get("c") switch
+        string? Id(string key) => SeatStamp.IsValidId(Get(key)) ? Get(key) : null;
+        IReadOnlyList<string>? List(string key, Func<IEnumerable<string>, IReadOnlyList<string>> known) => Get(key) switch
         {
             null => null,
-            NoStamps => [],
-            var c => global::Mahjong.Web.Game.Stamps.KnownCharacterIds(c.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)),
+            NoIds => [],
+            var c => known(c.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)) is { Count: > 0 } ids ? ids : null,
         };
-        if (stamps is { Count: 0 } && Get("c") != NoStamps) stamps = null;   // 知らないスタンプだけだったときは、いつもの
-        var style = new SeatStyle(Get("h"), Get("v"), Get("y"), textStamps, stamps).Normalize();
-        var share = OwnerShare.None;
-        if (Get("s") == "1") share = OwnerShare.Icon | OwnerShare.Voice | OwnerShare.YakuVoice;
-        else
+        var stamps = List("c", ids => global::Mahjong.Web.Game.Stamps.KnownCharacterIds(ids));
+        string? voice = Id("v"), yakuVoice = Id("y");
+
+        if (!values.ContainsKey("vs") && values.ContainsKey("s"))
         {
-            var codes = (Get("s") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries);
-            foreach (var (item, code) in ShareCodes)
-                if (codes.Contains(code)) share |= item;
+            // 前の形: s= に入っている項目は「みんなにも」、入っていなくても選んでいたものは「自分のみ」
+            var codes = (Get("s") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToHashSet();
+            if (Get("s") == "1") codes = ["v", "y"];
+            OwnerScope Old(string code, bool chosen) => !chosen ? OwnerScope.Default : codes.Contains(code) ? OwnerScope.Everyone : OwnerScope.OnlyMe;
+            return new OwnerStyle(
+                Old("v", voice is not null), voice,
+                Old("y", yakuVoice is not null), yakuVoice,
+                Old("t", Get("t") is "1" or "on"),
+                Old("c", stamps is not null), stamps);
         }
-        return new OwnerStyle(style?.HeroineId, style?.Voice, style?.YakuVoice, style?.TextStamps, style?.Stamps, share);
+        return new OwnerStyle(
+            ScopeOf(Get("vs")), voice,
+            ScopeOf(Get("ys")), yakuVoice,
+            ScopeOf(Get("ts")),
+            ScopeOf(Get("cs")), stamps,
+            ScopeOf(Get("is")), List("i", OwnerIcons.KnownIds));
     }
 
-    /// <summary>中身で比べる(スタンプの ID は並びも含めて比べる。null(いつもの)と空は別)。</summary>
+    /// <summary>中身で比べる(スタンプ・アイコンの ID は並びも含めて比べる。null(まだ選んでいない)と空は別)。</summary>
     public bool Equals(OwnerStyle? other) =>
-        other is not null && HeroineId == other.HeroineId && Voice == other.Voice && YakuVoice == other.YakuVoice
-        && TextStamps == other.TextStamps && Share == other.Share
-        && (Stamps is null) == (other.Stamps is null) && (Stamps ?? []).SequenceEqual(other.Stamps ?? []);
+        other is not null && VoiceScope == other.VoiceScope && Voice == other.Voice && YakuVoiceScope == other.YakuVoiceScope
+        && YakuVoice == other.YakuVoice && TextStampScope == other.TextStampScope && StampScope == other.StampScope && IconScope == other.IconScope
+        && SameIds(Stamps, other.Stamps) && SameIds(Icons, other.Icons);
 
-    public override int GetHashCode() => HashCode.Combine(HeroineId, Voice, YakuVoice, TextStamps, Share, Stamps is null ? null : string.Join(",", Stamps));
+    private static bool SameIds(IReadOnlyList<string>? a, IReadOnlyList<string>? b) => (a is null) == (b is null) && (a ?? []).SequenceEqual(b ?? []);
+
+    public override int GetHashCode() => HashCode.Combine(VoiceScope, Voice, YakuVoiceScope, YakuVoice, TextStampScope, StampScope, IconScope,
+        HashCode.Combine(Ids(Stamps), Ids(Icons)));
 }
 
-/// <summary>対戦の画面で、席ごとの見た目と声を決める(管理者が決めたもの。無ければ「いつもの」)。</summary>
+/// <summary>対局の画面で、席ごとの声と、使えるスタンプ・アイコンを決める(管理者が決めたもの。無ければ初期設定=URL の設定)。</summary>
 public static class OwnerStyles
 {
     /// <summary>
-    /// その席(席 0 が自分)の見た目と声。自分が管理者なら、自分の席は「自分だけ」でも自分の画面では使う。
-    /// ほかの席は、サーバーから届いたもの(管理者が「みんなにも」を選んだ席だけ)。
+    /// その席(席 0 が自分)の管理者の設定。自分が管理者なら、自分の席は自分の設定(「自分のみ」でも使える)。
+    /// ほかの席は、サーバーから届いたもの(管理者が「みんなにも」「自分のみ」を選んだ席だけ)。
     /// </summary>
     public static SeatStyle? Of(int seat, IReadOnlyList<SeatStyle?> shared, bool isOwner, OwnerStyle own) =>
         seat == 0 && isOwner ? own.Style : seat >= 0 && seat < shared.Count ? shared[seat] : null;
@@ -173,18 +171,8 @@ public static class OwnerStyles
     /// <summary>その席の鳴き・和了の掛け声の声(決めていなければ <paramref name="usual"/>)。</summary>
     public static VoiceStyle VoiceOf(SeatStyle? style, VoiceStyle usual) => Find(style?.Voice) ?? usual;
 
-    /// <summary>
-    /// その席の鳴き・和了の掛け声の声。その席が決めた声、無ければ「全員の声」にした席の声、無ければ <paramref name="usual"/>。
-    /// </summary>
-    public static VoiceStyle VoiceOf(SeatStyle? style, IEnumerable<SeatStyle?> seats, VoiceStyle usual) =>
-        Find(style?.Voice) ?? Find(seats.FirstOrDefault(s => s?.VoiceForAll == true)?.Voice) ?? usual;
-
     /// <summary>その席が和了したときの役の読み上げの声(決めていなければ <paramref name="usual"/>)。</summary>
     public static VoiceStyle YakuVoiceOf(SeatStyle? style, VoiceStyle usual) => Find(style?.YakuVoice) ?? usual;
-
-    /// <summary>その席が和了したときの役の読み上げの声。その席が決めた声、無ければ「全員の声」にした席の声、無ければ <paramref name="usual"/>。</summary>
-    public static VoiceStyle YakuVoiceOf(SeatStyle? style, IEnumerable<SeatStyle?> seats, VoiceStyle usual) =>
-        Find(style?.YakuVoice) ?? Find(seats.FirstOrDefault(s => s?.YakuVoiceForAll == true)?.YakuVoice) ?? usual;
 
     /// <summary>吹き出しのスタンプを使えるか(席のどれか(自分の席が先)が決めていればそれ、無ければ URL の設定)。</summary>
     public static bool TextStampsOn(bool byUrl, IEnumerable<SeatStyle?> seats) =>
@@ -193,6 +181,16 @@ public static class OwnerStyles
     /// <summary>使えるキャラクタースタンプ(席のどれか(自分の席が先)が決めていればそれ、無ければ URL の設定で選ばれたもの)。</summary>
     public static IReadOnlySet<string> CharacterStampsOn(IEnumerable<string> byUrl, IEnumerable<SeatStyle?> seats) =>
         (seats.Select(s => s?.Stamps).FirstOrDefault(s => s is not null) ?? byUrl).ToHashSet();
+
+    /// <summary>選べるアイコン(席のどれか(自分の席が先)が決めていればそれ、無ければ URL の設定で選べるもの。並びは OwnerIcons.All の順)。</summary>
+    public static IReadOnlyList<OwnerIcon> IconsOn(IEnumerable<string> byUrl, IEnumerable<SeatStyle?> seats)
+    {
+        var ids = (seats.Select(s => s?.Icons).FirstOrDefault(s => s is not null) ?? byUrl).ToHashSet();
+        return OwnerIcons.All.Where(i => ids.Contains(i.Id)).ToArray();
+    }
+
+    /// <summary>自分の席に出すアイコン(選んだアイコンが、いま選べるものに入っていなければ出さない)。</summary>
+    public static OwnerIcon? IconOf(string? chosen, IEnumerable<OwnerIcon> available) => available.FirstOrDefault(i => i.Id == chosen);
 
     private static VoiceStyle? Find(string? id) => id is null ? null : VoiceSettings.All.FirstOrDefault(v => v.Id == id);
 }

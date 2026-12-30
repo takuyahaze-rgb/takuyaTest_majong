@@ -89,8 +89,11 @@ public sealed class BattleMember(string playerId, string name, int seat)
     /// <summary>AI サポートを使うか。</summary>
     public bool AiSupport { get; set; }
 
-    /// <summary>管理者が「みんなにも」を選んだ見た目と声(管理者でなければ、選んでいなければ null)。</summary>
+    /// <summary>管理者が「みんなにも」「自分のみ」を選んだ声と、ほかの人が使えるもの(管理者でなければ、選んでいなければ null)。</summary>
     public SeatStyle? Style { get; set; }
+
+    /// <summary>選んだアイコンの ID(選んでいなければ null)。</summary>
+    public string? Icon { get; set; }
 
     /// <summary>最後に出したスタンプと、出した時刻(Environment.TickCount64)。</summary>
     public SeatStamp? Stamp { get; set; }
@@ -359,6 +362,23 @@ public sealed class BattleRoom
             var m = _members.FirstOrDefault(x => x.PlayerId == playerId);
             if (m is null) return;
             m.Style = style?.Normalize();
+        }
+        Broadcast();
+    }
+
+    /// <summary>
+    /// 自分の席の近くに出すアイコンを選ぶ(誰でも。null で外す)。使える ID はブラウザが URL の設定と管理者の設定で決め、
+    /// サーバーは管理者が選べるアイコンを決めているときだけ、それ以外を全員の画面に出さない(<see cref="SeatIconsLocked"/>)。
+    /// </summary>
+    public void SetIcon(string playerId, string? iconId)
+    {
+        if (iconId is not null && !SeatStamp.IsValidId(iconId)) return;
+        lock (_lock)
+        {
+            Touch();
+            var m = _members.FirstOrDefault(x => x.PlayerId == playerId);
+            if (m is null || m.Icon == iconId) return;
+            m.Icon = iconId;
         }
         Broadcast();
     }
@@ -633,6 +653,7 @@ public sealed class BattleRoom
             CurrentSeat = rot.Rel(_currentSeat),
             SeatNames = rot.List(_seatNames),
             SeatStyles = rot.List(SeatStylesLocked()),
+            SeatIcons = rot.List(SeatIconsLocked()),
             SeatStamps = rot.List(SeatStampsLocked()),
             RoundResult = _roundResult is null ? null : rot.Result(_roundResult),
             IsResultReady = _resultReady,
@@ -665,6 +686,20 @@ public sealed class BattleRoom
     {
         int count = _engine?.State.PlayerCount ?? Settings.PlayerCount;
         return Enumerable.Range(0, count).Select(s => _members.FirstOrDefault(m => m.Seat == s && !m.HasLeft)?.Style).ToArray();
+    }
+
+    /// <summary>
+    /// 席の順の、選んだアイコン(部屋を出た人・CPU の席は null)。管理者が選べるアイコンを決めている(<see cref="SeatStyle.Icons"/>)ときは、
+    /// その管理者の席と、決めたアイコンだけを出す(「自分のみ」は空なので、ほかの人のアイコンは出さない)。
+    /// </summary>
+    private string?[] SeatIconsLocked()
+    {
+        int count = _engine?.State.PlayerCount ?? Settings.PlayerCount;
+        var policies = _members.Where(m => !m.HasLeft && m.Style?.Icons is not null).ToList();
+        var allowed = policies.SelectMany(m => m.Style!.Icons!).ToHashSet();
+        return Enumerable.Range(0, count).Select(s =>
+            _members.FirstOrDefault(m => m.Seat == s && !m.HasLeft) is { Icon: { } icon } m
+            && (policies.Count == 0 || policies.Contains(m) || allowed.Contains(icon)) ? icon : null).ToArray();
     }
 
     private RemotePlayerAgent? AgentOf(string playerId)
