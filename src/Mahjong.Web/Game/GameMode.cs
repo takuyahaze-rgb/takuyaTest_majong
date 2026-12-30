@@ -36,14 +36,14 @@ public static class GameModes
 
     public static string DisplayName(GameMode mode) => mode switch
     {
-        GameMode.Heroine => "お出かけモード",
+        GameMode.Heroine => "おでかけモード",
         GameMode.Battle => "対戦モード",
         _ => "通常モード",
     };
 
     public static string Description(GameMode mode) => mode switch
     {
-        GameMode.Heroine => "専用の牌で遊ぶ。対局前に一緒にお出かけに行く子を選び、和了するたびに好感度(ハート最大5個)が1つ増える。ハートが5個貯まると告白され、特別な画像が手に入る。",
+        GameMode.Heroine => "専用の牌で遊ぶ。対局前に一緒におでかけに行く子を選び、和了するたびに好感度(ハート最大5個)が1つ増える。ハートが5個貯まると告白され、特別な画像が手に入る。",
         GameMode.Battle => "ほかの人と最大4人で対局する(通常の牌)。部屋を作って番号か招待 URL を送り、そろったら開始。足りない席は CPU が入る。制限時間と CPU の強さは部屋を作った人が待機画面で選ぶ。対戦サーバーにつなぐのはこのモードだけ。",
         _ => "標準のリーチ麻雀。",
     };

@@ -11,7 +11,7 @@
 @inject SoundBus Sounds
 @implements IDisposable
 
-<PageTitle>@(mode switch { GameMode.Heroine => "麻雀 お出かけモード", GameMode.Battle => "麻雀 対戦モード", _ => "麻雀" })</PageTitle>
+<PageTitle>@(mode switch { GameMode.Heroine => "麻雀 おでかけモード", GameMode.Battle => "麻雀 対戦モード", _ => "麻雀" })</PageTitle>
 
 @* 牌画像のフォルダをモードに合わせて、画面内のすべての TileImage に渡す *@
 <CascadingValue Name="TileFolder" Value="@GameModes.TileFolder(mode)">
@@ -83,7 +83,7 @@
         <h1>麻雀</h1>
         @if (mode == GameMode.Heroine)
         {
-            <p class="mode-badge">お出かけモード</p>
+            <p class="mode-badge">おでかけモード</p>
         }
         <p class="sub">リーチ麻雀・四人打ち(あなた + CPU 3人)</p>
         <div class="demo">
@@ -95,7 +95,7 @@
 
         @if (mode == GameMode.Heroine)
         {
-            <p class="pick-title">一緒にお出かけに行く子を選んでください <small>(タップで紹介)</small>
+            <p class="pick-title">一緒におでかけに行く子を選んでください <small>(タップで紹介)</small>
                 <button class="sound-toggle" @onclick="() => Play.SoundOn = !Play.SoundOn">@(Play.SoundOn ? "🔊 音 ON" : "🔇 音 OFF")</button>
                 @BgmButton("sound-toggle", icon: true, BgmScene.HeroineHome)
                 <button class="sound-toggle" @onclick="() => albumOpen = true">📖 アルバム</button>
