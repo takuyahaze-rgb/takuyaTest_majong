@@ -113,6 +113,12 @@
       "createdAt": "2026-12-30T20:04:07.099+09:00",
       "enabled": true,
       "query": "modes=normal,heroine,battle&heroines=rena&confessed=rena&hearts=rena:5"
+    },
+    {
+      "id": "c677xpbjwz",
+      "createdAt": "2026-12-30T21:39:38.504+09:00",
+      "enabled": true,
+      "query": "modes=normal,heroine,battle&confessed=rena&hearts=rena:5"
     }
   ]
 }
