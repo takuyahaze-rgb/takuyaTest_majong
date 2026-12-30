@@ -145,6 +145,6 @@ public class HeroineRewardPickTests
     {
         Assert.Equal("zundamon", HeroineCatalog.AdminOrder[0].Id);
         Assert.Equal(HeroineCatalog.All.Count, HeroineCatalog.AdminOrder.Count);
-        Assert.Equal(["zundamon", "rena"], HeroineCatalog.DefaultUnlocked);
+        Assert.Equal(["zundamon"], HeroineCatalog.DefaultUnlocked);
     }
 }

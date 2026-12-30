@@ -200,6 +200,32 @@ public class BattleRoomTests
     }
 
     [Fact]
+    public async Task 終局のあとは部屋主でなくても続けて対局を始められ_部屋主が抜けたら残りの人が部屋主になる()
+    {
+        var (room, sender) = NewRoom();
+        sender.AutoPlay.Add("a");
+        sender.AutoPlay.Add("b");
+        sender.AutoPlay.Add("c");
+        room.Join("a", "A");
+        room.Join("b", "B");
+        room.Join("c", "C");
+        room.UpdateSettings("a", new BattleSettings(GameLength.Tonpuu, 0));
+        Assert.False(room.Start("b", seed: 42));   // 最初の対局は部屋主だけが始められる
+        Assert.True(room.Start("a", seed: 42));
+        await WaitUntilAsync(() => !room.IsPlaying);
+
+        Assert.True(room.Start("b", seed: 43));   // 終局のあとは、部屋主でない B も「続けて対局する」を押せる
+        await WaitUntilAsync(() => !room.IsPlaying);
+
+        // 終局の画面で部屋主が抜けたら、残りの人が部屋主になり、その人も続けて始められる
+        room.Leave("a");
+        Assert.True(sender.Rooms["b"].Seats.Single(s => s.Name == "B").IsHost);
+        Assert.True(room.Start("c", seed: 44));
+        await WaitUntilAsync(() => !room.IsPlaying);
+        Assert.Null(sender.Snapshots["b"].Error);
+    }
+
+    [Fact]
     public async Task 操作しなくても制限時間で自動で打って対局が進む()
     {
         var (room, sender) = NewRoom(new BattleTiming

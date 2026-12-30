@@ -257,13 +257,15 @@ public sealed class BattleRoom
         return true;
     }
 
-    /// <summary>対局を始める(部屋を作った人だけ)。空いた席は CPU が打つ。</summary>
+    /// <summary>
+    /// 対局を始める(部屋主だけ。終局のあとの「続けて対局する」は、部屋にいる誰でも)。空いた席は CPU が打つ。
+    /// </summary>
     public bool Start(string playerId, int? seed = null)
     {
         lock (_lock)
         {
             Touch();
-            if (IsPlaying || !IsHostLocked(playerId)) return false;
+            if (IsPlaying || !(IsHostLocked(playerId) || CanContinueLocked(playerId))) return false;
             // 前の対局で部屋を出た人の席を空ける
             _members.RemoveAll(m => m.HasLeft || !m.IsConnected);
             // 3 人打ちで席 3 にいる人(設定を変えたあとに戻ってきた人)は、空いている席へ移す。席が足りなければ始めない
@@ -708,6 +710,10 @@ public sealed class BattleRoom
     }
 
     private bool IsHostLocked(string playerId) => _members.Any(m => m.PlayerId == playerId && m.IsHost);
+
+    /// <summary>終局したところで、その人が部屋にいる(つながっている)なら、部屋主でなくても続けて対局を始められる。</summary>
+    private bool CanContinueLocked(string playerId) =>
+        _finalResult is not null && _members.Any(m => m.PlayerId == playerId && m.IsConnected && !m.HasLeft);
 
     /// <summary>部屋を作った人がいなくなったら、つながっている人の中で席が一番前の人に任せる。</summary>
     private void PassHostIfNeeded()

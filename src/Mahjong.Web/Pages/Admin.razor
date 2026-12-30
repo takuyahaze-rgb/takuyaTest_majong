@@ -63,7 +63,7 @@
                         </div>
                         @if (cpu == CpuSettings.Count - 1)
                         {
-                            <p class="hint">通常モード・ヒロインモードの CPU の強さです。@(modes.Contains(GameMode.Battle) ? "対戦モードの CPU は、部屋主が待機画面で席ごとに選びます。" : "")強さの説明はページのいちばん下にあります。</p>
+                            <p class="hint">通常モード・お出かけモードの CPU の強さです。@(modes.Contains(GameMode.Battle) ? "対戦モードの CPU は、部屋主が待機画面で席ごとに選びます。" : "")強さの説明はページのいちばん下にあります。</p>
                         }
                     </div>
                 }
@@ -356,7 +356,7 @@
     private bool resetDone;
 
     // URL を送られた人が遊べるモード(最初は 3 つすべて)
-    private readonly HashSet<GameMode> modes = [GameMode.Normal, GameMode.Battle];   // 遊べるモード(最初は通常モードと対戦モード)
+    private readonly HashSet<GameMode> modes = [GameMode.Normal, GameMode.Heroine, GameMode.Battle];   // 遊べるモード(最初は全モード)
 
     // CPU1〜CPU3 の強さ(通常・ヒロインモード。最初は既定値)
     private readonly Mahjong.AI.AiLevel[] cpuLevels = CpuSettings.Default.ToArray();
@@ -398,7 +398,7 @@
         }
     }
 
-    private readonly HashSet<string> unlockedHeroines = [.. HeroineCatalog.DefaultUnlocked];   // この URL で遊べる(解放した)女の子。最初は月城 玲奈とずんだもん
+    private readonly HashSet<string> unlockedHeroines = [.. HeroineCatalog.DefaultUnlocked];   // この URL で遊べる(解放した)女の子。最初はずんだもんだけ
 
     /// <summary>解放を付け外しする(最後の 1 人は外さない)。</summary>
     private void ToggleUnlocked(string heroineId)

@@ -423,7 +423,7 @@ public sealed class BattleClient(IKeyValueStorage storage) : IGameSession, IAsyn
         catch (Exception) { return false; }
     }
 
-    /// <summary>対局を始める(部屋主だけ)。<paramref name="seed"/> は管理者が URL で決めたシード(null ならランダム)。</summary>
+    /// <summary>対局を始める(部屋主だけ。終局のあとの「続けて対局する」は誰でも)。<paramref name="seed"/> は管理者が URL で決めたシード(null ならランダム)。</summary>
     public async Task<bool> StartGameAsync(int? seed = null) => _hub is not null && await _hub.InvokeAsync<bool>(BattleHubNames.StartGame, seed);
 
     /// <summary>終局の結果を閉じて待機画面に戻る。</summary>

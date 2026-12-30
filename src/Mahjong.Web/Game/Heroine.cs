@@ -417,8 +417,8 @@ public static class HeroineCatalog
     /// <summary>管理者画面・URL 管理画面に並べる順(ゲストのずんだもんをいちばん先に、そのあとは紹介の順)。</summary>
     public static IReadOnlyList<Heroine> AdminOrder { get; } = [.. All.Where(h => h.IsGuest), .. All.Where(h => !h.IsGuest)];
 
-    /// <summary>管理者画面で、最初から解放しておく女の子(月城 玲奈と、ゲストのずんだもん)。</summary>
-    public static IReadOnlyList<string> DefaultUnlocked { get; } = ["zundamon", "rena"];
+    /// <summary>管理者画面で、最初から解放しておく子(ゲストのずんだもんだけ)。</summary>
+    public static IReadOnlyList<string> DefaultUnlocked { get; } = ["zundamon"];
 }
 
 /// <summary>ヒロインモードで使う絵(tools/ImagePrep で HerionImage から作る)。</summary>
