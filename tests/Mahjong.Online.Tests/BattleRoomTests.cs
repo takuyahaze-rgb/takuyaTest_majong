@@ -56,7 +56,7 @@ public class BattleRoomTests
 {
     private static readonly BattleTiming Fast = new()
     {
-        CpuDelayMs = 0, AutoDiscardDelayMs = 0, StartEffectMs = 0, ResultDelayMs = 0, RoundIntroMs = 0, ReadyTimeoutMs = 60_000, TimeLimitGraceMs = 0,
+        CpuDelayMs = 0, AutoDiscardDelayMs = 0, StartEffectMs = 0, ResultDelayMs = 0, WinResultDelayMs = 0, RoundIntroMs = 0, ReadyTimeoutMs = 60_000, TimeLimitGraceMs = 0,
     };
 
     private static (BattleRoom Room, FakeSender Sender) NewRoom(BattleTiming? timing = null)
@@ -203,7 +203,7 @@ public class BattleRoomTests
     {
         var (room, sender) = NewRoom(new BattleTiming
         {
-            CpuDelayMs = 0, AutoDiscardDelayMs = 0, StartEffectMs = 0, ResultDelayMs = 0, RoundIntroMs = 0, ReadyTimeoutMs = 1, TimeLimitGraceMs = 0,
+            CpuDelayMs = 0, AutoDiscardDelayMs = 0, StartEffectMs = 0, ResultDelayMs = 0, WinResultDelayMs = 0, RoundIntroMs = 0, ReadyTimeoutMs = 1, TimeLimitGraceMs = 0,
             TimeLimitMsOverride = 5,
             BankMsOverride = 0,
         });
@@ -218,7 +218,7 @@ public class BattleRoomTests
     {
         var (room, sender) = NewRoom(new BattleTiming
         {
-            CpuDelayMs = 0, AutoDiscardDelayMs = 0, StartEffectMs = 0, ResultDelayMs = 0, RoundIntroMs = 0, ReadyTimeoutMs = 1, TimeLimitGraceMs = 0,
+            CpuDelayMs = 0, AutoDiscardDelayMs = 0, StartEffectMs = 0, ResultDelayMs = 0, WinResultDelayMs = 0, RoundIntroMs = 0, ReadyTimeoutMs = 1, TimeLimitGraceMs = 0,
             TimeLimitMsOverride = 20, BankMsOverride = 1000,   // 持ち時間は長めにする(テストが重いときに、確かめる前に使い切らないように)
         });
         room.Join("a", "A");   // 何も操作しない
@@ -259,7 +259,7 @@ public class BattleRoomTests
     {
         var (room, sender) = NewRoom(new BattleTiming
         {
-            CpuDelayMs = 10, AutoDiscardDelayMs = 0, StartEffectMs = 0, ResultDelayMs = 0, RoundIntroMs = 0, ReadyTimeoutMs = 60_000, TimeLimitGraceMs = 0,
+            CpuDelayMs = 10, AutoDiscardDelayMs = 0, StartEffectMs = 0, ResultDelayMs = 0, WinResultDelayMs = 0, RoundIntroMs = 0, ReadyTimeoutMs = 60_000, TimeLimitGraceMs = 0,
         });   // CPU に少し間を置かせ、つなぎ直す前に対局が終わらないようにする
         room.Join("a", "A");
         room.UpdateSettings("a", new BattleSettings(GameLength.Tonpuu, 0));   // 制限時間なし: 切断しないと進まない

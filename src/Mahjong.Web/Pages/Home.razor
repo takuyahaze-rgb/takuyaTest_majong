@@ -356,9 +356,9 @@ else
                     </div>
                 </div>
             }
-            else if (turn is not null && !riichiMode && (turn.CanTsumo || turn.CanKyuushu || turn.CanKita || turn.KakanKinds.Count > 0 || turn.AnkanKinds.Count > 0))
+            else if (turn is not null && !riichiMode && (turn.CanTsumo || turn.CanRiichi || turn.CanKyuushu || turn.CanKita || turn.KakanKinds.Count > 0 || turn.AnkanKinds.Count > 0))
             {
-                @* 自分の番の槓・北抜き・ツモ・九種九牌。手牌は隠さないので、牌を捨てれば見送れる *@
+                @* 自分の番の槓・北抜き・リーチ・ツモ・九種九牌(ポン・チーと同じポップアップ)。手牌は隠さないので、牌を捨てれば見送れる *@
                 <div class="call-popup turn" @key="@($"turn-{turn.DrawnTile?.Id}")">
                     <div class="call-buttons">
                         @foreach (int k in turn.AnkanKinds)
@@ -372,6 +372,11 @@ else
                         @if (turn.CanKita)
                         {
                             <button class="call-btn kan@(Adv(IsAdvised(TurnAction.Kita())))" @onclick="() => Play.Submit(TurnAction.Kita())"><span>北抜き</span> <TileImage Tile="@KitaTile(0)" CssClass="btn-tile" /></button>
+                        }
+                        @if (turn.CanRiichi)
+                        {
+                            @* 押すと切る牌を選ぶ画面(切れる牌だけ明るく、待ちを出す)になる *@
+                            <button class="call-btn riichi-call@(Adv(RiichiAdvised))" @onclick="ToggleRiichi">リーチ</button>
                         }
                         @if (turn.CanKyuushu)
                         {
@@ -408,10 +413,6 @@ else
                         @if (turn.DrawnTile is Tile drawnTile && turn.Discards.Any(t => t.Id == drawnTile.Id) && !riichiMode)
                         {
                             <button class="pass@(Adv(TsumogiriAdvised(drawnTile)))" @onclick="() => Discard(drawnTile)">ツモ切り</button>
-                        }
-                        @if (turn.CanRiichi && !riichiMode)
-                        {
-                            <button class="@("riichi-btn" + Adv(RiichiAdvised))" @onclick="ToggleRiichi">リーチ</button>
                         }
                     </div>
                 }

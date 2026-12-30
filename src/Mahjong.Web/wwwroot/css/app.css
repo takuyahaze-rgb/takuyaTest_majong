@@ -126,17 +126,18 @@ h1:focus { outline: none; }   /* Blazor が見出しに自動でフォーカス�
 .river {
     position: absolute;
     left: 50%;
-    top: calc(50% + 14.5cqh);
+    top: calc(50% + 15.5cqh);   /* 中央パネルの半分(14.6cqh)+ すき間 */
     transform: translateX(-50%);
-    /* 6 枚 + 間隔 + 横向きのリーチ宣言牌の分。幅の半分が中央パネルの半分(13.5cqh)を超えないようにする */
-    width: 27.2cqh;
+    /* 6 枚 + 間隔 + 横向きのリーチ宣言牌の分。幅の半分が中心から河までの距離(15.5cqh)を超えないようにする(隣の河と角でぶつからない)。
+       3 段(18 枚)までは、対面の河が対面の手牌に、自分の河が自分の手牌に重ならない大きさ */
+    width: 29.6cqh;
     display: flex;
     flex-wrap: wrap;
     align-content: flex-start;
     gap: 0.15cqh;
 }
-img.tile.river-tile { width: 4.2cqh; }
-img.tile.river-tile.riichi { transform: rotate(90deg); margin: 0 0.85cqh; } /* 横にした分 (高さ−幅)÷2 の余白 */
+img.tile.river-tile { width: 4.5cqh; }
+img.tile.river-tile.riichi { transform: rotate(90deg); margin: 0 0.9cqh; } /* 横にした分 (高さ−幅)÷2 の余白 */
 
 /* 他家の手牌(裏向き): 回転レイヤーの手前の辺 */
 .opp-hand {
@@ -193,8 +194,8 @@ img.tile.kita { margin-left: 0.4cqh; }
     position: absolute;
     left: 50cqw;
     top: 42cqh;
-    width: 27cqh;
-    height: 27cqh;
+    width: 29.2cqh;
+    height: 29.2cqh;
     transform: translate(-50%, -50%);
     background: #10301f;
     border: 0.4cqh solid #3f7558;
@@ -210,9 +211,9 @@ img.tile.kita { margin-left: 0.4cqh; }
     justify-content: center;
     gap: 0.4cqh;
 }
-.round-info .round { font-size: 3.6cqh; font-weight: bold; letter-spacing: 0.1em; }
-.round-info .remain { font-size: 2.4cqh; color: var(--accent); }
-.round-info .sticks { font-size: 1.8cqh; opacity: 0.8; }
+.round-info .round { font-size: 3.9cqh; font-weight: bold; letter-spacing: 0.1em; }
+.round-info .remain { font-size: 2.6cqh; color: var(--accent); }
+.round-info .sticks { font-size: 1.9cqh; opacity: 0.8; }
 
 /* 各家の風と点数: パネル全体を回転させ、手前の辺に表示する */
 .seat-info {
@@ -247,7 +248,7 @@ img.tile.kita { margin-left: 0.4cqh; }
     font-weight: bold;
 }
 .seat-line .wind.dealer { background: var(--win); }
-.seat-line .score { font-size: 2.6cqh; font-variant-numeric: tabular-nums; }
+.seat-line .score { font-size: 2.8cqh; font-variant-numeric: tabular-nums; }
 /* リーチ棒 */
 .seat-line .stick {
     position: absolute;
@@ -421,6 +422,7 @@ img.tile.ask-tile { width: 7cqh; }
 .stage button.call-btn.pon { background: linear-gradient(#4f8fe0, #2a5cb0); }
 .stage button.call-btn.kan { background: linear-gradient(#a66be0, #6e3cb0); }
 .stage button.call-btn.ron { background: linear-gradient(#f0684f, #c0301e); }
+.stage button.call-btn.riichi-call { background: linear-gradient(#f7c948, #d98a12); }
 .stage button.call-btn.ron small { font-size: 0.55em; margin-left: 0.6cqh; }
 .stage button.call-btn.skip { background: linear-gradient(#8a8a8a, #5a5a5a); font-size: 3.6cqh; min-width: 16cqh; }
 .call-tiles { display: inline-flex; gap: 0.2cqh; }

@@ -23,8 +23,14 @@ public sealed class BattleTiming
     /// <summary>「バトルスタート」を見せてから配牌するまでの時間。</summary>
     public int StartEffectMs { get; init; } = 1800;
 
-    /// <summary>和了・流局の演出を見せてから結果を出すまでの時間(和了は勝利演出を見せるため、この 2 倍)。</summary>
+    /// <summary>流局の演出を見せてから結果を出すまでの時間。</summary>
     public int ResultDelayMs { get; init; } = 1500;
+
+    /// <summary>
+    /// 和了したときに結果を出すまでの時間。「ロン」「ツモ」の画像のあと、誰が誰の牌で和了したか(WinBanner)を 3 秒見せる
+    /// (勝利演出は 1.1 秒後から 0.5 秒で出てくるので 1.6 秒 + 3 秒)。
+    /// </summary>
+    public int WinResultDelayMs { get; init; } = 4600;
 
     /// <summary>
     /// 次の局へ進むときに、ブラウザが局の演出(牌を積み直して「東2局」。RoundIntro と同じ 1.8 秒)を見せる間、対局を止めておく時間。
@@ -34,7 +40,7 @@ public sealed class BattleTiming
 
     /// <summary>その局の結果を出すまでの時間(和了は勝利演出のぶん長く待つ)。</summary>
     public int ResultDelayOf(RoundResult result) =>
-        result.Type is RoundEndType.Ron or RoundEndType.Tsumo ? ResultDelayMs * 2 : ResultDelayMs;
+        result.Type is RoundEndType.Ron or RoundEndType.Tsumo ? WinResultDelayMs : ResultDelayMs;
 
     /// <summary>局の結果で、全員が「次へ」を押すのを待つ最長の時間。過ぎたら次の局へ進む。</summary>
     public int ReadyTimeoutMs { get; init; } = 90_000;

@@ -22,7 +22,7 @@ public class BattleServerTests : IClassFixture<BattleServerTests.Server>
             {
                 services.AddSingleton(new BattleTiming
                 {
-                    CpuDelayMs = 0, AutoDiscardDelayMs = 0, StartEffectMs = 0, ResultDelayMs = 0, RoundIntroMs = 0, ReadyTimeoutMs = 60_000,
+                    CpuDelayMs = 0, AutoDiscardDelayMs = 0, StartEffectMs = 0, ResultDelayMs = 0, WinResultDelayMs = 0, RoundIntroMs = 0, ReadyTimeoutMs = 60_000,
                 });
             });
     }

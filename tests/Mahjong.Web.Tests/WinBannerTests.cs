@@ -51,3 +51,28 @@ public class WinBannerTests
         Assert.Equal("の捨て牌でロン", WinBanner.RonFrom(Win(FiveM, "立直"), 1, null));
     }
 }
+
+/// <summary>勝利演出(誰が誰の牌で和了したか)を見せる長さ。</summary>
+public class WinBannerTimingTests
+{
+    // 勝利演出は「ロン」「ツモ」の画像のあと 1.1 秒後から 0.5 秒かけて出てくる(app.css の .win-banner)
+    private const int BannerShownAtMs = 1100 + 500;
+
+    [Fact]
+    public void ひとりとヒロインのモードは勝利演出を3秒見せてから結果を出す()
+    {
+        var session = new Mahjong.Web.Game.GameSession(new Mahjong.AI.AgentFactory(), ScoreCalculator.CreateDefault());
+        Assert.Equal(3000, session.WinResultDelayMs - BannerShownAtMs);
+        Assert.Equal(1500, session.ResultDelayMs);   // 流局はこれまでどおり
+    }
+
+    [Fact]
+    public void 対戦モードも勝利演出を3秒見せてから結果を出す()
+    {
+        var timing = new Mahjong.Online.BattleTiming();
+        RoundResult Result(RoundEndType type) => new() { Type = type, ScoreDeltas = [0, 0, 0, 0], DealerContinues = false };
+        Assert.Equal(3000, timing.ResultDelayOf(Result(RoundEndType.Ron)) - BannerShownAtMs);
+        Assert.Equal(3000, timing.ResultDelayOf(Result(RoundEndType.Tsumo)) - BannerShownAtMs);
+        Assert.Equal(timing.ResultDelayMs, timing.ResultDelayOf(Result(RoundEndType.ExhaustiveDraw)));
+    }
+}
