@@ -91,7 +91,7 @@
                         @if (ShareLinks.ModesOf(l).Contains(GameMode.Heroine))
                         {
                             <details class="link-heroines">
-                                <summary>ヒロインの好感度・告白済み・声・告白BGM(この URL を開いた人)</summary>
+                                <summary>ヒロインの解放・好感度・告白済み・声・告白BGM(この URL を開いた人)</summary>
                                 <HeroineUrlSettings Unlocked="ShareLinks.HeroinesOf(l)" OnToggleUnlocked="id => ToggleHeroineAsync(l, id)" Confessed="ShareLinks.ConfessedOf(l)" Hearts="ShareLinks.HeartsOf(l)" Voices="ShareLinks.HeroineVoicesOf(l)" Bgms="ShareLinks.LoveBgmsOf(l)" Disabled="@(busy || !Repo.HasToken)"
                                                     OnToggleConfessed="id => ToggleConfessedAsync(l, id)" OnSetHearts="v => SetHeartsAsync(l, v)"
                                                     OnSetVoice="v => SetHeroineVoiceAsync(l, v)" OnSetBgm="v => SetLoveBgmAsync(l, v)" />
@@ -325,7 +325,7 @@ ShareLink link, string memo)
         messageIsError = true;
     }
 
-    /// <summary>その URL の設定(遊べるモード・シード・好感度・告白済み・女の子の声)を短く。</summary>
+    /// <summary>その URL の設定(遊べるモード・シード・解放する女の子・好感度・告白済み・女の子の声)を短く。</summary>
     private static string Summary(ShareLink link)
     {
         var parts = new List<string> { string.Join("・", ShareLinks.ModesOf(link).Select(GameModes.DisplayName)) };
