@@ -93,6 +93,11 @@ public class OwnerStyleTests
         Assert.Equal(VoiceSettings.Standard, OwnerStyles.VoiceOf(null, seats, usual));
         Assert.Equal(usual, OwnerStyles.VoiceOf(null, [null, shared.Shared], usual));   // 「みんなにも」はその席だけ
         Assert.Equal(VoiceSettings.Standard, OwnerStyles.VoiceOf(shared.Shared, [null, shared.Shared], usual));
+
+        // 通常・ヒロインモード(「全員の声」のボタンが無い)では、対戦で選んだ「全員の声」は使わず、CPU の声は変えない
+        Assert.Equal(new SeatStyle(Voice: "standard", YakuVoice: "zundamon"), all.LocalStyle);
+        Assert.Equal(usual, OwnerStyles.VoiceOf(null, [all.LocalStyle, null, null, null], usual));
+        Assert.Null(OwnerStyle.None.LocalStyle);
     }
 
     [Fact]

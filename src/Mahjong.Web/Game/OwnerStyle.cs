@@ -82,6 +82,12 @@ public sealed record OwnerStyle(string? HeroineId = null, string? Voice = null, 
     public SeatStyle? Style => new SeatStyle(HeroineId, Voice, YakuVoice, TextStamps, Stamps,
         Shares(OwnerShare.Voice | OwnerShare.VoiceAll), Shares(OwnerShare.YakuVoice | OwnerShare.YakuVoiceAll)).Normalize();
 
+    /// <summary>
+    /// 通常・ヒロインモードで使う見た目・声・スタンプ。そのモードには「全員の声」を選ぶボタンが無いので、
+    /// 対戦で選んだ「全員の声」は使わない(CPU の声は変えない)。
+    /// </summary>
+    public SeatStyle? LocalStyle => Style is { } s ? s with { VoiceForAll = false, YakuVoiceForAll = false } : null;
+
     /// <summary>サーバーに預けて、対戦相手の画面にも出すもの(「みんなにも」にした項目だけ。1 つも無ければ null)。</summary>
     public SeatStyle? Shared => new SeatStyle(
         Shares(OwnerShare.Icon) ? HeroineId : null,

@@ -862,7 +862,7 @@ else
     /// </summary>
     private Mahjong.Online.SeatStyle? SeatStyleOf(int seat) =>
         mode == GameMode.Battle ? OwnerStyles.Of(seat, Battle.SeatStyles, Battle.IsOwner, Battle.OwnerStyle)
-        : seat == 0 && Battle.IsLocalOwner ? Battle.OwnerStyle.Style : null;
+        : seat == 0 && Battle.IsLocalOwner ? Battle.OwnerStyle.LocalStyle : null;
 
     // ───── 管理者 ─────
 
