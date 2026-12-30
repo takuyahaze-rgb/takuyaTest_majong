@@ -295,13 +295,16 @@ img.tile.dora-tile { width: 5.4cqh; }
     right: 2cqh;
     top: 2cqh;
 }
-.stage button.quit { background: rgba(0, 0, 0, 0.35); color: var(--text); box-shadow: none; font-size: 2cqh; }
+/* 右上のボタン(退局する・音楽・詳細設定・オート)。スマホでも押しやすいよう、文字と余白を画面の高さに合わせて大きめにする(前は 2cqh と 8px の余白) */
+/* 右上のボタンは 1 列に並べる(右から 退局する・音楽・詳細設定・オート。大きさが変わっても重ならない) */
+/* 対面の手牌の右端に少しかかることがあるので、手牌より手前に出す(押せるように) */
+.stage .top-buttons { position: absolute; right: 2cqh; top: 2cqh; z-index: 6; display: flex; flex-direction: row-reverse; align-items: center; gap: 1cqh; }
+.stage .top-buttons button.quit { position: static; }
+.stage button.quit { background: rgba(0, 0, 0, 0.35); color: var(--text); box-shadow: none; font-size: max(2.8cqh, 14px); padding: max(1.3cqh, 9px) max(1.8cqh, 12px); border-radius: max(1.2cqh, 8px); }
 /* 退局する(どのモードも同じ): ほかのボタンと見分けやすいよう、赤い枠の太字にする */
-.stage button.quit.leave { background: rgba(170, 30, 40, 0.88); color: #fff; font-weight: bold; font-size: 2.2cqh; border: 0.3cqh solid rgba(255, 200, 200, 0.85); box-shadow: 0 0.4cqh 0 rgba(0, 0, 0, 0.4); }
+.stage button.quit.leave { background: rgba(170, 30, 40, 0.88); color: #fff; font-weight: bold; font-size: max(2.8cqh, 14px); padding: max(1cqh, 7px) max(1.6cqh, 11px); border: 0.3cqh solid rgba(255, 200, 200, 0.85); box-shadow: 0 0.4cqh 0 rgba(0, 0, 0, 0.4); }
 .stage button.quit.leave:hover { background: rgba(200, 40, 50, 0.95); }
-.stage button.music { right: 19cqh; }
 .stage button.music.off { opacity: 0.75; }
-.stage button.detail { right: 32cqh; }
 .stage button.detail.on { background: rgba(255, 210, 90, 0.85); color: #222; }
 
 /* 全画面にできなかったときの案内 */
@@ -1157,10 +1160,9 @@ img.tile.same {
 img.tile.hand-tile.advice { outline: 0.6cqh solid #00e5ff; outline-offset: 0.2cqh; animation: advice-pulse 0.9s ease-in-out infinite alternate; }
 .stage button.advice, .call-popup button.advice { outline: 0.6cqh solid #00e5ff; outline-offset: 0.4cqh; animation: advice-pulse 0.9s ease-in-out infinite alternate; }
 @keyframes advice-pulse { from { outline-color: #00e5ff; } to { outline-color: #b4fbff; } }
-.stage button.autoplay { right: 45cqh; }
 .stage button.autoplay.on { background: #00a8c6; color: #fff; }
 .autoplay-banner {
-    position: absolute; top: 7cqh; right: 2cqh; padding: 0.6cqh 1.6cqh; border-radius: 1cqh;
+    position: absolute; top: max(10cqh, 2cqh + 42px); right: 2cqh; padding: 0.6cqh 1.6cqh; border-radius: 1cqh;   /* 右上のボタンの下 */
     background: rgba(0, 168, 198, 0.85); color: #fff; font-weight: bold; font-size: 2.2cqh; pointer-events: none;
 }
 
@@ -1415,7 +1417,7 @@ details.admin-help li { margin: 3px 0; }
 .detail-panel {
     position: absolute;
     right: 2cqh;
-    top: 8cqh;
+    top: max(10.5cqh, 2cqh + 46px);   /* 右上のボタンの下 */
     z-index: 12;   /* スタンプのボタン(9)より上 */
     padding: 1.8cqh 2.4cqh;
     max-height: 88cqh;   /* 管理者の行が増えても卓からはみ出さないよう、入りきらなければ中をスクロールする */
