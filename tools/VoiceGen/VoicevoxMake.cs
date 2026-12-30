@@ -1,5 +1,5 @@
 // VOICEVOX(この PC で起動している VOICEVOX のエンジン)で、足りない役の声を作る。
-// ずんだもん(あまあま)の役の声(mahjong_yaku_effects/voice)には、ドラ・赤ドラ・裏ドラと、満貫〜トリプル役満の区切りの声が無かったので、
+// ずんだもん(あまあま)の役の声(mahjong_yaku_effects/voice/ずんだもん_あまあま)には、ドラ・赤ドラ・裏ドラと、満貫〜トリプル役満の区切りの声が無かったので、
 // 同じ声で作って、VOICEVOX が書き出すのと同じ形の名前(「040_ずんだもん（あまあま）_ドラ.wav」)で素材フォルダに置く。
 // すでにある声は作り直さない(上書きしない)。作ったあとは -- --voicevox でアプリに写す。
 //
@@ -27,7 +27,7 @@ static class VoicevoxMake
 
     public static async Task MakeAsync(string repoRoot)
     {
-        string dir = Path.Combine(repoRoot, "mahjong_yaku_effects", "voice");
+        string dir = Path.Combine(repoRoot, "mahjong_yaku_effects", "voice", "ずんだもん_あまあま");
         var files = Directory.GetFiles(dir, "*.wav");
         int number = files.Select(f => int.TryParse(Path.GetFileName(f).Split('_')[0], out int n) ? n : 0).DefaultIfEmpty(0).Max();
         using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(60) };
