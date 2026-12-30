@@ -34,6 +34,13 @@ if (onlyAt >= 0)
     return;
 }
 
+// --tables を付けると、雀卓の画像だけを作る(素材フォルダ mahjong_tables/ に絵を足したとき)
+if (args.Contains("--tables"))
+{
+    MakeTables(FindRepoRoot());
+    return;
+}
+
 // --stamps を付けると、対局中のスタンプの仮の画像(文字だけ)だけを作る(StampArt.cs)
 if (args.Contains("--stamps"))
 {
@@ -123,26 +130,7 @@ using (var png = HeroineBack.Png(scale: 2))
 Console.WriteLine(backPng);
 
 // ───── 雀卓の画像(管理者画面で選ぶ) ─────
-string tableDir = Path.Combine(root, "src", "Mahjong.Web", "wwwroot", "images", "tables");
-Directory.CreateDirectory(tableDir);
-for (int i = 0; i < Tables.Felts.Length; i++)
-{
-    var (id, center, edge) = Tables.Felts[i];
-    using var felt = Tables.Felt(center, edge, seed: i + 1);
-    string feltPath = Path.Combine(tableDir, id + ".jpg");
-    Tables.SaveJpeg(felt, feltPath);
-    Console.WriteLine(feltPath);
-}
-using (var sunset = Tables.Photo(Path.Combine(root, "src", "Mahjong.Web", "wwwroot", "images", "heroine", "backgrounds", "deck.jpg")))
-{
-    string sunsetPath = Path.Combine(tableDir, "sunset.jpg");
-    Tables.SaveJpeg(sunset, sunsetPath);
-    Console.WriteLine(sunsetPath);
-}
-// 素材フォルダ mahjong_tables/ にも同じものを置く
-string tableAssetDir = Path.Combine(root, "mahjong_tables");
-Directory.CreateDirectory(tableAssetDir);
-foreach (string jpg in Directory.GetFiles(tableDir, "*.jpg")) File.Copy(jpg, Path.Combine(tableAssetDir, Path.GetFileName(jpg)), overwrite: true);
+MakeTables(root);
 
 
 // ───── 役の演出画像(すべての役・ドラ・満貫などの区切り) ─────
@@ -162,6 +150,41 @@ for (int i = 0; i < YakuEffects.All.Count; i++)
     Console.WriteLine($"{e.Name} → {e.Id}.png");
 }
 // ───── 帯の演出画像(バトルスタート・役) ─────
+
+/// <summary>
+/// 雀卓の画像(1280×720 の JPEG)を wwwroot/images/tables/ に作り、素材フォルダ mahjong_tables/ にも置く。
+/// 羅紗の色・夕暮れのデッキ(ヒロインモードの背景)・素材フォルダに置いた絵(Tables.Photos)。
+/// </summary>
+static void MakeTables(string root)
+{
+    string tableDir = Path.Combine(root, "src", "Mahjong.Web", "wwwroot", "images", "tables");
+    Directory.CreateDirectory(tableDir);
+    for (int i = 0; i < Tables.Felts.Length; i++)
+    {
+        var (id, center, edge) = Tables.Felts[i];
+        using var felt = Tables.Felt(center, edge, seed: i + 1);
+        string feltPath = Path.Combine(tableDir, id + ".jpg");
+        Tables.SaveJpeg(felt, feltPath);
+        Console.WriteLine(feltPath);
+    }
+    using (var sunset = Tables.Photo(Path.Combine(root, "src", "Mahjong.Web", "wwwroot", "images", "heroine", "backgrounds", "deck.jpg")))
+    {
+        string sunsetPath = Path.Combine(tableDir, "sunset.jpg");
+        Tables.SaveJpeg(sunset, sunsetPath);
+        Console.WriteLine(sunsetPath);
+    }
+    string tableAssetDir = Path.Combine(root, "mahjong_tables");
+    foreach (var (source, id, _) in Tables.Photos)
+    {
+        using var photo = Tables.Photo(Path.Combine(tableAssetDir, source + ".png"), blur: 3);
+        string photoPath = Path.Combine(tableDir, id + ".jpg");
+        Tables.SaveJpeg(photo, photoPath);
+        Console.WriteLine($"{photoPath} ({new FileInfo(photoPath).Length / 1024}KB)");
+    }
+    // 素材フォルダ mahjong_tables/ にも同じものを置く
+    Directory.CreateDirectory(tableAssetDir);
+    foreach (string jpg in Directory.GetFiles(tableDir, "*.jpg")) File.Copy(jpg, Path.Combine(tableAssetDir, Path.GetFileName(jpg)), overwrite: true);
+}
 
 static Bitmap DrawBattleStart(FontFamily family) => DrawBanner(family, "バトルスタート", null, Palettes.Normal, seed: 7);
 

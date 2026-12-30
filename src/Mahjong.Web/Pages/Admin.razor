@@ -103,7 +103,7 @@
             @foreach (var t in TableSettings.All)
             {
                 <button class="table-option @(table.Id == t.Id ? "on" : "")" @onclick="() => SetTable(t)">
-                    <img src="@t.Image" alt="" draggable="false" />
+                    <img src="@t.Image" alt="" draggable="false" loading="lazy" />
                     <span>@t.Name</span>
                 </button>
             }

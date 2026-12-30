@@ -435,6 +435,7 @@ public sealed class BattleClient(IKeyValueStorage storage) : IGameSession, IAsyn
         if (snapshot.IsRunning) _showGame = true;
         else if (_snapshot is null && snapshot.FinalResult is null) return;
         bool joined = _snapshot is null;   // 部屋に入って(入り直して・読み込み直して)最初に届いた対局の画面か
+        snapshot = KeepSameResults(snapshot, _snapshot);
         _snapshot = snapshot;
         _sentTurn = _sentCall = false;
         if (snapshot.RoundResult is null) _sentReady = false;
@@ -444,6 +445,24 @@ public sealed class BattleClient(IKeyValueStorage storage) : IGameSession, IAsyn
             Effect = new EffectInfo(e.Id, e.Name, e.Seat, e.IsBig) { ShownAt = joined && e.Name != "battle_start" ? DateTime.MinValue : DateTime.UtcNow };
         Notify();
     }
+
+    /// <summary>
+    /// 届いた画面の局の結果・終局の結果が、手元の画面のものと中身が同じなら、手元のもの(同じインスタンス)を使う。
+    /// サーバーは局の結果を見せている間も、ほかの人が「次へ」を押した・スタンプを出したなどで画面を送り直し、そのたびに新しいインスタンスが届く。
+    /// 画面は結果のインスタンスで点数計算の演出(ResultReveal)を作り直すので、そのままだと同じ結果の演出が何度も出てしまう。
+    /// </summary>
+    internal static BattleSnapshot KeepSameResults(BattleSnapshot next, BattleSnapshot? now)
+    {
+        if (now is null) return next;
+        if (next.RoundResult is { } r && now.RoundResult is { } r0 && !ReferenceEquals(r, r0) && SameJson(r, r0))
+            next = next with { RoundResult = r0 };
+        if (next.FinalResult is { } g && now.FinalResult is { } g0 && !ReferenceEquals(g, g0) && SameJson(g, g0))
+            next = next with { FinalResult = g0 };
+        return next;
+    }
+
+    private static bool SameJson<T>(T a, T b) =>
+        System.Text.Json.JsonSerializer.Serialize(a) == System.Text.Json.JsonSerializer.Serialize(b);
 
     // ───── 対局画面(IGameSession) ─────
 

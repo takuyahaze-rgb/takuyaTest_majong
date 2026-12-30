@@ -86,4 +86,28 @@ public class BattleClientSnapshotTests
         client.OnSnapshot(new BattleSnapshot { Version = 51, IsRunning = true, Turn = SomeTurn });
         Assert.NotNull(client.Turn);
     }
+
+    private static Mahjong.Engine.RoundResult Draw(params int[] deltas) =>
+        new() { Type = Mahjong.Engine.RoundEndType.ExhaustiveDraw, ScoreDeltas = deltas, DealerContinues = false, TenpaiSeats = [0] };
+
+    [Fact]
+    public void 局の結果の画面が送り直されても_同じ結果なら同じインスタンスのまま_点数計算の演出を出し直さない()
+    {
+        var client = InRoom();
+        client.OnSnapshot(new BattleSnapshot { Version = 1, IsRunning = true, RoundResult = Draw(3000, -1000, -1000, -1000), IsResultReady = true });
+        var first = client.RoundResult;
+        // ほかの人が「次へ」を押した・スタンプを出したなどで、同じ結果の画面が届き直す(SignalR から届くたびに別のインスタンス)
+        client.OnSnapshot(new BattleSnapshot { Version = 2, IsRunning = true, RoundResult = Draw(3000, -1000, -1000, -1000), IsResultReady = true, WaitingForOthers = true });
+        Assert.Same(first, client.RoundResult);
+        Assert.True(client.WaitingForOthers);   // ほかのところは新しい画面のもの
+        // 次の局の結果(中身が違う)は新しいもの
+        client.OnSnapshot(new BattleSnapshot { Version = 3, IsRunning = true, RoundResult = Draw(-1000, 3000, -1000, -1000), IsResultReady = true });
+        Assert.NotSame(first, client.RoundResult);
+        Assert.Equal(3000, client.RoundResult!.ScoreDeltas[1]);
+
+        var final = new Mahjong.Engine.GameResult([30000, 20000, 25000, 25000], [0, 2, 3, 1], 8);
+        client.OnSnapshot(new BattleSnapshot { Version = 4, FinalResult = final });
+        client.OnSnapshot(new BattleSnapshot { Version = 5, FinalResult = new Mahjong.Engine.GameResult([30000, 20000, 25000, 25000], [0, 2, 3, 1], 8) });
+        Assert.Same(final, client.FinalResult);
+    }
 }

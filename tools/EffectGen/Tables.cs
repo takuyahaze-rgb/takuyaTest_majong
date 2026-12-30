@@ -50,12 +50,41 @@ static class Tables
         return bmp;
     }
 
-    /// <summary>写真を卓全体に広げ、ぼかして暗くする(牌が見やすいように)。</summary>
-    public static Bitmap Photo(string path)
+    /// <summary>
+    /// 素材フォルダ mahjong_tables/ に置いた絵から作る雀卓(元の PNG の名前 → ID・管理者画面に出す名前)。
+    /// 絵が分かるよう「夕暮れのデッキ」より弱くぼかし、牌が見やすいよう同じように暗くする。
+    /// アプリの一覧(src/Mahjong.Web/Game/TableSettings.cs)と合わせる。
+    /// </summary>
+    public static readonly (string Source, string Id, string Name)[] Photos =
+    [
+        ("daily_1_park_full", "snow_park", "雪の公園"),
+        ("hatsuhinode_jinja_umi_kaku", "sunrise_sea", "初日の出の海"),
+        ("hatsuhinode_yokogao_unkai", "sunrise_fuji", "初日の出と富士山"),
+        ("hatsuhinode_yokogao_yuki", "sunrise_snow", "初日の出と雪の雲海"),
+        ("iidabashi_day_full", "station_day", "雪の駅前(昼)"),
+        ("iidabashi_dusk_full", "station_dusk", "雪の駅前(夕方)"),
+        ("shinjuku_1_夕焼け", "city_sunset", "夕焼けのビル街"),
+        ("shinjuku_2_ネオン街", "neon", "ネオン街"),
+        ("shinjuku_3_桜の庭園", "sakura_garden", "桜の庭園"),
+        ("snow_2_sunset_full", "snowfield_sunset", "雪原の夕暮れ"),
+        ("snow_3_night_full", "kamakura_night", "かまくらの夜"),
+        ("split_memories_1", "memories_1", "思い出 1"),
+        ("split_memories_2", "memories_2", "思い出 2"),
+        ("split_memories_3", "memories_3", "思い出 3"),
+        ("split_memories_4", "memories_4", "思い出 4"),
+        ("split_memories_5", "memories_5", "思い出 5"),
+        ("split_memories_6", "memories_6", "思い出 6"),
+        ("ちび4人_虹の空の楽園", "rainbow_paradise", "虹の空の楽園"),
+        ("ちび4人_夜の草原", "night_meadow", "夜の草原"),
+        ("桜と灯籠の夕映えデッキ", "lantern_deck", "桜と灯籠のデッキ"),
+    ];
+
+    /// <summary>写真を卓全体に広げ、ぼかして暗くする(牌が見やすいように)。<paramref name="blur"/> は縮める割合(大きいほど強くぼかす)。</summary>
+    public static Bitmap Photo(string path, int blur = 6)
     {
         using var src = new Bitmap(path);
         // 縮小してから拡大すると、ぼかしの代わりになる
-        using var small = new Bitmap(Width / 6, Height / 6);
+        using var small = new Bitmap(Width / blur, Height / blur);
         using (var g = Graphics.FromImage(small))
         {
             g.InterpolationMode = InterpolationMode.HighQualityBicubic;

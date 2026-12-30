@@ -226,7 +226,7 @@ else
                     <HeartMeter Hearts="Affection.GetHearts(heroine.Id)" />
                 </div>
             }
-            <button class="quit leave" @onclick="QuitPressed">@(mode == GameMode.Battle ? "退出" : "🚪 退局する")</button>
+            <button class="quit leave" @onclick="QuitPressed">🚪 退局する</button>
             @* 音楽: 効果音(掛け声・牌の音)と BGM をまとめて ON/OFF。くわしくは「詳細設定」で 1 つずつ切り替える *@
             <button class="quit music @(MusicOn ? "" : "off")" title="効果音と BGM をまとめて流す・止める" @onclick="ToggleMusicAsync">@(MusicOn ? "音楽 ON" : "音楽 OFF")</button>
             <button class="quit detail @(detailOpen ? "on" : "")" @onclick="() => detailOpen = !detailOpen">詳細設定</button>
@@ -698,24 +698,37 @@ else
         <FinalResultView Result="g" SeatNames="Play.SeatNames" Seed="Play.Seed">
                 @if (mode == GameMode.Battle)
                 {
-                    <button class="primary" @onclick="Battle.BackToLobby">待機画面へ</button>
+                    @* 部屋主は同じ部屋・同じ設定で続けて次の対局を始められる(ほかの人の画面も、始まると対局画面に切り替わる) *@
+                    @if (Battle.Room?.IsHost == true)
+                    {
+                        <button class="primary" disabled="@continuingBattle" @onclick="ContinueBattleAsync">続けて対局する</button>
+                    }
+                    <button @onclick="Battle.BackToLobby">待機画面へ</button>
+                    @if (Battle.Room?.IsHost != true)
+                    {
+                        <p class="continue-note">部屋主が「続けて対局する」を押すと、次の対局が始まります。</p>
+                    }
+                    @if (continueError is not null)
+                    {
+                        <p class="continue-note">@continueError</p>
+                    }
                 }
                 else
                 {
-                    <button class="primary" @onclick="Start">もう一度</button>
+                    <button class="primary" @onclick="Start">続けて対局する</button>
                     <button @onclick="Play.Quit">タイトルへ</button>
                 }
         </FinalResultView>
     }
     @if (quitConfirmOpen && mode == GameMode.Battle && Play.HasGame)
     {
-        @* 対戦の「退出」は押し間違えると戻れないので、確かめてから部屋を出る *@
+        @* 対戦の「退局する」は押し間違えると戻れないので、確かめてから部屋を出る *@
         <div class="overlay quit-confirm">
             <div class="dialog">
-                <h2>対局から退出しますか?</h2>
-                <p>退出すると、この対局には戻れません。残りは CPU が代わりに打ちます。</p>
+                <h2>退局しますか?</h2>
+                <p>退局すると、この対局には戻れません。残りは CPU が代わりに打ちます。</p>
                 <button class="primary" @onclick="() => quitConfirmOpen = false">キャンセル</button>
-                <button class="danger" @onclick="ConfirmQuit">退出する</button>
+                <button class="danger" @onclick="ConfirmQuit">退局する</button>
             </div>
         </div>
     }
@@ -1266,7 +1279,22 @@ else
     // ───── 対局画面の音楽・詳細設定 ─────
 
     private bool detailOpen;   // 「詳細設定」を開いているか
-    private bool quitConfirmOpen;   // 対戦の「退出」の確認を出しているか
+    private bool continuingBattle;   // 終局のあと「続けて対局する」を送っているところか
+    private string? continueError;   // 続けて対局できなかったときの案内
+
+    /// <summary>対戦の終局のあと、部屋主が同じ部屋・同じ設定で次の対局を始める。</summary>
+    private async Task ContinueBattleAsync()
+    {
+        continuingBattle = true;
+        continueError = null;
+        bool started;
+        try { started = await Battle.StartGameAsync(seed); }
+        catch (Exception) { started = false; }
+        continuingBattle = false;
+        if (!started) continueError = "次の対局を始められませんでした。「待機画面へ」から人数と席を確かめてください。";
+    }
+
+    private bool quitConfirmOpen;   // 対戦の「退局する」の確認を出しているか
 
     // ───── 配牌を見せるタイミング ─────
     // 局の最初は「バトルスタート」、2 局目からは牌を積み直す演出(RoundIntro)が終わってから手牌を出す
@@ -1337,7 +1365,7 @@ else
     private int? RonTileOf(int seat) =>
         ShowingWin && Play.RoundResult is { Type: RoundEndType.Ron } r && r.Wins.FirstOrDefault(w => w.Loser == seat) is { } w ? w.WinTile.Id : null;
 
-    /// <summary>「やめる」「退出」。対戦では確認してから部屋を出る(1 人で遊ぶときはすぐやめる)。</summary>
+    /// <summary>「退局する」。対戦では確認してから部屋を出る(1 人で遊ぶときはすぐやめる)。</summary>
     private void QuitPressed()
     {
         if (mode == GameMode.Battle) quitConfirmOpen = true;
@@ -1518,7 +1546,7 @@ else
             selectedId = null;
             riichiMode = false;
         }
-        if (!Play.HasGame) quitConfirmOpen = false;   // 対局が終わったら退出の確認も閉じる(次の対局で出てこないように)
+        if (!Play.HasGame) quitConfirmOpen = false;   // 対局が終わったら退局の確認も閉じる(次の対局で出てこないように)
         HideHandsForStartEffect();
         CheckHeart();
         PlayDiscardSoundIfNeeded();
