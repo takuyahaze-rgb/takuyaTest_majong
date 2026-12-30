@@ -249,12 +249,12 @@ public sealed class GameSession(AgentFactory factory, ScoreCalculator calculator
                 ShowEffect("ryukyoku", EffectInfo.Center, big: true);
                 break;
         }
-        _ = RevealResultAsync(_runId);
+        _ = RevealResultAsync(result, _runId);
     }
 
-    private async Task RevealResultAsync(int runId)
+    private async Task RevealResultAsync(RoundResult result, int runId)
     {
-        await Task.Delay(ResultDelayMs);
+        await Task.Delay(result.Type is RoundEndType.Ron or RoundEndType.Tsumo ? ResultDelayMs * 2 : ResultDelayMs);   // 和了は勝利演出のぶん長く待つ
         if (runId != _runId) return;
         IsResultReady = true;
         Notify();

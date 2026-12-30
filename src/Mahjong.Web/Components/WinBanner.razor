@@ -1,0 +1,49 @@
+@* 和了の勝利演出。「ロン」「ツモ」の画像のあとに、誰が和了したか・誰の捨て牌で和了したか・和了牌・得点を卓の中央に出す。
+   結果ダイアログが出るまで(IsResultReady になるまで)出しておく。席は自分が 0 *@
+@using Mahjong.Core
+@using Mahjong.Engine
+
+@if (Result is { Type: RoundEndType.Ron or RoundEndType.Tsumo } r && r.Wins.Count > 0)
+{
+    bool tsumo = r.Type == RoundEndType.Tsumo;
+    <div class="win-banner @(tsumo ? "tsumo" : "ron") @(r.Wins.Any(w => w.Winner == 0) ? "me-won" : "") @(r.Wins.Any(w => w.Loser == 0) ? "me-lost" : "")">
+        @foreach (var w in r.Wins)
+        {
+            <div class="win-banner-row">
+                <div class="win-banner-title">
+                    <span class="win-banner-kind">@(tsumo ? "ツモ" : "ロン")</span>
+                    <span class="win-banner-winner">@NameOf(w.Winner)</span>
+                    <span>の和了!</span>
+                </div>
+                <div class="win-banner-detail">
+                    <TileImage Tile="w.WinTile" CssClass="win-banner-tile" />
+                    <div class="win-banner-text">
+                        @if (w.Loser is int loser)
+                        {
+                            <div><span class="win-banner-loser">@NameOf(loser)</span> の捨て牌でロン</div>
+                        }
+                        else
+                        {
+                            <div>自分でツモって和了</div>
+                        }
+                        <div class="win-banner-points">+@Points(r, w)点</div>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+}
+
+@code {
+    /// <summary>局の結果(自分が席 0)。和了でなければ何も出さない。</summary>
+    [Parameter] public RoundResult? Result { get; set; }
+
+    [Parameter] public IReadOnlyList<string> SeatNames { get; set; } = [];
+
+    /// <summary>席の名前。自分は「あなた」と出す(対戦モードでも、自分のことだと分かるように)。</summary>
+    private string NameOf(int seat) => seat == 0 ? "あなた" : seat < SeatNames.Count ? SeatNames[seat] : $"席{seat}";
+
+    /// <summary>和了した人が受け取った点(ダブロンでも人ごと。供託・本場を含む)。</summary>
+    private static int Points(RoundResult r, WinInfo w) =>
+        w.Winner < r.ScoreDeltas.Count ? Math.Max(r.ScoreDeltas[w.Winner], 0) : 0;
+}

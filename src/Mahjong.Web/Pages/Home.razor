@@ -284,7 +284,7 @@ else
                     </div>
                 </div>
                 @* 名札(名前と CPU の強さ)。回さずに読める向きで、手牌の外側に置く。手番の人は光らせる *@
-                <div class="opp-plate pos-@SeatLayout.Position(seat, n) @(active ? "active" : "")" title="@(mode == GameMode.Battle ? Play.SeatNames[seat] : $"{Play.SeatNames[seat]}({CpuSettings.ShortName(cpuLevels[seat - 1])})")">
+                <div class="opp-plate pos-@SeatLayout.Position(seat, n) @(active ? "active" : "") @WinMarkClass(seat)" title="@(mode == GameMode.Battle ? Play.SeatNames[seat] : $"{Play.SeatNames[seat]}({CpuSettings.ShortName(cpuLevels[seat - 1])})")">
                     <span class="opp-plate-name">@Play.SeatNames[seat]</span>
                     @if (mode != GameMode.Battle)
                     {
@@ -297,11 +297,12 @@ else
             @for (int seat = 0; seat < n; seat++)
             {
                 var p = view.Players[seat];
+                var ronTile = RonTileOf(seat);
                 <div class="table-layer pos-@SeatLayout.Position(seat, n)">
                     <div class="river">
                         @foreach (var d in p.River)
                         {
-                            <TileImage Tile="d.Tile" CssClass="@($"river-tile {(d.IsRiichiTile ? "riichi" : "")} {(d.IsCalled ? "called" : "")}{marks.SameClass(d.Tile)}")" Sparkle="@(!d.IsCalled && marks.IsDora(d.Tile))" />
+                            <TileImage Tile="d.Tile" CssClass="@($"river-tile {(d.IsRiichiTile ? "riichi" : "")} {(d.IsCalled ? "called" : "")}{(ronTile == d.Tile.Id ? " ron-tile" : "")}{marks.SameClass(d.Tile)}")" Sparkle="@(!d.IsCalled && marks.IsDora(d.Tile))" />
                         }
                     </div>
                 </div>
@@ -314,7 +315,7 @@ else
                     var p = view.Players[seat];
                     bool active = Play.CurrentSeat == seat && Play.IsRunning && Play.RoundResult is null;
                     <div class="seat-info pos-@SeatLayout.Position(seat, n)">
-                        <div class="seat-line @(active ? "active" : "")">
+                        <div class="seat-line @(active ? "active" : "") @WinMarkClass(seat)">
                             @if (p.IsRiichi) { <span class="stick"></span> }
                             <span class="wind @(p.SeatWind == TileKind.East ? "dealer" : "")">@Wind(p.SeatWind)</span>
                             <span class="score">@p.Score</span>
@@ -418,6 +419,12 @@ else
 
             @* ───── 演出(リーチ・鳴き・和了・流局) ───── *@
             <EffectView Effect="Play.Effect" SoundOn="Play.SoundOn" Voice="voice" PlayerCount="n" />
+
+            @* ───── 和了の勝利演出(誰が・誰の捨て牌で和了したか)。結果ダイアログが出るまで ───── *@
+            @if (ShowingWin)
+            {
+                <WinBanner Result="Play.RoundResult" SeatNames="Play.SeatNames" />
+            }
 
             @* ───── 局が変わったときの演出(牌を積み直して「東2局」) ───── *@
             <RoundIntro @key="@(mode == GameMode.Battle ? $"battle{Battle.GameCount}" : $"local{gameNumber}")" Active="@(Play.RoundResult is null && Play.FinalResult is null)" RoundWind="view.RoundWind" RoundNumber="view.RoundNumber"
@@ -983,6 +990,24 @@ else
 
     private bool detailOpen;   // 「詳細設定」を開いているか
     private bool quitConfirmOpen;   // 対戦の「退出」の確認を出しているか
+
+    // ───── 和了の勝利演出 ─────
+
+    /// <summary>和了の演出中か(局が和了で終わり、結果ダイアログがまだ出ていない)。</summary>
+    private bool ShowingWin => Play.RoundResult is { Type: RoundEndType.Ron or RoundEndType.Tsumo } && !Play.IsResultReady;
+
+    /// <summary>和了の演出中に、和了した人(金色)と放銃した人(赤)の名札・点数を光らせる。</summary>
+    private string WinMarkClass(int seat)
+    {
+        if (!ShowingWin || Play.RoundResult is not { } r) return "";
+        if (r.Wins.Any(w => w.Winner == seat)) return "win-winner";
+        if (r.Wins.Any(w => w.Loser == seat)) return "win-loser";
+        return "";
+    }
+
+    /// <summary>和了の演出中に、その席の河で光らせる牌(ロンされた捨て牌)の ID。槍槓・抜いた北のロンは河に無いので光らせない。</summary>
+    private int? RonTileOf(int seat) =>
+        ShowingWin && Play.RoundResult is { Type: RoundEndType.Ron } r && r.Wins.FirstOrDefault(w => w.Loser == seat) is { } w ? w.WinTile.Id : null;
 
     /// <summary>「やめる」「退出」。対戦では確認してから部屋を出る(1 人で遊ぶときはすぐやめる)。</summary>
     private void QuitPressed()

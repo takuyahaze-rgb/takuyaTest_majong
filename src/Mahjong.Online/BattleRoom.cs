@@ -23,8 +23,12 @@ public sealed class BattleTiming
     /// <summary>「バトルスタート」を見せてから配牌するまでの時間。</summary>
     public int StartEffectMs { get; init; } = 1800;
 
-    /// <summary>和了・流局の演出を見せてから結果を出すまでの時間。</summary>
+    /// <summary>和了・流局の演出を見せてから結果を出すまでの時間(和了は勝利演出を見せるため、この 2 倍)。</summary>
     public int ResultDelayMs { get; init; } = 1500;
+
+    /// <summary>その局の結果を出すまでの時間(和了は勝利演出のぶん長く待つ)。</summary>
+    public int ResultDelayOf(RoundResult result) =>
+        result.Type is RoundEndType.Ron or RoundEndType.Tsumo ? ResultDelayMs * 2 : ResultDelayMs;
 
     /// <summary>局の結果で、全員が「次へ」を押すのを待つ最長の時間。過ぎたら次の局へ進む。</summary>
     public int ReadyTimeoutMs { get; init; } = 90_000;
@@ -447,7 +451,7 @@ public sealed class BattleRoom
 
     private async Task RevealResultAsync(RoundResult result)
     {
-        try { await Task.Delay(Timing.ResultDelayMs, Token); }
+        try { await Task.Delay(Timing.ResultDelayOf(result), Token); }
         catch (OperationCanceledException) { return; }
         lock (_lock)
         {

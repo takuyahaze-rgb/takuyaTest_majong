@@ -1427,3 +1427,66 @@ details.admin-help li { margin: 3px 0; }
 .overlay.quit-confirm .dialog { width: min(380px, 100%); text-align: center; }
 .overlay.quit-confirm p { margin: 0 0 6px; }
 .dialog button.danger { background: #c0392b; color: #fff; }
+
+/* ───── 和了の勝利演出(WinBanner)。「ロン」「ツモ」の画像が消えるころに出し、結果ダイアログまで残す ───── */
+.win-banner {
+    position: absolute;
+    left: 50cqw;
+    top: 44cqh;
+    translate: -50% -50%;
+    z-index: 7;
+    pointer-events: none;
+    display: flex;
+    flex-direction: column;
+    gap: 1.2cqh;
+    opacity: 0;
+    animation: win-banner-in 0.5s ease-out 1.1s forwards;
+}
+.win-banner-row {
+    min-width: 56cqh;
+    padding: 1.6cqh 3cqh;
+    border-radius: 2cqh;
+    color: #fff;
+    text-align: center;
+    background: linear-gradient(160deg, rgba(150, 20, 20, 0.94), rgba(70, 0, 0, 0.94));
+    border: 0.4cqh solid #ffd75e;
+    box-shadow: 0 0 3cqh rgba(255, 200, 60, 0.8), 0 1cqh 2cqh rgba(0, 0, 0, 0.5);
+}
+.win-banner.tsumo .win-banner-row { background: linear-gradient(160deg, rgba(20, 90, 160, 0.94), rgba(0, 30, 80, 0.94)); }
+.win-banner-title { font-size: 4.4cqh; font-weight: 900; letter-spacing: 0.1em; text-shadow: 0 0.3cqh 0.6cqh rgba(0, 0, 0, 0.6); }
+.win-banner-kind {
+    display: inline-block;
+    margin-right: 1.2cqh;
+    padding: 0 1.4cqh;
+    border-radius: 1cqh;
+    background: #ffd75e;
+    color: #6a0000;
+}
+.win-banner.tsumo .win-banner-kind { color: #002a66; }
+.win-banner-winner { color: #ffe27a; }
+.win-banner-detail { display: flex; align-items: center; justify-content: center; gap: 2cqh; margin-top: 1cqh; }
+img.tile.win-banner-tile { width: 8cqh; filter: drop-shadow(0 0 1.2cqh #ffd75e); animation: win-tile-glow 1s ease-in-out infinite alternate; }
+.win-banner-text { font-size: 3cqh; font-weight: bold; text-align: left; line-height: 1.5; }
+.win-banner-loser { color: #ffb3b3; font-size: 3.4cqh; }
+.win-banner-points { color: #ffe27a; font-size: 3.6cqh; }
+
+@keyframes win-banner-in {
+    0%   { opacity: 0; scale: 0.6; }
+    70%  { opacity: 1; scale: 1.06; }
+    100% { opacity: 1; scale: 1; }
+}
+@keyframes win-tile-glow {
+    from { filter: drop-shadow(0 0 0.6cqh #ffd75e); }
+    to   { filter: drop-shadow(0 0 2cqh #fff3b0); }
+}
+
+/* 和了した人(金色)と放銃した人(赤)の名札・点数を光らせ、ロンされた捨て牌を点滅させる */
+.opp-plate.win-winner, .seat-line.win-winner { box-shadow: 0 0 0 0.4cqh #ffd75e, 0 0 2.4cqh #ffd75e; background: rgba(255, 215, 94, 0.35); animation: win-mark-pulse 0.8s ease-in-out infinite alternate; }
+.opp-plate.win-loser, .seat-line.win-loser { box-shadow: 0 0 0 0.4cqh #ff4d4d, 0 0 2.4cqh #ff4d4d; background: rgba(255, 77, 77, 0.35); }
+img.tile.river-tile.ron-tile { position: relative; z-index: 3; outline: 0.5cqh solid #ff3030; outline-offset: 0.1cqh; border-radius: 0.4cqh; animation: ron-tile-blink 0.5s ease-in-out infinite alternate; }
+
+@keyframes win-mark-pulse { from { scale: 1; } to { scale: 1.08; } }
+@keyframes ron-tile-blink {
+    from { box-shadow: 0 0 0.6cqh 0.2cqh rgba(255, 48, 48, 0.6); }
+    to   { box-shadow: 0 0 2.4cqh 1cqh rgba(255, 48, 48, 1); }
+}
