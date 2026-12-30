@@ -167,6 +167,12 @@
       "createdAt": "2026-12-31T03:56:14.616+09:00",
       "enabled": true,
       "query": "modes=normal,heroine,battle&heroines=zundamon&stamps=zundamon_1,zundamon_2"
+    },
+    {
+      "id": "drhujppy3a",
+      "createdAt": "2026-12-31T06:09:27.31+09:00",
+      "enabled": true,
+      "query": "modes=normal,heroine,battle&cpu=111&table=memories_6&heroines=rena,zundamon&confessed=rena,zundamon&hearts=rena:5,zundamon:5&stamps=zundamon_1,zundamon_2&icons=rena,mitsuki,hiyori,miu,zundamon"
     }
   ]
 }
