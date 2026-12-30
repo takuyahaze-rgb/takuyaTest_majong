@@ -135,9 +135,11 @@ static class Voicevox
         foreach (var f in files.Except(matched.Select(m => m.File)))
             Console.WriteLine($"{Path.GetFileName(f)} は、どのセリフの声か分かりません(使いません)。");
         Directory.CreateDirectory(outDir);
+        // 対応表(VoicevoxMake.LineMapName。声と中身を比べて決めたもの)に書いてあるセリフは、それをいちばん優先する
+        var lineMap = VoicevoxMake.ReadLineMap(sourceDirs);
         foreach (var (text, id) in lines)
         {
-            string? source = matched.LastOrDefault(m => m.Best.Id == id).File;
+            string? source = lineMap.TryGetValue(text, out var mapped) && File.Exists(mapped) ? mapped : matched.LastOrDefault(m => m.Best.Id == id).File;
             if (source is null)
             {
                 Console.WriteLine($"{heroine.Name}の「{text[..Math.Min(12, text.Length)]}…」({id})の声がありません(前に写した声があれば、それがそのまま残ります)。");

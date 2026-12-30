@@ -61,17 +61,25 @@ static class VoicevoxMake
         ("緑一色", "リューイーソー"), ("發", "ハツ"), ("大船", "おおぶね"), ("一局", "いっきょく"),
     ];
 
+    /// <summary>セリフと声の対応表のファイル名(HerionImage/{名前}Voice に置く。1 行に「HerionImage からのファイルの場所 TAB セリフ」)。</summary>
+    public const string LineMapName = "セリフと声.txt";
+
     /// <summary>
-    /// ヒロインのセリフ(自己紹介・選んだとき・ハートの一言・負けたとき・告白(相棒認定))を、VOICEVOX のずんだもん(ノーマル)で作る。
-    /// 素材フォルダ HerionImage/{名前}Voice に、VOICEVOX が書き出すのと同じ形の名前(「001_ずんだもん（ノーマル）_「ボクはずんだもん、….wav」)で置き、
-    /// 保管フォルダ mahjong_zundamon_route/voice/ にも同じものを置く。すでにあるセリフは作り直さない。作ったあとは -- --voicevox でアプリに写す。
+    /// ヒロインのセリフ(自己紹介・選んだとき・ハートの一言・負けたとき・告白(相棒認定))の声を、VOICEVOX のずんだもん(ノーマル)でそろえる。
+    /// セリフごとに同じ文を読ませた声を作り、HerionImage/{名前}Voice か HerionImage/{名前}/voice(用意してもらった声)に中身がまったく同じファイルがあれば、
+    /// それをそのセリフの声にする(作らない)。読み方を置き換えたもの・置き換えないもの、？ を 。 にしたものも試す。
+    /// 無ければ、VOICEVOX が書き出すのと同じ形の名前(「015_ずんだもん（ノーマル）_「ボクはずんだもん、….wav」)で HerionImage/{名前}Voice に置き、
+    /// 保管フォルダ mahjong_zundamon_route/voice/ にも置く。どのファイルがどのセリフの声かは対応表(<see cref="LineMapName"/>)に書き、
+    /// -- --voicevox で写すときは対応表をいちばん優先する。作ったあとは -- --voicevox でアプリに写す。
     /// </summary>
     public static async Task MakeHeroineAsync(string repoRoot, string heroineId)
     {
         var heroine = Mahjong.Web.Game.HeroineCatalog.Find(heroineId) ?? throw new ArgumentException($"{heroineId} という女の子はいません。");
         if (heroineId != "zundamon") throw new ArgumentException("いまはずんだもんの声だけ作れます。");
         const string label = "ずんだもん（ノーマル）";
-        string dir = Path.Combine(repoRoot, "HerionImage", "ZundamonVoice");
+        string imageRoot = Path.Combine(repoRoot, "HerionImage");
+        string dir = Path.Combine(imageRoot, "ZundamonVoice");
+        string userDir = Path.Combine(imageRoot, "Zundamon", "voice");
         string store = Path.Combine(repoRoot, "mahjong_zundamon_route", "voice");
         Directory.CreateDirectory(dir);
         Directory.CreateDirectory(store);
@@ -80,32 +88,82 @@ static class VoicevoxMake
         if (heroine.LossLine is { } loss) lines.Add(loss);
         lines.AddRange(heroine.ConfessionLines);
 
-        var files = Directory.GetFiles(dir, "*.wav");
-        int number = files.Select(f => int.TryParse(Path.GetFileName(f).Split('_')[0], out int n) ? n : 0).DefaultIfEmpty(0).Max();
+        // 用意してもらった声を先に、ここで作った声をあとに探す
+        string[] candidates = new[] { userDir, dir }.Where(Directory.Exists)
+            .SelectMany(d => Directory.GetFiles(d, "*.wav").OrderBy(f => Path.GetFileName(f), StringComparer.Ordinal)).ToArray();
+        int number = Directory.GetFiles(dir, "*.wav").Select(f => int.TryParse(Path.GetFileName(f).Split('_')[0], out int n) ? n : 0).DefaultIfEmpty(0).Max();
+        var map = new List<(string File, string Text)>();
         using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(120) };
         foreach (string text in lines)
         {
-            string head = FileHead(text);
-            string? old = files.FirstOrDefault(f => Path.GetFileName(f).Contains("_「" + head));
-            if (old is not null)
+            string spoken = Readings.Aggregate(text, (s, r) => s.Replace(r.Text, r.Kana));
+            // 読み方を置き換えた文(と、？ を 。 にした文)の声を先に探し、無ければ置き換えない文で探す(置き換えない文は読み間違えていることがある)
+            string[][] groups = [[spoken, spoken.Replace('？', '。')], [text, text.Replace('？', '。')]];
+            byte[]? made = null;
+            string? same = null;
+            var tried = new HashSet<string>();
+            foreach (var group in groups)
             {
-                Console.WriteLine($"{Path.GetFileName(old)}: もうあるので作りません。");
-                File.Copy(old, Path.Combine(store, Path.GetFileName(old)), overwrite: true);
+                var wavs = new List<byte[]>();
+                foreach (string variant in group.Where(tried.Add)) wavs.Add(await SynthesizeAsync(http, variant));
+                made ??= wavs.FirstOrDefault();
+                same = candidates.FirstOrDefault(f => wavs.Any(w => SameVoice(f, w)));
+                if (same is not null) break;
+            }
+            if (same is not null)
+            {
+                Console.WriteLine($"「{text[..Math.Min(16, text.Length)]}…」: {Path.GetRelativePath(imageRoot, same)} と同じ声なので、それを使います。");
+                map.Add((Path.GetRelativePath(imageRoot, same), text));
                 continue;
             }
-            string spoken = Readings.Aggregate(text, (s, r) => s.Replace(r.Text, r.Kana));
-            using var query = await http.PostAsync($"{Engine}/audio_query?speaker={ZundamonNormal}&text={Uri.EscapeDataString(spoken)}", null);
-            query.EnsureSuccessStatusCode();
-            string json = await query.Content.ReadAsStringAsync();
-            using var synthesis = await http.PostAsync($"{Engine}/synthesis?speaker={ZundamonNormal}",
-                new StringContent(json, Encoding.UTF8, "application/json"));
-            synthesis.EnsureSuccessStatusCode();
-            byte[] wav = await synthesis.Content.ReadAsByteArrayAsync();
-            string name = $"{++number:000}_{label}_「{head}….wav";
-            await File.WriteAllBytesAsync(Path.Combine(dir, name), wav);
-            await File.WriteAllBytesAsync(Path.Combine(store, name), wav);
-            Console.WriteLine($"{name}({wav.Length:N0} バイト)");
+            string name = $"{++number:000}_{label}_「{FileHead(text)}….wav";
+            await File.WriteAllBytesAsync(Path.Combine(dir, name), made!);
+            await File.WriteAllBytesAsync(Path.Combine(store, name), made!);
+            map.Add((Path.GetRelativePath(imageRoot, Path.Combine(dir, name)), text));
+            Console.WriteLine($"{name}({made!.Length:N0} バイト)を作りました。");
         }
+        await File.WriteAllLinesAsync(Path.Combine(dir, LineMapName), map.Select(m => $"{m.File.Replace('\\', '/')}\t{m.Text}"));
+        await File.WriteAllLinesAsync(Path.Combine(store, LineMapName), map.Select(m => $"{m.File.Replace('\\', '/')}\t{m.Text}"));   // 保管フォルダにも置く
+        Console.WriteLine($"対応表: {Path.Combine(dir, LineMapName)}");
+    }
+
+    /// <summary>
+    /// 対応表(<see cref="LineMapName"/>)を読む。セリフ → ファイルの場所(フルパス)。<paramref name="sourceDirs"/> のどこかにあれば読む。
+    /// 対応表の場所は、対応表のあるフォルダの 1 つ上(HerionImage)から数える。
+    /// </summary>
+    public static Dictionary<string, string> ReadLineMap(IEnumerable<string> sourceDirs)
+    {
+        var result = new Dictionary<string, string>();
+        foreach (string d in sourceDirs)
+        {
+            string path = Path.Combine(d, LineMapName);
+            if (!File.Exists(path)) continue;
+            string baseDir = Path.GetDirectoryName(Path.GetFullPath(d))!;
+            foreach (string line in File.ReadAllLines(path))
+                if (line.Split('\t', 2) is [var file, var text]) result[text] = Path.GetFullPath(Path.Combine(baseDir, file));
+        }
+        return result;
+    }
+
+    /// <summary>ファイルの声が <paramref name="wav"/> と同じか(大きさが同じで、違うバイトが 1000 分の 1 以下。VOICEVOX は同じ文でもごくまれに 1 バイトほど違う声を返す)。</summary>
+    private static bool SameVoice(string file, byte[] wav)
+    {
+        if (new FileInfo(file).Length != wav.Length) return false;
+        byte[] data = File.ReadAllBytes(file);
+        int diff = 0;
+        for (int i = 0; i < data.Length; i++) if (data[i] != wav[i] && ++diff > wav.Length / 1000) return false;
+        return true;
+    }
+
+    private static async Task<byte[]> SynthesizeAsync(HttpClient http, string text)
+    {
+        using var query = await http.PostAsync($"{Engine}/audio_query?speaker={ZundamonNormal}&text={Uri.EscapeDataString(text)}", null);
+        query.EnsureSuccessStatusCode();
+        string json = await query.Content.ReadAsStringAsync();
+        using var synthesis = await http.PostAsync($"{Engine}/synthesis?speaker={ZundamonNormal}",
+            new StringContent(json, Encoding.UTF8, "application/json"));
+        synthesis.EnsureSuccessStatusCode();
+        return await synthesis.Content.ReadAsByteArrayAsync();
     }
 
     /// <summary>ファイル名に入れるセリフの書き出し(16 文字まで。ファイル名に使えない ? ! などは全角にする)。</summary>

@@ -1,7 +1,7 @@
 # ずんだもんルート(ヒロインモードのゲスト)の素材
 
 ヒロインモードにゲストとして出る「ずんだもん」の絵と声です。恋愛の相手ではなく、ハート 5 個で「相棒認定」の場面になります。
-セリフは `HerionImage/ずんだもん シナリオ.txt` をもとに、用意してもらった声(`HerionImage/Zundamon/voice/`)で読んでいる文に合わせ、アプリでは `src/Mahjong.Web/Game/Heroine.cs` の `zundamon` にまとめています。
+セリフは `HerionImage/ずんだもん シナリオ.txt` のとおりで(相棒認定のセリフは、声と絵に合わせて 7 行に分ける)、アプリでは `src/Mahjong.Web/Game/Heroine.cs` の `zundamon` にまとめています。
 
 ## images/
 
@@ -25,15 +25,22 @@
 | 4 はんぶんこ | (包みの中身は、ずんだ餅がふたつ。)「だから、はんぶんこなのだ。相棒のしるしなのだ！」 |
 | 5 緑一色の約束 | 「いつか緑一色を上がったら、一番に先輩に見せるのだ。約束なのだ！」 |
 
-## voice_app/(アプリで使っている声)
+## 声のそろえ方
 
-用意してもらった VOICEVOX のずんだもん(ノーマル)の声(`HerionImage/Zundamon/voice/` の写し)です。番号の順に、自己紹介・選んだとき・ハートの一言 1〜5・相棒認定のセリフ 1〜7。
+アプリで使う声は、セリフの文とまったく同じ声です。どのファイルを使うかは `voice/セリフと声.txt`(対応表)に書いてあります。
 
-- アプリに写す: `dotnet run --project tools/VoiceGen -- --voicevox`(`wwwroot/sounds/voices/zundamon/zundamon/` に、前後の無音を削って写します。このフォルダにも写します)
+- そろえる: VOICEVOX を起動して `dotnet run --project tools/VoiceGen -- --voicevox-heroine zundamon`。セリフごとに同じ文を読ませた声を作り、用意してもらった声(`HerionImage/Zundamon/voice/`)か、前に作った声(`HerionImage/ZundamonVoice/`)に同じものがあればそれを使い、無ければ新しく作って `voice/` に置きます。シナリオを直したら、`Heroine.cs` の文を直してからこれを実行します
+- アプリに写す: `dotnet run --project tools/VoiceGen -- --voicevox`(対応表のとおり `wwwroot/sounds/voices/zundamon/zundamon/` に、前後の無音を削って写します)
 
-## voice/(前に作った声)
+いまの割り当て: 相棒認定のセリフ 1〜6 とハート 5 の一言は用意してもらった声(`voice_app/`)、ほかは VOICEVOX で作った声(`voice/`)です。相棒認定のセリフ 7 は、「緑一色」を「リューイーソー」と読ませた声にしています(用意してもらった 014 は「ミドリイッショク」と読んでいるため)。
 
-最初に `dotnet run --project tools/VoiceGen -- --voicevox-heroine zundamon` で作った声です(`HerionImage/ZundamonVoice/` と同じもの)。いまアプリで使っているのは、用意された声に無い「負けたとき」の声(008)だけです。
+## voice_app/
+
+用意してもらった VOICEVOX のずんだもん(ノーマル)の声(`HerionImage/Zundamon/voice/` の写し。`-- --voicevox` で写します)。
+
+## voice/
+
+`--voicevox-heroine zundamon` で作った声(`HerionImage/ZundamonVoice/` と同じもの)と、対応表 `セリフと声.txt`。
 
 - 標準の声(Windows の音声合成)は `dotnet run --project tools/VoiceGen -- --heroine-standard zundamon` で作ります(`wwwroot/sounds/heroine/zundamon_*.wav`・`sounds/confession/zundamon_*.wav`。このフォルダには置きません)
 
