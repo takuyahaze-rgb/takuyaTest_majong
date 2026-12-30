@@ -16,6 +16,9 @@ static class Voicevox
         ("リーチ", "riichi"), ("ロンッ", "ron"), ("リュウキョク", "ryukyoku"), ("ツモッ", "tsumo"),
     ];
 
+    // 差し替え版の名前の終わり(半角・全角のかっこ)
+    private static readonly string[] Replacement = ["(差し替え版)", "（差し替え版）"];
+
     // まだ素材フォルダに無くてもよい声(無ければ飛ばす)
     private static readonly HashSet<string> Optional = ["nukidora"];
 
@@ -138,7 +141,9 @@ static class Voicevox
         var files = Directory.GetFiles(sourceDir, "*.wav");
         foreach (var (kana, id) in names)
         {
-            string? source = files.SingleOrDefault(f => Path.GetFileNameWithoutExtension(f).EndsWith("_" + kana));
+            // 差し替え版(「…_バトルスターート(差し替え版).wav」)があれば、そちらを使う(元のファイルが壊れて読めないときなど)
+            string? source = files.FirstOrDefault(f => Replacement.Any(r => Path.GetFileNameWithoutExtension(f).EndsWith("_" + kana + r)))
+                ?? files.SingleOrDefault(f => Path.GetFileNameWithoutExtension(f).EndsWith("_" + kana));
             if (source is null && Optional.Contains(id))
             {
                 Console.WriteLine($"{sourceDir} に「{kana}」の声がまだありません(飛ばします)。");

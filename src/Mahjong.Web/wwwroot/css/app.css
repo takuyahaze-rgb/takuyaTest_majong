@@ -1785,3 +1785,4 @@ img.tile.wait-tile { width: 5cqh; }
 .stamp-option .check { font-size: 0.9rem; font-weight: bold; }
 .stamp-option.on { border: 2px solid #00c8e8; background: rgba(0, 168, 198, 0.18); color: #7fe9ff; opacity: 1; }
 .stamp-option.on img { filter: none; }
+.dialog.credits .owner-key-hint { margin: 4px 0 0; font-size: 0.8rem; opacity: 0.8; }

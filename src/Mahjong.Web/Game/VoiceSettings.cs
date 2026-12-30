@@ -49,8 +49,8 @@ public static class VoiceSettings
         // 元のファイルは tools/VoiceGen -- --voicevox で前後の無音を削って写す
         new("zundamon", "ずんだもん", "sounds/voices/zundamon", "VOICEVOX:ずんだもん", ZundamonYaku, YakuMs: 1450),
         // 四国めたん(あまあま。月城玲奈の声)。素材は mahjong_effects/voice・mahjong_yaku_effects/voice の「四国めたん_あまあま(月城玲奈)」。
-        // 役はずんだもんと同じくすべてそろっている(最長 1.2 秒ほど)。バトルスタートは素材のファイルが読めなかったので、書き出し直すまで標準の声で鳴らす
-        new("metan", "四国めたん あまあま(月城玲奈)", "sounds/voices/metan", "VOICEVOX:四国めたん", ZundamonYaku, YakuMs: 1450, MissingCalls: new HashSet<string> { "battle_start" }),
+        // 役はずんだもんと同じくすべてそろっている(最長 1.2 秒ほど)。バトルスタートは元のファイルが壊れて読めないので、差し替え版(…_バトルスターート(差し替え版).wav)を使う
+        new("metan", "四国めたん あまあま(月城玲奈)", "sounds/voices/metan", "VOICEVOX:四国めたん", ZundamonYaku, YakuMs: 1450),
     ];
 
     /// <summary>標準の声(Windows の音声合成で作ったもの。URL では voice=standard と書く)。</summary>

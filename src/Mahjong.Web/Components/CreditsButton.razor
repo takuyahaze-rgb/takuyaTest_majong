@@ -26,6 +26,11 @@
                         <span class="owner-key-result">@result</span>
                     }
                 </form>
+                @if (ownerKeyResult == "✓")
+                {
+                    @* 合言葉が合っていても、この画面では何も変わらないので、設定の場所を教える(合言葉を入れた人にしか見えない) *@
+                    <p class="owner-key-hint">対戦モードの対局中に、右上の「詳細設定」を開くと、アイコン・掛け声・役の声を変えられます。</p>
+                }
             }
             <h3>音声</h3>
             <ul>

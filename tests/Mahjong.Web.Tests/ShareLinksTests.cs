@@ -243,13 +243,13 @@ public class VoiceSettingsTests
     }
 
     [Fact]
-    public void 四国めたんの声は役もすべてそろいバトルスタートだけ標準の声で鳴らす()
+    public void 四国めたんの声は掛け声も役もすべてそろっている()
     {
         var metan = VoiceSettings.Parse("metan");
         Assert.Equal("metan", metan.Id);
         Assert.Equal("VOICEVOX:四国めたん", metan.Credit);
         Assert.Equal("sounds/voices/metan/pon.wav", VoiceSettings.SoundOf(metan, "pon"));
-        Assert.Equal("sounds/battle_start.wav", VoiceSettings.SoundOf(metan, "battle_start"));
+        Assert.Equal("sounds/voices/metan/battle_start.wav", VoiceSettings.SoundOf(metan, "battle_start"));
         Assert.All(YakuEffects.All, y => Assert.StartsWith("sounds/voices/metan/yaku/", VoiceSettings.YakuSoundOf(metan, y)));
     }
 
