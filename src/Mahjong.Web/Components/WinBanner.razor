@@ -20,7 +20,7 @@
                     <div class="win-banner-text">
                         @if (w.Loser is int loser)
                         {
-                            <div><span class="win-banner-loser">@NameOf(loser)</span> の捨て牌でロン</div>
+                            <div><span class="win-banner-loser">@NameOf(loser)</span> @RonFrom(w, loser, View)</div>
                         }
                         else
                         {
@@ -39,6 +39,22 @@
     [Parameter] public RoundResult? Result { get; set; }
 
     [Parameter] public IReadOnlyList<string> SeatNames { get; set; } = [];
+
+    /// <summary>局が終わったときの場(抜いた北のロンかを見分ける)。</summary>
+    [Parameter] public PlayerView? View { get; set; }
+
+    /// <summary>どの牌でロンしたか(捨て牌・槓した牌・抜いた北)。</summary>
+    public static string RonFrom(WinInfo w, int loser, PlayerView? view)
+    {
+        if (w.Score.Yaku.Any(y => y.Name == "槍槓")) return "の槓した牌でロン(槍槓)";
+        if (view is not { } v || loser >= v.Players.Count) return "の捨て牌でロン";
+        var river = v.Players[loser].River;
+        if (river.Count > 0 && river[^1].Tile.Id == w.WinTile.Id) return "の捨て牌でロン";
+        // 河に無い牌: 抜いた北か、槓した牌(国士無双の暗槓の槍槓は役満なので「槍槓」の役が付かない)
+        return w.WinTile.Kind == (int)TileKind.North && v.Players[loser].KitaCount > 0 && !v.Players[loser].Melds.Any(m => m.IsKan && m.Kind == (int)TileKind.North)
+            ? "が抜いた北でロン"
+            : "の槓した牌でロン(槍槓)";
+    }
 
     /// <summary>席の名前。自分は「あなた」と出す(対戦モードでも、自分のことだと分かるように)。</summary>
     private string NameOf(int seat) => seat == 0 ? "あなた" : seat < SeatNames.Count ? SeatNames[seat] : $"席{seat}";

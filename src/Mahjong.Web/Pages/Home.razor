@@ -459,7 +459,7 @@ else
             @* ───── 和了の勝利演出(誰が・誰の捨て牌で和了したか)。結果ダイアログが出るまで ───── *@
             @if (ShowingWin)
             {
-                <WinBanner Result="Play.RoundResult" SeatNames="Play.SeatNames" />
+                <WinBanner Result="Play.RoundResult" SeatNames="Play.SeatNames" View="view" />
             }
 
             @* ───── 局が変わったときの演出(牌を積み直して「東2局」) ───── *@
