@@ -97,6 +97,7 @@ public sealed class RoundEngine
                     // 槍槓: 加槓した牌でのロンだけを問い合わせる
                     var chankan = await CollectCallsAsync(seat, added, isChankan: true);
                     if (chankan.Rons.Count > 0) return ResolveRons(chankan.Rons, seat, added, isChankan: true);
+                    BreakIppatsuAndFirstTurn();   // 槍槓されなければ加槓が成立し、一発が消える(槍槓のロンには一発が付く)
                     RevealKanDora();
                     draw = DrawKind.Rinshan;
                     continue;
@@ -476,7 +477,6 @@ public sealed class RoundEngine
         var meld = new Meld(MeldType.Kakan, pon.Tiles.Append(tile).ToList(), pon.FromSeat);
         p.Hand.Melds[index] = meld;
         _kanSeats.Add(seat);
-        BreakIppatsuAndFirstTurn();
         _hub.Publish(new MeldDeclared(seat, meld));
         return tile;
     }

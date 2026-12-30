@@ -232,6 +232,36 @@ public class RoundEngineTests
     }
 
     [Fact]
+    public async Task リーチの一発目に加槓をロンすると一発と槍槓が付く()
+    {
+        // 席1 は 469m 123p456p789s 東 に東をツモって 9m を切る(4m6m の 5m 待ち)。席2 の 5m を親がポンし、
+        // 席1 は次のツモの 9p をツモ切りリーチ。親が次のツモの 5m で加槓したところを席1 がロン
+        // (加槓は成立していないので一発は消えない。雀魂・天鳳と同じ)
+        var wall = WallBuilder.Build(["55m147p258s23467z", "469m123p456p789s1z", "5m147p258s369s123z", null],
+            draws: "8p1z9p9p9p9p5m");
+        var agents = Tsumogiri(canWin: false);
+        agents[0] = new ScriptedAgent(
+            turn: (_, o) => o.KakanKinds.Contains((int)TileKind.M5) ? TurnAction.Kakan((int)TileKind.M5) : null,
+            call: (_, o) => o.CanPon && o.Tile.Kind == (int)TileKind.M5 ? CallDecision.Pon() : CallDecision.Pass);
+        agents[1] = new ScriptedAgent(turn: (_, o) =>
+            o.DrawnTile is { Kind: (int)TileKind.P9 } d && o.CanRiichi ? TurnAction.Discard(d, riichi: true)
+            : o.Discards.FirstOrDefault(t => t.Kind == (int)TileKind.M9) is { Kind: (int)TileKind.M9 } nine ? TurnAction.Discard(nine)
+            : null);
+        agents[2] = new ScriptedAgent(turn: (_, o) =>
+            o.Discards.FirstOrDefault(t => t.Kind == (int)TileKind.M5) is { Kind: (int)TileKind.M5 } five ? TurnAction.Discard(five) : null,
+            call: (_, _) => CallDecision.Pass);
+        var (r, _, log) = await Play(wall, agents);
+
+        Assert.Contains(log.Events, e => e is MeldDeclared { Seat: 0, Meld.Type: MeldType.Pon });
+        Assert.Contains(log.Events, e => e is RiichiAccepted { Seat: 1 });
+        Assert.Equal(RoundEndType.Ron, r.Type);
+        Assert.Equal((1, (int?)0), (r.Wins[0].Winner, r.Wins[0].Loser));
+        var yaku = r.Wins[0].Score.Yaku.Select(y => y.Name).ToList();
+        Assert.Contains("槍槓", yaku);
+        Assert.Contains("一発", yaku);
+    }
+
+    [Fact]
     public async Task 他家のツモ牌と配牌は伏せて通知される()
     {
         var wall = WallBuilder.Build([Noten, Noten, Noten, Noten]);
