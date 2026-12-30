@@ -35,6 +35,8 @@ using (var sheet = new Bitmap(icons))
 
         using var face = new Bitmap(split);
         Save(Crop(face, new Rectangle(0, 0, 620, 620), 400, 400), Path.Combine(dst, "girls", name + ".jpg"));
+        // 管理者画面などの小さなアイコン用(表示は 34px。高解像度の画面でもぼやけないよう 96px)
+        Save(Crop(face, new Rectangle(0, 0, 620, 620), 96, 96), Path.Combine(dst, "icons", name + ".jpg"));
     }
 }
 

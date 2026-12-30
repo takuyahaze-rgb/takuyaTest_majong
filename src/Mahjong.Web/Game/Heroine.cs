@@ -87,6 +87,9 @@ public sealed record Heroine
     /// <summary>ハートが <paramref name="hearts"/> 個になったときの一言。</summary>
     public string Reaction(int hearts) => Reactions[Math.Clamp(hearts, 1, Reactions.Count) - 1];
 
+    /// <summary>小さなアイコン(管理者画面のヒロインの設定など)。HerionImage/icon/icon_{ID}.png を tools/ImagePrep で 96px に縮めたもの。</summary>
+    public string Icon => $"images/heroine/icons/{Id}.jpg";
+
     /// <summary>特別な画像のパス(1 枚目が告白の場面の絵)。</summary>
     public IReadOnlyList<string> Specials =>
         SpecialNumbers.Select(n => $"images/heroine/specials/{Id}_{n}.jpg").ToArray();

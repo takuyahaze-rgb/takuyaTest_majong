@@ -1193,14 +1193,25 @@ a.admin-nav { color: var(--accent); font-weight: bold; }
 .token-steps { font-size: 0.9rem; line-height: 1.6; padding-left: 1.4em; }
 
 /* ───── URL で決めるヒロインの好感度・告白済み ───── */
-.heroine-url-settings { display: flex; flex-direction: column; gap: 6px; margin: 6px 0 12px; }
-.heroine-url-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-.heroine-url-row .name { width: 7em; font-weight: bold; }
-.heroine-url-row select { font: inherit; padding: 4px 6px; border-radius: 6px; }
-.heroine-url-row .voice-pick { display: inline-flex; gap: 4px; flex-wrap: wrap; }
-/* 解放していない子の行は薄くする(設定はそのまま残す) */
-.heroine-url-row.locked > :not(.unlock) { opacity: 0.45; }
-.heroine-url-row button.unlock { min-width: 6.5em; }
+/* 管理者画面・URL 管理画面のヒロインの設定: 女の子ごとのカード(広い画面は 2 列)。見出しの下に、項目名と設定を 1 行ずつ */
+.heroine-url-settings { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px; margin: 8px 0 12px; }
+.heroine-url-card {
+    border-radius: 10px;
+    border-left: 5px solid var(--heroine-color);
+    background: rgba(255, 255, 255, 0.06);
+    padding: 8px 10px 10px;
+}
+.huc-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.huc-head img { width: 34px; height: 34px; border-radius: 50%; border: 2px solid var(--heroine-color); object-fit: cover; }
+.huc-head .name { font-weight: bold; font-size: 1.05rem; color: var(--heroine-color); flex: 1; }
+.huc-head button.unlock { min-width: 6.5em; }
+.huc-body { display: grid; grid-template-columns: auto 1fr; gap: 6px 10px; align-items: center; }
+.huc-label { font-size: 0.8rem; opacity: 0.75; white-space: nowrap; }
+.huc-field { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; min-width: 0; }
+.huc-field select { font: inherit; font-size: 0.9rem; padding: 3px 6px; border-radius: 6px; max-width: 100%; }
+/* 解放していない子は、見出し以外を薄くする(設定はそのまま残す) */
+.heroine-url-card.locked { background: rgba(255, 255, 255, 0.02); }
+.heroine-url-card.locked .huc-body, .heroine-url-card.locked .huc-head img, .heroine-url-card.locked .huc-head .name { opacity: 0.4; }
 .link-list details.link-heroines summary { cursor: pointer; font-size: 0.85rem; opacity: 0.9; }
 /* 左上のボタンと題名が重ならないよう、ボタンがあるときは上を空ける */
 .start:has(> button.back-to-modes) { padding-top: 56px; }

@@ -16,7 +16,7 @@ public class HeroineAssetsTests
     public static TheoryData<string> AllPictures()
     {
         var data = new TheoryData<string>();
-        foreach (var h in HeroineCatalog.All) data.Add(h.Image);
+        foreach (var h in HeroineCatalog.All) { data.Add(h.Image); data.Add(h.Icon); }
         foreach (var p in HeroinePictures.Backgrounds) data.Add(p);
         foreach (var p in HeroinePictures.Rewards) data.Add(p);
         foreach (var h in HeroineCatalog.All)
