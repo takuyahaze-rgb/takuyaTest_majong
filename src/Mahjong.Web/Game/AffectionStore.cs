@@ -129,9 +129,16 @@ public sealed class AffectionStore(IKeyValueStorage storage)
                 continue;
             }
             string marker = $"{linkKey}:{n}";
-            if (applied == marker) continue;
-            await SetHeartsAsync(h.Id, n);
-            await storage.SetAsync(UrlHeartsPrefix + h.Id, marker);
+            if (applied != marker)
+            {
+                await SetHeartsAsync(h.Id, n);
+                await storage.SetAsync(UrlHeartsPrefix + h.Id, marker);
+            }
+            // URL でハートを最大より少なくした子に、前にこの端末で告白された印が残っていたら消す
+            // (遊んで告白されるのはハートが最大のときだけなので、ハートが足りないのに告白済みなのは前の印の残り)。
+            // すでにこの URL を開いた端末にも効くよう、入れ直さなかったときも確かめる
+            if (n < Heroine.MaxHearts && GetHearts(h.Id) < Heroine.MaxHearts && IsConfessedOnDevice(h.Id))
+                await ResetConfessionAsync(h.Id);
         }
     }
 

@@ -103,6 +103,51 @@ public class UrlAffectionTests
     }
 
     [Fact]
+    public async Task URLで好感度を最大より少なくしたら前にこの端末で告白された印は消える()
+    {
+        var storage = new MemoryStorage();
+        var store = new AffectionStore(storage);
+        await store.LoadAsync();
+        await store.SetHeartsAsync("rena", Heroine.MaxHearts);
+        await store.ConfessAsync("rena");   // 前にこの端末で告白された
+        await store.SetHeartsAsync("miu", Heroine.MaxHearts);
+        await store.ConfessAsync("miu");    // URL で決めない子はそのまま
+
+        await store.ApplyUrlHeartsAsync("abc", new Dictionary<string, int> { ["rena"] = 3 });
+        Assert.Equal(3, store.GetHearts("rena"));
+        Assert.False(store.IsConfessed("rena"));
+        Assert.True(store.IsConfessed("miu"));
+
+        // 読み込み直しても告白済みに戻らない
+        var reloaded = new AffectionStore(storage);
+        await reloaded.LoadAsync();
+        Assert.False(reloaded.IsConfessed("rena"));
+
+        // 遊んでハートが最大になって告白されたら、同じ URL で開き直しても消さない
+        await reloaded.SetHeartsAsync("rena", Heroine.MaxHearts);
+        await reloaded.ConfessAsync("rena");
+        await reloaded.ApplyUrlHeartsAsync("abc", new Dictionary<string, int> { ["rena"] = 3 });
+        Assert.True(reloaded.IsConfessed("rena"));
+    }
+
+    [Fact]
+    public async Task すでにURLを開いた端末でも_ハートが足りないのに残っている告白の印は消える()
+    {
+        // 直す前の版で URL を開いて、ハート 3 なのに告白済みのままになっていた端末
+        var storage = new MemoryStorage();
+        var store = new AffectionStore(storage);
+        await store.LoadAsync();
+        await store.ApplyUrlHeartsAsync("abc", new Dictionary<string, int> { ["rena"] = 3 });
+        await storage.SetAsync("mahjong.confessed.rena", "1");
+
+        var reopened = new AffectionStore(storage);
+        await reopened.LoadAsync();
+        Assert.True(reopened.IsConfessed("rena"));
+        await reopened.ApplyUrlHeartsAsync("abc", new Dictionary<string, int> { ["rena"] = 3 });
+        Assert.False(reopened.IsConfessed("rena"));
+    }
+
+    [Fact]
     public async Task URLの好感度を変えないに戻してから同じ数に決め直すともう一度入る()
     {
         var storage = new MemoryStorage();
