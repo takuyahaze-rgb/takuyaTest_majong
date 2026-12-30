@@ -9,7 +9,7 @@ public class OwnerStyleTests
     [Fact]
     public void 端末に保存した形から読み戻せる_壊れた値は捨てる()
     {
-        var style = new OwnerStyle("rena", "standard", "zundamon", true, ["rena_1", "zundamon_2"], OwnerShare.Icon | OwnerShare.Stamps);
+        var style = new OwnerStyle("rena", "standard", "zundamon", true, ["zundamon_2", "rena_1"], OwnerShare.Icon | OwnerShare.Stamps);
         Assert.Equal(style, OwnerStyle.Parse(style.Format()));
         Assert.Equal(new OwnerStyle("zundamon"), OwnerStyle.Parse(new OwnerStyle("zundamon").Format()));
         Assert.Equal(new OwnerStyle(Stamps: ["rena_1"]), OwnerStyle.Parse("c=rena_1,nobody,hello"));   // 知らない ID・文字のスタンプは捨てる
@@ -44,7 +44,7 @@ public class OwnerStyleTests
     public void キャラクタースタンプの解放は押すごとに切り替わり_並びはスタンプの順()
     {
         var style = OwnerStyle.None.ToggleStamp("zundamon_2").ToggleStamp("rena_1");
-        Assert.Equal(["rena_1", "zundamon_2"], style.Stamps);
+        Assert.Equal(["zundamon_2", "rena_1"], style.Stamps);
         Assert.True(style.Unlocks("rena_1"));
         Assert.Null(style.ToggleStamp("rena_1").ToggleStamp("zundamon_2").Stamps);
         Assert.Null(OwnerStyle.None.ToggleStamp("hello").Stamps);   // 文字のスタンプ・知らない ID は入らない

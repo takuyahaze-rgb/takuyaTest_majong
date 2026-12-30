@@ -33,10 +33,10 @@ public sealed class BattleTiming
     public int WinResultDelayMs { get; init; } = 5600;
 
     /// <summary>
-    /// 次の局へ進むときに、ブラウザが局の演出(牌を積み直して「東2局」。RoundIntro と同じ 1.8 秒)を見せる間、対局を止めておく時間。
+    /// 次の局へ進むときに、ブラウザが局の演出(牌を積み直して「東2局」1.8 秒と、そのあと手牌を出すまでの 1 秒。RoundIntro.HandsHiddenMs と同じ)の間、対局を止めておく時間。
     /// その間は手牌を出さないので、手番の制限時間が減らないよう止めておく。
     /// </summary>
-    public int RoundIntroMs { get; init; } = 1800;
+    public int RoundIntroMs { get; init; } = 2800;
 
     /// <summary>スタンプを出しておく時間(Mahjong.Web の Stamps.ShowMs と同じ)。</summary>
     public int StampShowMs { get; init; } = 3000;

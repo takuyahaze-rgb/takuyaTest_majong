@@ -149,8 +149,8 @@ public sealed class GameSession(AgentFactory factory, ScoreCalculator calculator
         Notify();
     }
 
-    /// <summary>次の局の演出(牌を積み直して「東2局」。<c>RoundIntro</c>)を見せる間、対局を止めておく時間(ミリ秒)。</summary>
-    public int RoundIntroMs { get; set; } = Components.RoundIntro.DurationMs;
+    /// <summary>次の局の演出(牌を積み直して「東2局」。<c>RoundIntro</c>)と、そのあと手牌を出すまでの間、対局を止めておく時間(ミリ秒)。</summary>
+    public int RoundIntroMs { get; set; } = Components.RoundIntro.HandsHiddenMs;
 
     /// <summary>局の結果を閉じて、次の局へ進める。次の局の演出を見せてから続ける。</summary>
     public void NextRound()

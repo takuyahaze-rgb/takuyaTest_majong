@@ -49,15 +49,15 @@ public class StampsTests
         Assert.Equal(Stamps.TextStamps, Stamps.Palette(Stamps.ParseAllowed(null)));
         var allowed = Stamps.ParseAllowed("zundamon_2, rena_1,hello,nothing");   // 文字のスタンプ・知らない ID は捨てる
         Assert.Equal(["rena_1", "zundamon_2"], allowed.Order());
-        Assert.Equal("rena_1,zundamon_2", Stamps.ToQuery(allowed));
-        Assert.Equal(["rena_1", "zundamon_2", .. Stamps.TextStamps.Select(s => s.Id)], Stamps.Palette(allowed).Select(s => s.Id));
+        Assert.Equal("zundamon_2,rena_1", Stamps.ToQuery(allowed));
+        Assert.Equal(["zundamon_2", "rena_1", .. Stamps.TextStamps.Select(s => s.Id)], Stamps.Palette(allowed).Select(s => s.Id));
         Assert.Equal("", Stamps.ToQuery([]));
     }
 
     [Fact]
     public void 管理者画面で発行するURLに使えるキャラクタースタンプが入る()
     {
-        Assert.Equal("https://x/?stamps=rena_2,zundamon_1", GameModes.ShareUrl("https://x/", [GameMode.Normal], stamps: ["zundamon_1", "rena_2"]));
+        Assert.Equal("https://x/?stamps=zundamon_1,rena_2", GameModes.ShareUrl("https://x/", [GameMode.Normal], stamps: ["zundamon_1", "rena_2"]));
         Assert.Equal("https://x/", GameModes.ShareUrl("https://x/", [GameMode.Normal], stamps: []));
     }
 

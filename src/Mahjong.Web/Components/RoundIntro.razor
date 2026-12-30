@@ -24,6 +24,12 @@
     /// <summary>演出を出す時間(ミリ秒)。ブラウザの中の対局は、この間だけ止める(<c>GameSession.RoundIntroMs</c>)。</summary>
     public const int DurationMs = 1800;
 
+    /// <summary>演出が終わってから手牌を出すまでの間(ミリ秒)。すぐ出すと配る動きが追いつかないので、少し置く。</summary>
+    public const int DealDelayMs = 1000;
+
+    /// <summary>演出が始まってから手牌を出すまで(ミリ秒)。対局はこの間だけ止める。</summary>
+    public const int HandsHiddenMs = DurationMs + DealDelayMs;
+
     /// <summary>今の局を見せてよいか(局の結果を表示している間は false。結果の場の局で判定しないため)。</summary>
     [Parameter] public bool Active { get; set; }
 

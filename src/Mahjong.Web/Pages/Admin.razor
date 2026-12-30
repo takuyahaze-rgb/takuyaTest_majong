@@ -16,7 +16,7 @@
 <div class="admin">
     <header class="admin-head">
         <h1>管理者画面</h1>
-        <a class="admin-nav" href="admin/links">🔗 URL 管理(発行した URL の一覧・無効にする・メモ)</a>
+        <a class="admin-nav" href="admin/links">🔗 URL管理画面(発行した URL の一覧・無効にする・メモ)</a>
     </header>
     <p class="sub">上から順に設定を選び、いちばん下で URL を発行して送ってください。遊ぶ人はこれらの設定を変えられません。</p>
 
@@ -150,21 +150,12 @@
         <p class="note">VOICEVOX の声の表記(音声ソフトの利用規約による)は、開始画面などの右下の「クレジット」に載せています。</p>
     </section>
 
-    @* ───── スタンプ(吹き出しのスタンプをまとめて、キャラクタースタンプを 1 つずつ使えるようにする) ───── *@
+    @* ───── キャラクタースタンプ(キャラクタースタンプを 1 つずつ、吹き出しのスタンプをまとめて使えるようにする) ───── *@
     <section class="mode-card admin-step">
-        <h2><span class="step-no">@(++step)</span>スタンプ
+        <h2><span class="step-no">@(++step)</span>キャラクタースタンプ
             <button class="toggle small admin-bgm-toggle @(voiceOn ? "on" : "off")" title="試聴の声を鳴らす・止める" @onclick="ToggleVoiceAsync">@(voiceOn ? "🔊 声 ON" : "🔇 声 OFF")</button></h2>
-        <p class="lead">対局中に出せるスタンプを選びます。吹き出しのスタンプ(よろしく！など)はまとめて、キャラクタースタンプは 1 つずつ選びます。選んだものだけ、遊ぶ画面の右上のスタンプのボタンに出ます。キャラクタースタンプは押すと声を試聴できます。</p>
+        <p class="lead">対局中に出せるスタンプを選びます。キャラクタースタンプは 1 つずつ、いちばん下の吹き出しのスタンプ(よろしく！など)はまとめて選びます。選んだものだけ、遊ぶ画面の右上のスタンプのボタンに出ます。キャラクタースタンプは押すと声を試聴できます。</p>
         <div class="setting-list">
-            <div class="setting-row">
-                <span class="setting-label">吹き出しのスタンプ</span>
-                <div class="stamp-options">
-                    <button class="stamp-option text-stamps @(textStamps ? "on" : "")" title="よろしく！・ナイス！など @Stamps.TextStamps.Count 個" @onclick="() => textStamps = !textStamps">
-                        <img src="@Stamps.TextStamps[0].Image" alt="@Stamps.TextStamps[0].Text" draggable="false" />
-                        <span class="check">@(textStamps ? "☑ 使える" : "☐ 使えない")</span>
-                    </button>
-                </div>
-            </div>
             @foreach (var c in Stamps.Characters)
             {
                 <div class="setting-row">
@@ -182,6 +173,15 @@
                     </div>
                 </div>
             }
+            <div class="setting-row">
+                <span class="setting-label">吹き出しのスタンプ</span>
+                <div class="stamp-options">
+                    <button class="stamp-option text-stamps @(textStamps ? "on" : "")" title="よろしく！・ナイス！など @Stamps.TextStamps.Count 個" @onclick="() => textStamps = !textStamps">
+                        <img src="@Stamps.TextStamps[0].Image" alt="@Stamps.TextStamps[0].Text" draggable="false" />
+                        <span class="check">@(textStamps ? "☑ 使える" : "☐ 使えない")</span>
+                    </button>
+                </div>
+            </div>
         </div>
         @if (voiceOn && stampPreviewCount > 0 && stampPreview is not null)
         {
@@ -242,7 +242,7 @@
                     <li><strong>💌 告白済み</strong>: アルバムで特別な画像を見られます。外すと告白前に戻ります(その端末で実際に告白されていれば、告白済みのまま)。</li>
                     <li><strong>声</strong>: 自己紹介・選んだとき・ハートが増えたとき・告白のセリフの声を変えられます。「(準備中)」の声は、オリジナルの音声を用意すると選べるようになります。</li>
                     <li><strong>告白BGM</strong>: 告白の場面で流す曲です。その子のフォルダ(BGM/LoveScene/…)の曲が並び、「＋ 全曲から選ぶ」でほかの曲も選べます。選ぶと試聴できます。最後まで流れたら最初から繰り返し、遊ぶ人は告白の場面の「BGM」ボタンで止められます。</li>
-                    <li>ここは<strong>これから発行する URL</strong> の設定です。前に送った URL を変えるときは URL 管理画面で変えてください。</li>
+                    <li>ここは<strong>これから発行する URL</strong> の設定です。前に送った URL を変えるときは URL管理画面で変えてください。</li>
                 </ul>
             </details>
         </section>
@@ -291,7 +291,7 @@
         <summary><h2>この PC だけの好感度(テスト用。スマホには届きません)</h2></summary>
         <p>好感度は遊んだ端末(ブラウザ)ごとに保存されます。ここで変えられるのは、この端末の分だけです。
            ハートを5個にして和了すると告白の場面が出ます(告白済みなら出ません。「告白を戻す」で未告白に戻せます)。</p>
-        <p class="hint"><strong>スマホや、URL を送った人を告白済みにしたいときは、ここではなく、上の「ヒロイン」の設定の「💌 告白済み」を押して URL を発行してください</strong>(発行したあとに押したときは「今の設定をこの URL に反映する」、前に発行した URL は URL 管理画面で付けられます)。</p>
+        <p class="hint"><strong>スマホや、URL を送った人を告白済みにしたいときは、ここではなく、上の「ヒロイン」の設定の「💌 告白済み」を押して URL を発行してください</strong>(発行したあとに押したときは「今の設定をこの URL に反映する」、前に発行した URL は URL管理画面で付けられます)。</p>
         <ul class="affection-list">
             @foreach (var h in HeroineCatalog.All)
             {
@@ -334,7 +334,7 @@
     private bool resetDone;
 
     // URL を送られた人が遊べるモード(最初は 3 つすべて)
-    private readonly HashSet<GameMode> modes = [.. GameModes.All];
+    private readonly HashSet<GameMode> modes = [GameMode.Normal, GameMode.Battle];   // 遊べるモード(最初は通常モードと対戦モード)
 
     // CPU1〜CPU3 の強さ(通常・ヒロインモード。最初は既定値)
     private readonly Mahjong.AI.AiLevel[] cpuLevels = CpuSettings.Default.ToArray();
@@ -360,7 +360,7 @@
     }
 
     // URL を開いた人を告白済みにする女の子(最初はなし)
-    private readonly HashSet<string> allowedStamps = [];   // この URL で使えるキャラクタースタンプ(最初はどれも使えない)
+    private readonly HashSet<string> allowedStamps = ["zundamon_1", "zundamon_2"];   // この URL で使えるキャラクタースタンプ(最初はずんだもんの 2 つ)
     private bool textStamps = true;   // 吹き出しのスタンプ(文字のスタンプ)を使えるか(最初は使える。使えないときだけ URL に tstamp=0)
     private string? stampPreview;   // 試聴するスタンプの声
     private int stampPreviewCount;
@@ -375,7 +375,7 @@
         }
     }
 
-    private readonly HashSet<string> unlockedHeroines = HeroineCatalog.All.Select(h => h.Id).ToHashSet();   // この URL で遊べる(解放した)女の子。最初は全員
+    private readonly HashSet<string> unlockedHeroines = ["rena"];   // この URL で遊べる(解放した)女の子。最初は月城 玲奈だけ
 
     /// <summary>解放を付け外しする(最後の 1 人は外さない)。</summary>
     private void ToggleUnlocked(string heroineId)
