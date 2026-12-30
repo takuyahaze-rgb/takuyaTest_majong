@@ -1,6 +1,7 @@
 using Mahjong.Core;
 using Mahjong.Engine;
 using Mahjong.Online;
+using System.Net.Http.Json;
 using Microsoft.AspNetCore.SignalR.Client;
 
 namespace Mahjong.Web.Game;
@@ -245,7 +246,7 @@ public sealed class BattleClient(IKeyValueStorage storage) : IGameSession, IAsyn
     /// </summary>
     public async Task VerifyOwnerAsync()
     {
-        string? key = await storage.GetAsync(OwnerKeyName);
+        string? key = await OwnerKeyAsync();
         bool owner = false;
         if (!string.IsNullOrWhiteSpace(key) && _hub is not null)
         {
@@ -296,8 +297,82 @@ public sealed class BattleClient(IKeyValueStorage storage) : IGameSession, IAsyn
         OwnerStyle = style;
         await storage.SetAsync(OwnerStyleName, style.Format());
         Notify();
-        if (IsOwner && Room is not null && await storage.GetAsync(OwnerKeyName) is { } key)
+        if (IsOwner && Room is not null && await OwnerKeyAsync() is { } key)
             await TrySendAsync(h => h.InvokeAsync<bool>(BattleHubNames.SetSeatStyle, key, style.Shared));
+    }
+
+    // ───── 対局中に一回だけ入れる合言葉(保存しない) ─────
+
+    private string? _sessionKey;   // 対局中に入れた合言葉(この対局が終わるまでメモリーにだけ置く)
+
+    /// <summary>対局中に入れた合言葉で管理者になっているか(通常モード・ヒロインモード。対戦モードは <see cref="IsOwner"/>)。</summary>
+    public bool IsLocalOwner { get; private set; }
+
+    /// <summary>対局中に入れた合言葉を持っているか。</summary>
+    public bool HasSessionKey => _sessionKey is not null;
+
+    /// <summary>サーバーに送る合言葉(対局中に入れたもの → この端末に保存したもの の順)。</summary>
+    private async Task<string?> OwnerKeyAsync() =>
+        _sessionKey ?? (await storage.GetAsync(OwnerKeyName) is { } saved && !string.IsNullOrWhiteSpace(saved) ? saved : null);
+
+    /// <summary>合言葉を確かめる URL に送るときの待ち時間(眠っているサーバーが起きるまで 1 分ほどかかることがある)。</summary>
+    public TimeSpan VerifyTimeout { get; set; } = TimeSpan.FromSeconds(90);
+
+    /// <summary>テスト用: 合言葉を確かめる URL に送る HttpClient を作る。</summary>
+    public Func<HttpClient>? CreateHttp { get; set; }
+
+    /// <summary>
+    /// 対局中に入れた合言葉を確かめる(ドラの枠のいちばん右の牌を 7 回タップして入れる)。端末には保存せず、この対局が終わるまで(<see cref="EndOwnerSessionAsync"/>)だけ使う。
+    /// 対戦モード(<paramref name="battle"/>)はハブで確かめ、合っていれば部屋でも管理者になる。通常モード・ヒロインモードは対戦サーバーの確かめるだけの URL に送る。
+    /// 返り値は true: 合っていた、false: 違っていた、null: 確かめられなかった(サーバーにつながらない)。
+    /// </summary>
+    public async Task<bool?> TryOwnerKeyOnceAsync(string? key, bool battle, string serverUrl)
+    {
+        key = key?.Trim();
+        if (string.IsNullOrEmpty(key)) return false;
+        bool? matched = null;
+        if (battle)
+        {
+            if (Connection == BattleConnection.Connected && _hub is not null)
+            {
+                try { matched = await _hub.InvokeAsync<bool>(BattleHubNames.SetSeatStyle, key, OwnerStyle.Shared); }
+                catch (Exception) { matched = null; }
+            }
+        }
+        else if (serverUrl.Length > 0)
+        {
+            try
+            {
+                using var http = CreateHttp?.Invoke() ?? new HttpClient();
+                http.Timeout = VerifyTimeout;
+                using var response = await http.PostAsJsonAsync(serverUrl.TrimEnd('/') + BattleHubNames.OwnerVerifyPath, new OwnerVerifyRequest(key));
+                matched = response.IsSuccessStatusCode ? await response.Content.ReadFromJsonAsync<bool>() : null;
+            }
+            catch (Exception) { matched = null; }
+        }
+        if (matched != true) return matched;
+        _sessionKey = key;
+        if (battle) IsOwner = true;
+        else IsLocalOwner = true;
+        Notify();
+        return true;
+    }
+
+    /// <summary>
+    /// 対局中に入れた合言葉を忘れる(終局したとき・対局をやめたとき)。対戦モードで、保存した合言葉が無ければ管理者でもなくなり、
+    /// 「みんなにも」で見せていたものも取り消す。
+    /// </summary>
+    public async Task EndOwnerSessionAsync()
+    {
+        if (_sessionKey is not { } key) return;
+        _sessionKey = null;
+        IsLocalOwner = false;
+        if (IsOwner && !await HasOwnerKeyAsync())
+        {
+            IsOwner = false;
+            if (Room is not null) await TrySendAsync(h => h.InvokeAsync<bool>(BattleHubNames.SetSeatStyle, key, null));
+        }
+        Notify();
     }
 
     /// <summary>席 0〜3 の見た目と声(席 0 が自分。管理者が「みんなにも」を選んだ席だけ)。</summary>

@@ -62,6 +62,16 @@ public class StampsTests
     }
 
     [Fact]
+    public void 吹き出しのスタンプはふだん使えて_使えなくしたときだけURLにtstamp0が付く()
+    {
+        Assert.True(Stamps.ParseTextOn(null));
+        Assert.True(Stamps.ParseTextOn("1"));
+        Assert.False(Stamps.ParseTextOn("0"));
+        Assert.Equal("https://x/", GameModes.ShareUrl("https://x/", [GameMode.Normal], textStamps: true));
+        Assert.Equal("https://x/?stamps=rena_1&tstamp=0", GameModes.ShareUrl("https://x/", [GameMode.Normal], stamps: ["rena_1"], textStamps: false));
+    }
+
+    [Fact]
     public void 使えるキャラクタースタンプの声のクレジットを載せる()
     {
         var credits = Credits.For(GameMode.Normal, VoiceSettings.Standard, VoiceSettings.Standard, null, stamps: Stamps.ParseAllowed("rena_1"));

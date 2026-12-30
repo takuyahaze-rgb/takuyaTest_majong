@@ -32,6 +32,7 @@ if (args.Contains("--icons"))
         using var face = new Bitmap(Path.Combine(iconDir, $"icon_{name}.png"));
         SaveCircleIcon(face, Path.Combine(dst, "icons", name + ".png"));
     }
+    SaveZundamonIcon(root, dst);
     return;
 }
 
@@ -49,6 +50,7 @@ using (var sheet = new Bitmap(icons))
         SaveCircleIcon(face, Path.Combine(dst, "icons", name + ".png"));
     }
 }
+SaveZundamonIcon(root, dst);
 
 // ───── 背景(開始画面): 横 1600 に縮める ─────
 (string Source, string Name)[] backgrounds =
@@ -208,6 +210,46 @@ static void SaveCircleIcon(Bitmap face, string path, int size = 128)
     Directory.CreateDirectory(assetDir);
     icon.Save(Path.Combine(assetDir, Path.GetFileName(path)), ImageFormat.Png);
     Console.WriteLine($"{path} ({new FileInfo(path).Length / 1024}KB。丸の中心 {cx:0},{cy:0} 半径 {r:0})");
+}
+
+/// <summary>
+/// ずんだもんのアイコン(ヒロインのアイコンと同じ 128×128 の丸い PNG)。立ち絵(stamp/Zundamon/元画像)から顔のまわりを切り抜き、
+/// 透明な背景には薄い緑を敷く。
+/// </summary>
+static void SaveZundamonIcon(string root, string dst, int size = 128)
+{
+    string source = Path.Combine(root, "stamp", "Zundamon", "元画像（吹き出し加工OK）", "zunmon030_こんにちは.png");
+    using var art = new Bitmap(source);
+    var crop = new RectangleF(1215, 1035, 1440, 1440);   // 顔のまわり(元画像 4063×7192 の座標)
+    using var square = new Bitmap(size, size, PixelFormat.Format32bppArgb);
+    using (var g = Graphics.FromImage(square))
+    {
+        g.Clear(Color.FromArgb(0xe4, 0xf6, 0xd8));
+        g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+        g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+        g.DrawImage(art, new Rectangle(0, 0, size, size), crop, GraphicsUnit.Pixel);
+    }
+    SaveCircle(square, Path.Combine(dst, "icons", "zundamon.png"));
+}
+
+/// <summary>正方形の絵を丸く切り抜き(丸の外は透明)、アプリ用と素材フォルダ(mahjong_heroine_icons)に保存する。</summary>
+static void SaveCircle(Bitmap square, string path)
+{
+    int size = square.Width;
+    using var icon = new Bitmap(size, size, PixelFormat.Format32bppArgb);
+    using (var g = Graphics.FromImage(icon))
+    using (var brush = new TextureBrush(square))
+    {
+        g.Clear(Color.Transparent);
+        g.SmoothingMode = SmoothingMode.AntiAlias;   // 丸の縁をなめらかにする
+        g.FillEllipse(brush, 0, 0, size, size);
+    }
+    Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+    icon.Save(path, ImageFormat.Png);
+    string assetDir = Path.Combine(FindRepoRoot(), "mahjong_heroine_icons");   // 素材フォルダにも同じものを置く
+    Directory.CreateDirectory(assetDir);
+    icon.Save(Path.Combine(assetDir, Path.GetFileName(path)), ImageFormat.Png);
+    Console.WriteLine($"{path} ({new FileInfo(path).Length / 1024}KB)");
 }
 
 /// <summary>

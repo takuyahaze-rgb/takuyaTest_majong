@@ -3,24 +3,77 @@ using Mahjong.Web.Game;
 
 namespace Mahjong.Web.Tests;
 
-/// <summary>対戦の管理者が決める、自分の席のアイコンと声。</summary>
+/// <summary>管理者が決める、自分の席のアイコン・声・スタンプの解放と、項目ごとの「みんなにも」。</summary>
 public class OwnerStyleTests
 {
     [Fact]
     public void 端末に保存した形から読み戻せる_壊れた値は捨てる()
     {
-        var style = new OwnerStyle("rena", "standard", "zundamon", Share: true);
+        var style = new OwnerStyle("rena", "standard", "zundamon", true, ["rena_1", "zundamon_2"], OwnerShare.Icon | OwnerShare.Stamps);
         Assert.Equal(style, OwnerStyle.Parse(style.Format()));
+        Assert.Equal(new OwnerStyle("zundamon"), OwnerStyle.Parse(new OwnerStyle("zundamon").Format()));
+        Assert.Equal(new OwnerStyle(Stamps: ["rena_1"]), OwnerStyle.Parse("c=rena_1,nobody,hello"));   // 知らない ID・文字のスタンプは捨てる
         Assert.Equal(OwnerStyle.None, OwnerStyle.Parse(null));
         Assert.Equal(new OwnerStyle("miu"), OwnerStyle.Parse("h=miu;v=<bad>;s=0;x"));
     }
 
     [Fact]
-    public void 自分だけなら相手には送らず_何も選んでいなければ送らない()
+    public void 前の形のs1はアイコンと声をまとめてみんなにも()
     {
-        Assert.Null(new OwnerStyle("rena", Share: false).Shared);
-        Assert.Equal(new SeatStyle("rena"), new OwnerStyle("rena", Share: true).Shared);
-        Assert.Null(new OwnerStyle(Share: true).Shared);
+        var old = OwnerStyle.Parse("h=rena;v=standard;y=;s=1");
+        Assert.Equal(new OwnerStyle("rena", "standard", Share: OwnerShare.Icon | OwnerShare.Voice | OwnerShare.YakuVoice), old);
+        Assert.Equal(OwnerShare.None, OwnerStyle.Parse("h=rena;s=0").Share);
+    }
+
+    [Fact]
+    public void 相手に送るのはみんなにもにした項目だけ_何も無ければ送らない()
+    {
+        var style = new OwnerStyle("rena", "standard", "zundamon", true, ["rena_1"]);
+        Assert.Null(style.Shared);   // 自分だけ
+        Assert.Equal(new SeatStyle("rena"), style.WithShare(OwnerShare.Icon, true).Shared);
+        Assert.Equal(new SeatStyle(Voice: "standard", TextStamps: true),
+            style.WithShare(OwnerShare.Voice, true).WithShare(OwnerShare.TextStamps, true).Shared);
+        Assert.Equal(new SeatStyle(YakuVoice: "zundamon", Stamps: ["rena_1"]),
+            style.WithShare(OwnerShare.YakuVoice, true).WithShare(OwnerShare.Stamps, true).Shared);
+        Assert.Null(style.WithShare(OwnerShare.Icon, true).WithShare(OwnerShare.Icon, false).Shared);
+        Assert.Null(new OwnerStyle(Share: OwnerShare.Icon | OwnerShare.TextStamps).Shared);   // 選んでいない項目は「みんなにも」でも送らない
+        Assert.Equal(new SeatStyle("rena", "standard", "zundamon", true, ["rena_1"]), style.Style);
+    }
+
+    [Fact]
+    public void キャラクタースタンプの解放は押すごとに切り替わり_並びはスタンプの順()
+    {
+        var style = OwnerStyle.None.ToggleStamp("zundamon_2").ToggleStamp("rena_1");
+        Assert.Equal(["rena_1", "zundamon_2"], style.Stamps);
+        Assert.True(style.Unlocks("rena_1"));
+        Assert.Null(style.ToggleStamp("rena_1").ToggleStamp("zundamon_2").Stamps);
+        Assert.Null(OwnerStyle.None.ToggleStamp("hello").Stamps);   // 文字のスタンプ・知らない ID は入らない
+    }
+
+    [Fact]
+    public void スタンプはURLで使えるものと_席のどれかが解放したものが使える()
+    {
+        SeatStyle?[] seats = [null, new SeatStyle(Stamps: ["zundamon_1"]), null, new SeatStyle("rena")];
+        Assert.False(OwnerStyles.TextStampsOn(false, seats));
+        Assert.True(OwnerStyles.TextStampsOn(true, seats));
+        Assert.True(OwnerStyles.TextStampsOn(false, [null, new SeatStyle(TextStamps: true)]));
+        Assert.Equal(new HashSet<string> { "rena_2", "zundamon_1" }, OwnerStyles.CharacterStampsOn(["rena_2"], seats));
+    }
+
+    [Fact]
+    public void アイコンは女の子とずんだもん_画像がそろっている()
+    {
+        Assert.Equal([.. HeroineCatalog.All.Select(h => h.Id), "zundamon"], OwnerIcons.All.Select(i => i.Id));
+        Assert.Equal("ずんだもん", OwnerIcons.Find("zundamon")!.Name);
+        Assert.Null(OwnerIcons.Find("nobody"));
+        string root = Path.GetDirectoryName(typeof(OwnerStyleTests).Assembly.Location)!;
+        while (!File.Exists(Path.Combine(root, "Mahjong.sln"))) root = Path.GetDirectoryName(root)!;
+        foreach (var icon in OwnerIcons.All)
+        {
+            Assert.True(File.Exists(Path.Combine(root, "src", "Mahjong.Web", "wwwroot", icon.Icon)), icon.Icon);
+            Assert.True(File.Exists(Path.Combine(root, "mahjong_heroine_icons", icon.Id + ".png")), icon.Id);   // 素材フォルダにも置く
+            Assert.True(SeatStamp.IsValidId(icon.Id));
+        }
     }
 
     [Fact]
@@ -45,7 +98,7 @@ public class OwnerStyleTests
     }
 }
 
-/// <summary>管理者の合言葉の欄を開く、見えない入口(見出しをすばやく 7 回タップ)。</summary>
+/// <summary>管理者の合言葉の欄を開く、見えない入口(クレジットの見出し・ドラの枠のいちばん右の牌を、すばやく 7 回タップ)。</summary>
 public class SecretTapsTests
 {
     [Fact]

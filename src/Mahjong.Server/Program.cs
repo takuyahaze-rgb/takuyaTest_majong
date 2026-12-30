@@ -37,6 +37,13 @@ app.UseCors();
 app.MapGet("/", (RoomRegistry rooms) => $"麻雀 対戦サーバー(部屋 {rooms.Count} 個)");
 app.MapGet("/healthz", () => "ok");
 app.MapHub<BattleHub>(BattleHubNames.Path);
+// 合言葉を確かめるだけ(通常モード・ヒロインモードの対局中に入れたとき。合言葉そのものは保存もログにも出さない)。
+// 総当たりで試されにくいよう、返事を少し遅らせる
+app.MapPost(BattleHubNames.OwnerVerifyPath, async (OwnerVerifyRequest request, OwnerKey ownerKey) =>
+{
+    await Task.Delay(300);
+    return ownerKey.Matches(request.Key);
+});
 
 app.Run();
 

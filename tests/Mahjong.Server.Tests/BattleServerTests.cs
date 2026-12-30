@@ -150,24 +150,74 @@ public class BattleServerTests : IClassFixture<BattleServerTests.Server>
         Assert.Equal("ちがう合言葉", await guestStorage.GetAsync(BattleClient.OwnerKeyName));
         Assert.True(await a.SaveOwnerKeyAsync(Server.OwnerKeyForTest));
 
-        await a.SetOwnerStyleAsync(new OwnerStyle("rena", "standard", null, Share: true));
-        await b.SetOwnerStyleAsync(new OwnerStyle("miu", "standard", null, Share: true));   // 管理者でない人は送っても届かない
+        await a.SetOwnerStyleAsync(new OwnerStyle("rena", "standard", null, Stamps: ["zundamon_1"], Share: OwnerShare.Icon | OwnerShare.Voice | OwnerShare.YakuVoice | OwnerShare.Stamps));
+        await b.SetOwnerStyleAsync(new OwnerStyle("miu", "standard", null, Share: OwnerShare.Icon | OwnerShare.Voice | OwnerShare.YakuVoice | OwnerShare.Stamps));   // 管理者でない人は送っても届かない
         AutoPlay(a);
         AutoPlay(b);
         Assert.True(await a.StartGameAsync(seed: 5));
 
         // B の画面では A は席 3(左)。A の決めたアイコンと声が届き、B の席には何も無い
         await WaitUntilAsync(() => b.SeatStyles.Count == 4 && b.SeatStyles[3] is not null, 20_000);
-        Assert.Equal(new SeatStyle("rena", "standard"), b.SeatStyles[3]);
+        Assert.Equal(new SeatStyle("rena", "standard", Stamps: ["zundamon_1"]), b.SeatStyles[3]);   // 解放したキャラクタースタンプも届く
         Assert.Null(b.SeatStyles[0]);
         Assert.Null(a.SeatStyles[1]);
 
         // 「自分だけ」に戻すと、相手の画面からは消える
-        await a.SetOwnerStyleAsync(a.OwnerStyle with { Share = false });
+        await a.SetOwnerStyleAsync(a.OwnerStyle with { Share = OwnerShare.None });
         await WaitUntilAsync(() => b.SeatStyles.Count == 4 && b.SeatStyles[3] is null, 20_000);
 
         await a.LeaveRoomAsync();
         await b.LeaveRoomAsync();
+    }
+
+    [Fact]
+    public async Task 対局中に一回だけ入れた合言葉は保存せず_終わったら管理者でなくなり相手の画面からも消える()
+    {
+        var storage = new MemoryStorage();
+        var a = await ConnectAsync("A", storage);
+        var b = await ConnectAsync("B", new MemoryStorage());
+        Assert.True(await a.CreateRoomAsync());
+        Assert.True(await b.JoinAsync(a.Room!.Code));
+        Assert.False(a.IsOwner);
+        await a.SetOwnerStyleAsync(new OwnerStyle("zundamon", Share: OwnerShare.Icon));
+
+        Assert.False(await a.TryOwnerKeyOnceAsync("まちがい", battle: true, ""));
+        Assert.True(await a.TryOwnerKeyOnceAsync(Server.OwnerKeyForTest, battle: true, ""));
+        Assert.True(a.IsOwner);
+        Assert.True(a.HasSessionKey);
+        Assert.Null(await storage.GetAsync(BattleClient.OwnerKeyName));   // 端末には保存しない
+        await WaitUntilAsync(() => b.Room is not null, 5_000);
+        AutoPlay(a);
+        AutoPlay(b);
+        Assert.True(await a.StartGameAsync(seed: 5));
+        await WaitUntilAsync(() => b.SeatStyles.Count == 4 && b.SeatStyles[3] is not null, 20_000);
+        Assert.Equal(new SeatStyle("zundamon"), b.SeatStyles[3]);
+
+        await a.EndOwnerSessionAsync();   // 終局した
+        Assert.False(a.IsOwner);
+        Assert.False(a.HasSessionKey);
+        await WaitUntilAsync(() => b.SeatStyles.Count == 4 && b.SeatStyles[3] is null, 20_000);
+
+        await a.LeaveRoomAsync();
+        await b.LeaveRoomAsync();
+    }
+
+    [Fact]
+    public async Task 通常モードの対局中に入れた合言葉は_確かめるだけのURLで確かめる()
+    {
+        var storage = new MemoryStorage();
+        var client = new BattleClient(storage) { CreateHttp = () => _server.CreateClient() };
+        string url = _server.Server.BaseAddress.ToString();
+        Assert.False(await client.TryOwnerKeyOnceAsync("まちがい", battle: false, url));
+        Assert.False(client.IsLocalOwner);
+        Assert.True(await client.TryOwnerKeyOnceAsync(" " + Server.OwnerKeyForTest + " ", battle: false, url));
+        Assert.True(client.IsLocalOwner);
+        Assert.False(client.IsOwner);   // 対戦の部屋の管理者になるわけではない
+        Assert.Null(await storage.GetAsync(BattleClient.OwnerKeyName));
+        await client.EndOwnerSessionAsync();
+        Assert.False(client.IsLocalOwner);
+        client.CreateHttp = null;
+        Assert.Null(await client.TryOwnerKeyOnceAsync(Server.OwnerKeyForTest, battle: false, "http://localhost:1"));   // つながらなければ確かめられない
     }
 
     [Fact]

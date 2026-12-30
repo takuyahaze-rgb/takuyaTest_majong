@@ -14,6 +14,18 @@ public class SeatStyleTests
     }
 
     [Fact]
+    public void 解放するスタンプは使えない文字と重なりを捨て_多すぎたら切る()
+    {
+        Assert.Equal(new SeatStyle(Stamps: ["rena_1", "zundamon_2"]), new SeatStyle(Stamps: ["rena_1", "<x>", "rena_1", "zundamon_2"]).Normalize());
+        Assert.Equal(new SeatStyle(TextStamps: true), new SeatStyle(TextStamps: true, Stamps: ["BAD"]).Normalize());
+        Assert.Null(new SeatStyle(Stamps: []).Normalize());
+        var many = Enumerable.Range(0, 100).Select(i => $"s{i}").ToArray();
+        Assert.Equal(SeatStyle.MaxStamps, new SeatStyle(Stamps: many).Normalize()!.Stamps!.Count);
+        Assert.NotEqual(new SeatStyle(Stamps: ["a", "b"]), new SeatStyle(Stamps: ["b", "a"]));
+        Assert.Equal(new SeatStyle(Stamps: ["a"]).GetHashCode(), new SeatStyle(Stamps: ["a"]).GetHashCode());
+    }
+
+    [Fact]
     public async Task 決めた人の席に入り_受け取る人ごとに席を回して送る()
     {
         var sender = new FakeSender();

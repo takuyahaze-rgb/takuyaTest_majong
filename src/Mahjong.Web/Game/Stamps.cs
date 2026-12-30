@@ -2,7 +2,7 @@ namespace Mahjong.Web.Game;
 
 /// <summary>
 /// 対局中に出せるスタンプ 1 つ。画像は images/stamps/{Id}.png。
-/// - 文字のスタンプ: 文字だけの仮の画像(tools/EffectGen -- --stamps で作り、素材フォルダ mahjong_stamps/ にも置く)。いつでも使える
+/// - 文字のスタンプ: 文字だけの仮の画像(tools/EffectGen -- --stamps で作り、素材フォルダ mahjong_stamps/ にも置く)。ふだんは使える(管理者画面で使えなくできる。URL の tstamp=0)
 /// - キャラクタースタンプ: 素材フォルダ stamp/{キャラ}/ の絵と声(tools/EffectGen -- --stamps で写す)。管理者画面で 1 つずつ使えるようにする(URL の stamps=)
 /// </summary>
 /// <param name="Id">スタンプの ID(対戦サーバーに送る。英小文字・数字・_ だけ)。</param>
@@ -36,6 +36,12 @@ public static class Stamps
 
     /// <summary>URL のキー(使えるキャラクタースタンプ。stamps=rena_1,zundamon_2)。</summary>
     public const string Key = "stamps";
+
+    /// <summary>URL のキー(吹き出しのスタンプ=文字のスタンプを使わせないときだけ tstamp=0 を付ける。付いていなければ使える)。</summary>
+    public const string TextKey = "tstamp";
+
+    /// <summary>URL の tstamp= の値から、文字のスタンプを使えるかを読む("0" のときだけ使えない)。</summary>
+    public static bool ParseTextOn(string? value) => value?.Trim() != "0";
 
     /// <summary>キャラクタースタンプのキャラ(管理者画面に並べる順)。</summary>
     public static readonly IReadOnlyList<StampCharacter> Characters =
@@ -89,4 +95,11 @@ public static class Stamps
     /// <summary>パレットに並べるスタンプ(使えるキャラクタースタンプと、文字のスタンプ)。</summary>
     public static IReadOnlyList<Stamp> Palette(IReadOnlySet<string> allowedCharacterStamps) =>
         All.Where(s => !s.IsCharacter || allowedCharacterStamps.Contains(s.Id)).ToArray();
+
+    /// <summary>キャラクタースタンプの ID の並びから、知っているキャラクタースタンプの ID だけを残す(並びは <see cref="All"/> の順)。</summary>
+    public static IReadOnlyList<string> KnownCharacterIds(IEnumerable<string>? ids)
+    {
+        var set = ids?.ToHashSet() ?? [];
+        return CharacterStamps.Where(s => set.Contains(s.Id)).Select(s => s.Id).ToArray();
+    }
 }

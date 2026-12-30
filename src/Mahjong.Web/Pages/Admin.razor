@@ -21,7 +21,7 @@
     <p class="sub">上から順に設定を選び、いちばん下で URL を発行して送ってください。遊ぶ人はこれらの設定を変えられません。</p>
 
     @{
-        string settingsUrl = GameModes.ShareUrl(Nav.BaseUri, modes, cpuLevels, table, autoLevel, Seed, confessed, hearts, voice, heroineVoices, yakuVoice, bgms, loveBgms, unlockedHeroines, allowedStamps);
+        string settingsUrl = GameModes.ShareUrl(Nav.BaseUri, modes, cpuLevels, table, autoLevel, Seed, confessed, hearts, voice, heroineVoices, yakuVoice, bgms, loveBgms, unlockedHeroines, allowedStamps, textStamps);
         bool hasCpu = modes.Any(m => m != GameMode.Battle);
         int step = 0;   // 見出しの番号
     }
@@ -150,12 +150,21 @@
         <p class="note">VOICEVOX の声の表記(音声ソフトの利用規約による)は、開始画面などの右下の「クレジット」に載せています。</p>
     </section>
 
-    @* ───── スタンプ(キャラクタースタンプを 1 つずつ使えるようにする) ───── *@
+    @* ───── スタンプ(吹き出しのスタンプをまとめて、キャラクタースタンプを 1 つずつ使えるようにする) ───── *@
     <section class="mode-card admin-step">
         <h2><span class="step-no">@(++step)</span>スタンプ
             <button class="toggle small admin-bgm-toggle @(voiceOn ? "on" : "off")" title="試聴の声を鳴らす・止める" @onclick="ToggleVoiceAsync">@(voiceOn ? "🔊 声 ON" : "🔇 声 OFF")</button></h2>
-        <p class="lead">対局中に出せるキャラクタースタンプを 1 つずつ選びます。選んだものだけ、遊ぶ画面のスタンプの一覧(右上の 💬)に出ます。押すと声を試聴できます。文字のスタンプ(よろしく！など)はいつでも使えます。</p>
+        <p class="lead">対局中に出せるスタンプを選びます。吹き出しのスタンプ(よろしく！など)はまとめて、キャラクタースタンプは 1 つずつ選びます。選んだものだけ、遊ぶ画面の右上のスタンプのボタンに出ます。キャラクタースタンプは押すと声を試聴できます。</p>
         <div class="setting-list">
+            <div class="setting-row">
+                <span class="setting-label">吹き出しのスタンプ</span>
+                <div class="stamp-options">
+                    <button class="stamp-option text-stamps @(textStamps ? "on" : "")" title="よろしく！・ナイス！など @Stamps.TextStamps.Count 個" @onclick="() => textStamps = !textStamps">
+                        <img src="@Stamps.TextStamps[0].Image" alt="@Stamps.TextStamps[0].Text" draggable="false" />
+                        <span class="check">@(textStamps ? "☑ 使える" : "☐ 使えない")</span>
+                    </button>
+                </div>
+            </div>
             @foreach (var c in Stamps.Characters)
             {
                 <div class="setting-row">
@@ -352,6 +361,7 @@
 
     // URL を開いた人を告白済みにする女の子(最初はなし)
     private readonly HashSet<string> allowedStamps = [];   // この URL で使えるキャラクタースタンプ(最初はどれも使えない)
+    private bool textStamps = true;   // 吹き出しのスタンプ(文字のスタンプ)を使えるか(最初は使える。使えないときだけ URL に tstamp=0)
     private string? stampPreview;   // 試聴するスタンプの声
     private int stampPreviewCount;
 

@@ -69,18 +69,35 @@ public sealed record RoomState(string Code, IReadOnlyList<SeatInfo> Seats, Battl
 }
 
 /// <summary>
-/// 管理者だけが決められる、席ごとの見た目と声(席の近くに出すヒロインのアイコン、その人の鳴き・和了の掛け声と役の読み上げの声)。
-/// 管理者が「みんなにも」を選んだときだけサーバーが預かり、部屋の全員の画面に送る。ID は Mahjong.Web の HeroineCatalog・VoiceSettings のもの(null は「いつもの」)。
+/// 管理者だけが決められる、席ごとの見た目・声・スタンプ(席の近くに出すアイコン、その人の鳴き・和了の掛け声と役の読み上げの声、
+/// 解放するスタンプ)。管理者が項目ごとに「みんなにも」を選んだものだけサーバーが預かり、部屋の全員の画面に送る。
+/// ID は Mahjong.Web の OwnerIcons・VoiceSettings・Stamps のもの(null は「いつもの」)。
 /// </summary>
-public sealed record SeatStyle(string? HeroineId = null, string? Voice = null, string? YakuVoice = null)
+/// <param name="TextStamps">吹き出しのスタンプ(文字のスタンプ)を解放するか(管理者画面で使えなくしていても使えるようにする)。</param>
+/// <param name="Stamps">解放するキャラクタースタンプの ID(管理者画面で選んでいなくても使えるようにする)。</param>
+public sealed record SeatStyle(string? HeroineId = null, string? Voice = null, string? YakuVoice = null,
+    bool TextStamps = false, IReadOnlyList<string>? Stamps = null)
 {
-    /// <summary>ID に使える文字(英小文字・数字・_、24 文字まで)だけを残す。何も残らなければ null。</summary>
+    /// <summary>解放するキャラクタースタンプの数の上限(送られてくる量を抑える)。</summary>
+    public const int MaxStamps = 32;
+
+    /// <summary>
+    /// ID に使える文字(英小文字・数字・_、24 文字まで)だけを残す(スタンプは重なりを除き、多すぎたら切る)。何も残らなければ null。
+    /// </summary>
     public SeatStyle? Normalize()
     {
-        static string? Id(string? s) => s is { Length: > 0 and <= 24 } && s.All(c => c is (>= 'a' and <= 'z') or (>= '0' and <= '9') or '_') ? s : null;
-        var n = new SeatStyle(Id(HeroineId), Id(Voice), Id(YakuVoice));
-        return n.HeroineId is null && n.Voice is null && n.YakuVoice is null ? null : n;
+        static string? Id(string? s) => SeatStamp.IsValidId(s) ? s : null;
+        var stamps = (Stamps ?? []).Where(SeatStamp.IsValidId).Distinct().Take(MaxStamps).ToArray();
+        var n = new SeatStyle(Id(HeroineId), Id(Voice), Id(YakuVoice), TextStamps, stamps.Length > 0 ? stamps : null);
+        return n.HeroineId is null && n.Voice is null && n.YakuVoice is null && !n.TextStamps && n.Stamps is null ? null : n;
     }
+
+    /// <summary>中身で比べる(スタンプの ID は並びも含めて比べる)。</summary>
+    public bool Equals(SeatStyle? other) =>
+        other is not null && HeroineId == other.HeroineId && Voice == other.Voice && YakuVoice == other.YakuVoice && TextStamps == other.TextStamps
+        && (Stamps ?? []).SequenceEqual(other.Stamps ?? []);
+
+    public override int GetHashCode() => HashCode.Combine(HeroineId, Voice, YakuVoice, TextStamps, string.Join(",", Stamps ?? []));
 }
 
 /// <summary>
@@ -169,10 +186,19 @@ public sealed record BattleSnapshot
 }
 
 /// <summary>サーバー(SignalR のハブ)のメソッド名と、ブラウザが受け取るメッセージの名前。</summary>
+/// <summary>管理者の合言葉を確かめる URL(<see cref="BattleHubNames.OwnerVerifyPath"/>)に送る本文。</summary>
+public sealed record OwnerVerifyRequest(string? Key);
+
 public static class BattleHubNames
 {
     /// <summary>ハブの URL(サーバーの基準 URL からの相対パス)。</summary>
     public const string Path = "/hub/battle";
+
+    /// <summary>
+    /// 管理者の合言葉を確かめるだけの URL(POST。本文は <see cref="OwnerVerifyRequest"/>、返事は合っていれば true)。
+    /// 通常モード・ヒロインモードはハブにつながないので、対局中に合言葉を入れたときはこちらで確かめる。
+    /// </summary>
+    public const string OwnerVerifyPath = "/owner/verify";
 
     // ブラウザ → サーバー
     public const string CreateRoom = nameof(CreateRoom);

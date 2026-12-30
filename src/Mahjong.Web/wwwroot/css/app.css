@@ -1409,21 +1409,26 @@ details.admin-help li { margin: 3px 0; }
     position: absolute;
     right: 2cqh;
     top: 8cqh;
-    z-index: 6;
-    padding: 1.6cqh 2cqh;
+    z-index: 12;   /* スタンプのボタン(9)より上 */
+    padding: 1.8cqh 2.4cqh;
+    max-height: 88cqh;   /* 管理者の行が増えても卓からはみ出さないよう、入りきらなければ中をスクロールする */
+    max-width: 150cqh;
+    overflow-y: auto;
+    box-sizing: border-box;
     background: rgba(0, 0, 0, 0.85);
     border: 0.2cqh solid rgba(255, 210, 90, 0.6);
     border-radius: 1.4cqh;
     display: flex;
     flex-direction: column;
-    gap: 1.2cqh;
-    font-size: 2.2cqh;
+    gap: 1.4cqh;
+    font-size: 2.8cqh;
 }
-.detail-row { display: flex; align-items: center; gap: 1cqh; }
-.detail-label { min-width: 16cqh; display: flex; flex-direction: column; }
-.detail-label small { font-size: 1.5cqh; opacity: 0.7; }
-.detail-panel button.toggle { font-size: 2cqh; padding: 0.6cqh 1.8cqh; }
-.detail-panel button.detail-close { align-self: flex-end; font-size: 1.9cqh; padding: 0.5cqh 1.8cqh; background: rgba(255, 255, 255, 0.15); color: var(--text); box-shadow: none; }
+.detail-row { display: flex; align-items: center; gap: 1.2cqh; }
+.detail-label { min-width: 20cqh; display: flex; flex-direction: column; }
+.detail-label small { font-size: 1.9cqh; opacity: 0.7; }
+.detail-panel button.toggle { font-size: 2.6cqh; padding: 0.8cqh 2.2cqh; }
+/* 閉じる: 押しやすいよう大きく、はっきりした色にする */
+.detail-panel button.detail-close { align-self: flex-end; font-size: 3cqh; font-weight: bold; padding: 1.2cqh 6cqh; margin-top: 0.4cqh; background: rgba(255, 255, 255, 0.22); color: var(--text); border: 0.25cqh solid rgba(255, 255, 255, 0.55); box-shadow: none; }
 
 /* 管理者画面の BGM の見出しの右の ON/OFF */
 .admin-bgm-toggle { margin-left: auto; font-size: 0.85rem; }
@@ -1707,22 +1712,41 @@ img.tile.wait-tile { width: 5cqh; }
 @keyframes final-medal-spin { 0%, 70%, 100% { rotate: 0deg; scale: 1; } 80% { rotate: -14deg; scale: 1.2; } 90% { rotate: 14deg; scale: 1.2; } }
 @keyframes final-confetti-fall { from { translate: 0 0; } to { translate: 3cqh 110cqh; rotate: 720deg; } }
 
-/* ───── 対戦の管理者だけの設定(詳細設定の中)と、席の近くのヒロインのアイコン ───── */
-.detail-panel .owner-row { flex-wrap: wrap; }
-.detail-panel button.toggle.owner-icon { padding: 0.3cqh; border-radius: 50%; line-height: 0; }
-.detail-panel button.toggle.owner-icon img { width: 4.4cqh; height: 4.4cqh; border-radius: 50%; display: block; }
+/* ───── 管理者だけの設定(詳細設定の中)と、席の近くのアイコン ───── */
+/* 管理者の行: 名前 | 選ぶボタン(入りきらなければ折り返す) | 自分だけ・みんなにも(対戦のときだけ) */
+.detail-panel .owner-row { display: grid; grid-template-columns: 22cqh 1fr auto; align-items: center; gap: 1.2cqh; padding-top: 1.2cqh; border-top: 0.15cqh solid rgba(255, 255, 255, 0.15); }
+.detail-choices { display: flex; flex-wrap: wrap; align-items: center; gap: 0.8cqh; }
+.detail-share { display: flex; gap: 0.6cqh; padding-left: 1.2cqh; border-left: 0.15cqh dashed rgba(255, 210, 90, 0.5); }
+.detail-panel .detail-share button.toggle { font-size: 2.2cqh; padding: 0.7cqh 1.6cqh; }
+.detail-panel button.toggle.owner-icon { padding: 0.35cqh; border-radius: 50%; line-height: 0; }
+.detail-panel button.toggle.owner-icon img { width: 6.4cqh; height: 6.4cqh; border-radius: 50%; display: block; }
+.detail-panel button.toggle.owner-stamp { padding: 0.35cqh; border-radius: 1cqh; line-height: 0; background: #fff; opacity: 0.55; }
+.detail-panel button.toggle.owner-stamp.on { opacity: 1; box-shadow: 0 0 0 0.4cqh #7fe9ff; }
+.detail-panel button.toggle.owner-stamp img { height: 8cqh; width: auto; display: block; }
+/* 対局中の合言葉の欄(ドラの枠のいちばん右の牌を 7 回タップしたときだけ出る) */
+.dora-secret { display: contents; }
+.owner-key-popup {
+    position: absolute; left: 50%; top: 30cqh; translate: -50% 0; z-index: 40;
+    padding: 2.4cqh 3cqh; border-radius: 1.6cqh; background: rgba(0, 0, 0, 0.9);
+    border: 0.2cqh solid rgba(255, 255, 255, 0.4); font-size: 2.8cqh;
+    display: flex; flex-direction: column; align-items: center; gap: 1.4cqh;
+}
+.owner-key-popup .owner-key-form input { font-size: 2.8cqh; min-width: 30cqh; }
+.owner-key-popup .owner-key-form button { font-size: 2.6cqh; padding: 0.8cqh 2.4cqh; }
+.owner-key-popup .owner-key-result { font-size: 3.2cqh; }
 .stage img.seat-heroine {
-    position: absolute; z-index: 2; width: 10cqh; height: 10cqh; border-radius: 50%; pointer-events: none;
+    position: absolute; z-index: 2; width: 12cqh; height: 12cqh; border-radius: 50%; pointer-events: none;
     border: 0.4cqh solid #fff; box-shadow: 0 0 0 0.35cqh var(--heroine-color), 0 0.6cqh 1.4cqh rgba(0, 0, 0, 0.5);
     animation: seat-heroine-float 2.6s ease-in-out infinite alternate;
 }
 /* 自分は手牌の左上、左右の人と対面は名札の下 */
 .stage img.seat-heroine.pos-0 { left: 3cqh; bottom: 26.5cqh; }   /* 手牌のすぐ左上(リーチ中の待ちは、アイコンの右にずらす) */
-.wait-box.beside-icon { left: 15cqh; }
+.wait-box.beside-icon { left: 17cqh; }
+.stage img.seat-heroine.pos-0.with-heroine { left: 28.5cqh; width: 11cqh; height: 11cqh; }   /* ヒロインモード: 左の女の子の枠(右端 約 28cqh)と重ならないよう、枠の右に置く */
 .wait-box.below-heroine { top: 65.5cqh; bottom: auto; }   /* ヒロインモード: 左の女の子の枠(下端 約 65cqh)のすぐ下に置き、枠と重ならないようにする(手牌の上端は 77cqh より下) */
 .stage img.seat-heroine.pos-1 { left: calc(50cqw + 52cqh); top: 57cqh; }
 .stage img.seat-heroine.pos-3 { right: calc(50cqw + 52cqh); top: 57cqh; }
-.stage img.seat-heroine.pos-2 { right: calc(50cqw + 33cqh); top: 8.5cqh; width: 8cqh; height: 8cqh; }
+.stage img.seat-heroine.pos-2 { right: calc(50cqw + 33cqh); top: 8cqh; width: 9.5cqh; height: 9.5cqh; }
 @keyframes seat-heroine-float { from { translate: 0 -0.4cqh; } to { translate: 0 0.4cqh; } }
 .owner-key-form { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .owner-key-form input { font: inherit; padding: 6px 10px; border-radius: 8px; min-width: 12em; }
@@ -1743,6 +1767,7 @@ img.tile.wait-tile { width: 5cqh; }
     box-shadow: 0 0.5cqh 1cqh rgba(0, 0, 0, 0.4);
 }
 .stage .stamp-btn.chara { top: 27cqh; overflow: hidden; background: #fff; }   /* キャラクタースタンプ: 吹き出しのボタンの下 */
+.stage .stamp-btn.chara.alone { top: 14cqh; }   /* 吹き出しのスタンプが使えないときは、吹き出しのボタンの場所に出す */
 .stage .stamp-btn.chara img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; display: block; pointer-events: none; }
 .stage audio.stamp-preload { display: none; }
 .stage .stamp-btn.on { background: #00a8c6; border-color: #fff; }

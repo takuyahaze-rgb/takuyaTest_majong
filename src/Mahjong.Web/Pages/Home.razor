@@ -200,7 +200,17 @@ else
                     @for (int i = 0; i < 5; i++)
                     {
                         var indicator = i < view.DoraIndicators.Count ? view.DoraIndicators[i] : (Tile?)null;
-                        <TileImage Tile="@indicator" CssClass="@("dora-tile" + (indicator is Tile it ? marks.SameClass(it) : ""))" Sparkle="@(indicator is not null)" />
+                        if (i == 4)
+                        {
+                            @* いちばん右の牌をすばやく 7 回タップすると、管理者の合言葉を入れる欄が出る(見えない入口。ここで入れた合言葉は保存せず、終局まで) *@
+                            <span class="dora-secret" @onclick="DoraSecretTapped">
+                                <TileImage Tile="@indicator" CssClass="@("dora-tile" + (indicator is Tile it ? marks.SameClass(it) : ""))" Sparkle="@(indicator is not null)" />
+                            </span>
+                        }
+                        else
+                        {
+                            <TileImage Tile="@indicator" CssClass="@("dora-tile" + (indicator is Tile it ? marks.SameClass(it) : ""))" Sparkle="@(indicator is not null)" />
+                        }
                     }
                 </div>
                 <div class="log">
@@ -242,41 +252,65 @@ else
                         <button class="toggle @(fullscreenOn ? "on" : "")" @onclick="() => SetFullscreenAsync(true)">ON</button>
                         <button class="toggle @(!fullscreenOn ? "on" : "")" @onclick="() => SetFullscreenAsync(false)">OFF</button>
                     </div>
-                    @if (mode == GameMode.Battle && Battle.IsOwner)
+                    @if (OwnerActive)
                     {
-                        @* 管理者だけ(サーバーが合言葉を確かめた人)。自分の席の近くのアイコンと、自分の鳴き・和了の声を決め、対戦相手の画面にも出すかを選ぶ *@
+                        @* 管理者だけ(サーバーが合言葉を確かめた人)。自分の席の近くのアイコン・自分の鳴き・和了の声・解放するスタンプを決める。
+                           対戦では、項目ごとに対戦相手の画面にも出すか(スタンプは部屋の全員が使えるようにするか)を選ぶ *@
                         var os = Battle.OwnerStyle;
                         <div class="detail-row owner-row">
                             <span class="detail-label">アイコン<small>自分の席の近く</small></span>
-                            <button class="toggle @(os.HeroineId is null ? "on" : "")" @onclick="() => Battle.SetOwnerStyleAsync(os with { HeroineId = null })">なし</button>
-                            @foreach (var h in HeroineCatalog.All)
-                            {
-                                var hh = h;   // ラムダ式で使うため写しておく
-                                <button class="toggle owner-icon @(os.HeroineId == hh.Id ? "on" : "")" title="@hh.Name" @onclick="() => Battle.SetOwnerStyleAsync(os with { HeroineId = hh.Id })"><img src="@hh.Icon" alt="@hh.Name" draggable="false" /></button>
-                            }
+                            <div class="detail-choices">
+                                <button class="toggle @(os.HeroineId is null ? "on" : "")" @onclick="() => Battle.SetOwnerStyleAsync(os with { HeroineId = null })">なし</button>
+                                @foreach (var ic in OwnerIcons.All)
+                                {
+                                    var icon = ic;   // ラムダ式で使うため写しておく
+                                    <button class="toggle owner-icon @(os.HeroineId == icon.Id ? "on" : "")" title="@icon.Name" @onclick="() => Battle.SetOwnerStyleAsync(os with { HeroineId = icon.Id })"><img src="@icon.Icon" alt="@icon.Name" draggable="false" /></button>
+                                }
+                            </div>
+                            @ShareButtons(os, OwnerShare.Icon)
                         </div>
                         <div class="detail-row owner-row">
                             <span class="detail-label">掛け声<small>自分のポン・ロンなど</small></span>
-                            <button class="toggle @(os.Voice is null ? "on" : "")" @onclick="() => Battle.SetOwnerStyleAsync(os with { Voice = null })">いつもの</button>
-                            @foreach (var v in VoiceSettings.All)
-                            {
-                                var vv = v;
-                                <button class="toggle @(os.Voice == vv.Id ? "on" : "")" @onclick="() => Battle.SetOwnerStyleAsync(os with { Voice = vv.Id })">@vv.Name</button>
-                            }
+                            <div class="detail-choices">
+                                <button class="toggle @(os.Voice is null ? "on" : "")" @onclick="() => Battle.SetOwnerStyleAsync(os with { Voice = null })">いつもの</button>
+                                @foreach (var v in VoiceSettings.All)
+                                {
+                                    var vv = v;
+                                    <button class="toggle @(os.Voice == vv.Id ? "on" : "")" @onclick="() => Battle.SetOwnerStyleAsync(os with { Voice = vv.Id })">@vv.Name</button>
+                                }
+                            </div>
+                            @ShareButtons(os, OwnerShare.Voice)
                         </div>
                         <div class="detail-row owner-row">
                             <span class="detail-label">役の声<small>自分の和了</small></span>
-                            <button class="toggle @(os.YakuVoice is null ? "on" : "")" @onclick="() => Battle.SetOwnerStyleAsync(os with { YakuVoice = null })">いつもの</button>
-                            @foreach (var v in VoiceSettings.All)
-                            {
-                                var vv = v;
-                                <button class="toggle @(os.YakuVoice == vv.Id ? "on" : "")" @onclick="() => Battle.SetOwnerStyleAsync(os with { YakuVoice = vv.Id })">@vv.Name</button>
-                            }
+                            <div class="detail-choices">
+                                <button class="toggle @(os.YakuVoice is null ? "on" : "")" @onclick="() => Battle.SetOwnerStyleAsync(os with { YakuVoice = null })">いつもの</button>
+                                @foreach (var v in VoiceSettings.All)
+                                {
+                                    var vv = v;
+                                    <button class="toggle @(os.YakuVoice == vv.Id ? "on" : "")" @onclick="() => Battle.SetOwnerStyleAsync(os with { YakuVoice = vv.Id })">@vv.Name</button>
+                                }
+                            </div>
+                            @ShareButtons(os, OwnerShare.YakuVoice)
                         </div>
                         <div class="detail-row owner-row">
-                            <span class="detail-label">反映<small>アイコンと声</small></span>
-                            <button class="toggle @(!os.Share ? "on" : "")" @onclick="() => Battle.SetOwnerStyleAsync(os with { Share = false })">自分だけ</button>
-                            <button class="toggle @(os.Share ? "on" : "")" @onclick="() => Battle.SetOwnerStyleAsync(os with { Share = true })">みんなにも</button>
+                            <span class="detail-label">スタンプ解放<small>吹き出しのスタンプ</small></span>
+                            <div class="detail-choices">
+                                <button class="toggle @(os.TextStamps ? "on" : "")" @onclick="() => Battle.SetOwnerStyleAsync(os with { TextStamps = true })">解放する</button>
+                                <button class="toggle @(!os.TextStamps ? "on" : "")" @onclick="() => Battle.SetOwnerStyleAsync(os with { TextStamps = false })">しない</button>
+                            </div>
+                            @ShareButtons(os, OwnerShare.TextStamps)
+                        </div>
+                        <div class="detail-row owner-row">
+                            <span class="detail-label">キャラクタースタンプ解放<small>押すごとに切り替え</small></span>
+                            <div class="detail-choices">
+                                @foreach (var s in Stamps.CharacterStamps)
+                                {
+                                    var ss = s;
+                                    <button class="toggle owner-stamp @(os.Unlocks(ss.Id) ? "on" : "")" title="@ss.Text" @onclick="() => Battle.SetOwnerStyleAsync(os.ToggleStamp(ss.Id))"><img src="@ss.Image" alt="@ss.Text" draggable="false" /></button>
+                                }
+                            </div>
+                            @ShareButtons(os, OwnerShare.Stamps)
                         </div>
                     }
                     <button class="detail-close" @onclick="() => detailOpen = false">閉じる</button>
@@ -285,6 +319,21 @@ else
             @if (autoPlay)
             {
                 <div class="autoplay-banner">オート中(@CpuSettings.ShortName(autoLevel))</div>
+            }
+            @if (ownerKeyOpen)
+            {
+                @* 対局中の合言葉の欄(ドラの枠のいちばん右の牌を 7 回タップしたときだけ出る。入れた合言葉は保存しない) *@
+                <div class="owner-key-popup">
+                    <form class="owner-key-form" @onsubmit="SubmitOwnerKeyOnceAsync" @onsubmit:preventDefault>
+                        <input type="password" name="password" autocomplete="off" placeholder="合言葉" @bind="ownerKeyInput" @bind:event="oninput" />
+                        <button type="submit" class="primary" disabled="@string.IsNullOrWhiteSpace(ownerKeyInput)">OK</button>
+                        <button type="button" @onclick="() => ownerKeyOpen = false">閉じる</button>
+                    </form>
+                    @if (ownerKeyResult is { } keyResult)
+                    {
+                        <div class="owner-key-result">@keyResult</div>
+                    }
+                </div>
             }
             @if (notice is not null)
             {
@@ -329,12 +378,12 @@ else
                 </div>
             }
 
-            @* ───── 席の近くのヒロインのアイコン(対戦で、管理者が決めた席だけ) ───── *@
+            @* ───── 席の近くのアイコン(管理者が決めた席だけ) ───── *@
             @for (int seat = 0; seat < n; seat++)
             {
-                if (SeatStyleOf(seat)?.HeroineId is { } styleHeroine && HeroineCatalog.Find(styleHeroine) is { } sh)
+                if (SeatStyleOf(seat)?.HeroineId is { } styleHeroine && OwnerIcons.Find(styleHeroine) is { } sh)
                 {
-                    <img class="seat-heroine pos-@SeatLayout.Position(seat, n)" src="@sh.Icon" alt="" draggable="false" style="--heroine-color:@sh.Color" />
+                    <img class="seat-heroine pos-@SeatLayout.Position(seat, n) @(seat == 0 && mode == GameMode.Heroine && heroine is not null ? "with-heroine" : "")" src="@sh.Icon" alt="" draggable="false" style="--heroine-color:@sh.Color" />
                 }
             }
 
@@ -348,10 +397,13 @@ else
             }
             @* 吹き出しのスタンプ(文字)のボタンと、その下にキャラクタースタンプのボタン(管理者画面で使えるようにしたものがあるときだけ)。
                一覧はボタンの左に開く(鳴き・リーチのボタンより上なので重ならない) *@
-            <button class="stamp-btn @(stampPanel == "text" ? "on" : "")" disabled="@StampCoolingDown" title="スタンプ" @onclick='() => ToggleStampPanel("text")'>💬</button>
+            @if (TextStampsOn)
+            {
+                <button class="stamp-btn @(stampPanel == "text" ? "on" : "")" disabled="@StampCoolingDown" title="スタンプ" @onclick='() => ToggleStampPanel("text")'>💬</button>
+            }
             @if (CharacterStampPalette.Count > 0)
             {
-                <button class="stamp-btn chara @(stampPanel == "chara" ? "on" : "")" disabled="@StampCoolingDown" title="キャラクタースタンプ" @onclick='() => ToggleStampPanel("chara")'>
+                <button class="stamp-btn chara @(stampPanel == "chara" ? "on" : "") @(TextStampsOn ? "" : "alone")" disabled="@StampCoolingDown" title="キャラクタースタンプ" @onclick='() => ToggleStampPanel("chara")'>
                     <img src="@CharacterStampPalette[0].Image" alt="" draggable="false" />
                 </button>
                 @* 声を前もって読み込んでおく(出したときに、絵より声が遅れないように) *@
@@ -360,7 +412,7 @@ else
                     <audio class="stamp-preload" src="@s.Voice" preload="auto"></audio>
                 }
             }
-            @if (stampPanel is { } panel)
+            @if (stampPanel is { } panel && (panel == "chara" ? CharacterStampPalette.Count > 0 : TextStampsOn))
             {
                 <div class="stamp-palette @panel">
                     @foreach (var s in panel == "chara" ? CharacterStampPalette : Stamps.TextStamps)
@@ -519,7 +571,7 @@ else
             @* ───── リーチ中の待ち牌(残りの枚数つき) ───── *@
             @if (view.IsRiichi && Play.RoundResult is null && !HidingHands && WaitInfo.Current(view) is { Count: > 0 } myWaits)
             {
-                <div class="wait-box @(SeatStyleOf(0)?.HeroineId is not null ? "beside-icon" : "") @(mode == GameMode.Heroine && heroine is not null ? "below-heroine" : "")">
+                <div class="wait-box @(SeatStyleOf(0)?.HeroineId is not null && !(mode == GameMode.Heroine && heroine is not null) ? "beside-icon" : "") @(mode == GameMode.Heroine && heroine is not null ? "below-heroine" : "")">
                     <div class="wait-box-title">待ち</div>
                     <WaitTiles Waits="myWaits" />
                 </div>
@@ -709,17 +761,23 @@ else
     private VoiceStyle voice = VoiceSettings.Default;   // 掛け声の声(URL の設定 voice=… で決まる)
     private VoiceStyle yakuVoice = VoiceSettings.Default;   // 役の読み上げの声(URL の設定 yvoice=…。無ければ掛け声と同じ)
 
-    /// <summary>対戦で、その席(席 0 が自分)の見た目と声(管理者が決めたもの。ほかのモード・決めていない席は null)。</summary>
     // ───── スタンプ ─────
     private string? stampPanel;                   // 開いているスタンプの一覧(text: 吹き出し、chara: キャラクタースタンプ、null: 閉じている)
     private Mahjong.Online.SeatStamp? localStamp; // 通常・ヒロインモードで自分が出したスタンプ(対戦ではサーバーから届く)
     private int localStampSerial;
     private DateTime stampReadyAt;                // 次にスタンプを出せる時刻(連打で画面を埋めないように)
     private IReadOnlySet<string> allowedStamps = new HashSet<string>();   // この URL で使えるキャラクタースタンプ(URL の stamps=)
+    private bool textStampsByUrl = true;          // この URL で吹き出しのスタンプ(文字のスタンプ)を使えるか(URL の tstamp=0 で使えない)
     private readonly int[] stampVoiceSerial = [0, 0, 0, 0];   // 席ごとに、声を鳴らしたスタンプの番号(同じスタンプで二度鳴らさない)
 
-    /// <summary>キャラクタースタンプの一覧に並べるもの(管理者画面で使えるようにしたものだけ)。</summary>
-    private IReadOnlyList<Stamp> CharacterStampPalette => Stamps.Palette(allowedStamps).Where(s => s.IsCharacter).ToArray();
+    /// <summary>いまの席ごとの見た目・声・スタンプ(管理者が決めたもの)。</summary>
+    private IEnumerable<Mahjong.Online.SeatStyle?> SeatStylesNow => Enumerable.Range(0, Play.View?.Players.Count ?? 0).Select(SeatStyleOf);
+
+    /// <summary>吹き出しのスタンプを使えるか(管理者画面で使えるようにしている、または管理者が解放している)。</summary>
+    private bool TextStampsOn => OwnerStyles.TextStampsOn(textStampsByUrl, SeatStylesNow);
+
+    /// <summary>キャラクタースタンプの一覧に並べるもの(管理者画面で使えるようにしたものと、管理者が解放したもの)。</summary>
+    private IReadOnlyList<Stamp> CharacterStampPalette => Stamps.Palette(OwnerStyles.CharacterStampsOn(allowedStamps, SeatStylesNow)).Where(s => s.IsCharacter).ToArray();
 
     private void ToggleStampPanel(string panel) => stampPanel = stampPanel == panel ? null : panel;
 
@@ -762,7 +820,60 @@ else
         StateHasChanged();   // ボタンを押せるように戻す
     }
 
-    private Mahjong.Online.SeatStyle? SeatStyleOf(int seat) => mode == GameMode.Battle ? OwnerStyles.Of(seat, Battle.SeatStyles, Battle.IsOwner, Battle.OwnerStyle) : null;
+    /// <summary>
+    /// その席(席 0 が自分)の見た目・声・スタンプ(管理者が決めたもの。決めていない席は null)。
+    /// 対戦はサーバーから届いたもの(自分が管理者なら自分の席は自分の設定)、通常・ヒロインモードは対局中に合言葉を入れたときの自分の席だけ。
+    /// </summary>
+    private Mahjong.Online.SeatStyle? SeatStyleOf(int seat) =>
+        mode == GameMode.Battle ? OwnerStyles.Of(seat, Battle.SeatStyles, Battle.IsOwner, Battle.OwnerStyle)
+        : seat == 0 && Battle.IsLocalOwner ? Battle.OwnerStyle.Style : null;
+
+    // ───── 管理者 ─────
+
+    /// <summary>管理者の設定を出すか(対戦はサーバーが合言葉を確かめた人、ほかのモードは対局中に合言葉を入れた人)。</summary>
+    private bool OwnerActive => mode == GameMode.Battle ? Battle.IsOwner : Battle.IsLocalOwner;
+
+    /// <summary>詳細設定の管理者の行の右端の「自分だけ・みんなにも」(対戦のときだけ。スタンプは部屋の全員が使えるようにするか)。</summary>
+    private RenderFragment ShareButtons(OwnerStyle os, OwnerShare item) => __builder =>
+    {
+        if (mode != GameMode.Battle) return;
+        bool shared = os.Shares(item);
+        <div class="detail-share">
+            <button class="toggle @(!shared ? "on" : "")" @onclick="() => Battle.SetOwnerStyleAsync(os.WithShare(item, false))">自分だけ</button>
+            <button class="toggle @(shared ? "on" : "")" @onclick="() => Battle.SetOwnerStyleAsync(os.WithShare(item, true))">みんなにも</button>
+        </div>
+    };
+
+    private readonly SecretTaps doraTaps = new();   // ドラの枠のいちばん右の牌のタップ(7 回で合言葉の欄を出す)
+    private bool ownerKeyOpen;        // 対局中の合言葉の欄を出しているか
+    private string ownerKeyInput = "";
+    private string? ownerKeyResult;   // ✓・×・確認中…など
+
+    private void DoraSecretTapped()
+    {
+        if (!doraTaps.Tap(DateTime.UtcNow)) return;
+        ownerKeyOpen = true;
+        ownerKeyInput = "";
+        ownerKeyResult = null;
+    }
+
+    /// <summary>対局中に入れた合言葉を確かめる(保存はしない。終局まで使う)。合っていたら詳細設定を開く。</summary>
+    private async Task SubmitOwnerKeyOnceAsync()
+    {
+        if (string.IsNullOrWhiteSpace(ownerKeyInput) || ownerKeyResult == "確認中…") return;
+        string key = ownerKeyInput;
+        ownerKeyInput = "";
+        ownerKeyResult = "確認中…";
+        StateHasChanged();
+        var matched = await Battle.TryOwnerKeyOnceAsync(key, mode == GameMode.Battle, battleServerUrl);
+        ownerKeyResult = matched switch { true => "✓", false => "×", null => "確かめられませんでした" };
+        StateHasChanged();
+        if (matched != true) return;
+        await Task.Delay(900);
+        ownerKeyOpen = false;
+        detailOpen = true;
+        StateHasChanged();
+    }
 
     /// <summary>いまの演出(鳴き・和了など)の掛け声の声。その演出の席の人が声を決めていれば、その声。</summary>
     private VoiceStyle EffectVoice => Play.Effect is { Seat: >= 0 } e ? OwnerStyles.VoiceOf(SeatStyleOf(e.Seat), voice) : voice;
@@ -824,6 +935,7 @@ else
         table = TableSettings.Parse(query["table"]);
         voice = VoiceSettings.Parse(query["voice"]);   // 掛け声の声(管理者画面で選ぶ)
         allowedStamps = Stamps.ParseAllowed(query[Stamps.Key]);   // 使えるキャラクタースタンプ(管理者画面で選ぶ)
+        textStampsByUrl = Stamps.ParseTextOn(query[Stamps.TextKey]);   // 吹き出しのスタンプを使えるか(管理者画面で選ぶ)
         yakuVoice = VoiceSettings.ParseYaku(query["yvoice"], voice);   // 役の読み上げの声(無ければ掛け声と同じ声)
         heroineVoices = HeroineVoices.Parse(query["hvoice"]);   // 女の子の声(管理者画面で選ぶ)
         heroines = GameModes.ParseHeroines(query["heroines"]);   // 遊べる(管理者画面で解放した)女の子。無ければ全員
@@ -875,11 +987,13 @@ else
         mode = m;
         choosingMode = false;
 
+        // 対戦サーバーの URL は wwwroot/appsettings.json の BattleServerUrl(手元では appsettings.Development.json)。確認用に ?server=… で変えられる。
+        // 通常モード・ヒロインモードでも、対局中に入れた管理者の合言葉を確かめるのに使う
+        battleServerUrl = query["server"] ?? Config["BattleServerUrl"] ?? "";
+
         if (mode == GameMode.Battle)
         {
-            // 対戦サーバーの URL は wwwroot/appsettings.json の BattleServerUrl(手元では appsettings.Development.json)。
-            // 確認用に ?server=… で変えられる。招待 URL の ?room=… で、その部屋に入る
-            battleServerUrl = query["server"] ?? Config["BattleServerUrl"] ?? "";
+            // 招待 URL の ?room=… で、その部屋に入る
             roomParam = query["room"];
         }
 
@@ -1385,6 +1499,8 @@ else
     {
         Sounds.SetBgm(WantedBgm);
         PlayStampVoices();
+        // 対局中に入れた合言葉は、終局したら(対局をやめたら)忘れる
+        if (Battle.HasSessionKey && (Play.FinalResult is not null || !Play.HasGame)) _ = Battle.EndOwnerSessionAsync();
     }
 
     public void Dispose()
