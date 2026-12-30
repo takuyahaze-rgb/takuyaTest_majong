@@ -291,6 +291,17 @@ static void SaveZundamonPictures(string root, string dst)
         Save(Resize(aibou, 700), Path.Combine(dst, "specials", $"zundamon_{n + 2}.jpg"));
     }
 
+    // キャラクター選択画面の背景(ずんだもんだけを解放したとき)。用意してもらった WebP(PC 用 2560×1440・スマホの縦長用 1290×2796)を
+    // そのまま写す(どちらも 300KB ほどで、縮めると JPEG のほうが大きくなるため)。PC 用はご褒美の絵にも使う
+    foreach (var (from, to) in new[] { ("zundamon_bg_pc.webp", "zundamon_pc.webp"), ("zundamon_bg_sp.webp", "zundamon_sp.webp") })
+    {
+        string src = Path.Combine(root, "HerionImage", "Zundamon", from);
+        string path = Path.Combine(dst, "backgrounds", to);
+        File.Copy(src, path, overwrite: true);
+        File.Copy(src, Path.Combine(assetDir, from), overwrite: true);
+        Console.WriteLine($"{path} ({new FileInfo(path).Length / 1024}KB)");
+    }
+
     // 立ち絵を、ずんだ色の明るい背景(真ん中が明るい丸いグラデーションと、小さな光の粒)の真ん中に置く
     static Bitmap Standing(Bitmap art, int seed)
     {

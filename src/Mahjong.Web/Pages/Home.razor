@@ -59,7 +59,12 @@
     }
     else
     {
-    @if (mode == GameMode.Heroine && startBackground is not null)
+    @if (mode == GameMode.Heroine && OnlyZundamon)
+    {
+        @* ずんだもんだけを解放したときは、ずんだもんの背景(PC 用・スマホの縦長の画面用を CSS で切り替える) *@
+        <div class="heroine-bg zundamon"></div>
+    }
+    else if (mode == GameMode.Heroine && startBackground is not null)
     {
         @* ヒロインモードの背景(開くたびにランダム)。文字が読めるよう暗い膜を重ねる *@
         <div class="heroine-bg" style="background-image:url('@startBackground')"></div>
@@ -930,6 +935,8 @@ else
     private IReadOnlyList<Heroine> heroines = HeroineCatalog.All;   // 遊べる女の子(URL の設定 heroines=…。管理者が解放した子。無ければ全員)
 
     /// <summary>その ID の女の子(解放されていなければ null)。</summary>
+    /// <summary>遊べる女の子がずんだもんだけか(キャラクター選択画面の背景をずんだもんの絵にする)。</summary>
+    private bool OnlyZundamon => heroines is [{ Id: "zundamon" }];
     private Heroine? Unlocked(string? id) => heroines.FirstOrDefault(h => h.Id == id);
 
     private IReadOnlyDictionary<string, HeroineVoice> heroineVoices = HeroineVoices.Parse(null);   // 標準以外の声を使う女の子(URL の設定 hvoice=…)
@@ -1092,7 +1099,7 @@ else
     private async Task GainHeartAsync(Heroine h)
     {
         heartGained = await Affection.AddHeartAsync(h.Id);
-        if (heartGained) rewardPicture = HeroinePictures.Pick(HeroinePictures.Rewards, rewardPicture);   // 前と同じ絵は続けない
+        if (heartGained) rewardPicture = HeroinePictures.Pick(HeroinePictures.RewardsFor(h.Id), rewardPicture);   // 前と同じ絵は続けない
         // ハートが 5 個になったら(まだなら)告白される
         pendingConfession = Affection.ShouldConfess(h.Id);
         await InvokeAsync(StateHasChanged);

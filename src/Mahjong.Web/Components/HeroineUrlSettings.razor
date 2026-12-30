@@ -4,7 +4,7 @@
 @using Mahjong.Web.Game
 
 <div class="heroine-url-settings">
-    @foreach (var h in HeroineCatalog.All)
+    @foreach (var h in HeroineCatalog.AdminOrder)
     {
         var hh = h;   // ラムダ式で使うため写しておく
         int? hearts = Hearts.TryGetValue(hh.Id, out int n) ? n : null;

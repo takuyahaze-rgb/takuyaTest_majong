@@ -200,11 +200,12 @@ public class BgmDeckTests
 public class LoveBgmTests
 {
     [Fact]
-    public void 既定は玲奈がオリジナルの曲でほかの子はなし()
+    public void 既定は玲奈がオリジナルの曲_ずんだもんは夜が明けたら_ほかの子はなし()
     {
         var bgms = LoveBgm.Parse(null);
         Assert.Equal("margaret", bgms["rena"].Id);
-        foreach (var h in HeroineCatalog.All.Where(h => h.Id != "rena")) Assert.True(BgmSettings.IsNone(bgms[h.Id]));
+        Assert.Equal("yoake", bgms["zundamon"].Id);
+        foreach (var h in HeroineCatalog.All.Where(h => h.Id is not ("rena" or "zundamon"))) Assert.True(BgmSettings.IsNone(bgms[h.Id]));
         Assert.Equal(HeroineCatalog.All.Count, bgms.Count);
         Assert.Null(LoveBgm.TrackOf(bgms, "mitsuki"));
         Assert.Equal("sounds/bgm/margaret_wo_mitsumete.mp3", LoveBgm.TrackOf(bgms, "rena")?.File);
@@ -260,6 +261,7 @@ public class LoveBgmTests
     {
         var root = Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "src", "Mahjong.Web", "wwwroot");
         Assert.True(File.Exists(Path.Combine(root, LoveBgm.Default("rena").File!)));
+        Assert.True(File.Exists(Path.Combine(root, LoveBgm.Default("zundamon").File!)));
     }
 }
 
@@ -273,6 +275,8 @@ public class LoveBgmFolderTests
         Assert.Equal("LoveScene/Mitsuki", LoveBgm.Folder("mitsuki"));
         Assert.Equal(["none", "margaret"], LoveBgm.TracksFor("rena").Select(t => t.Id));
         Assert.Equal(["none"], LoveBgm.TracksFor("mitsuki").Select(t => t.Id));   // 曲を用意していない子は「なし」だけ
+        Assert.Equal(["none", "yoake"], LoveBgm.TracksFor("zundamon").Select(t => t.Id));   // ずんだもんは既定の「夜が明けたら」も並べる
+        Assert.Equal("yoake", LoveBgm.Default("zundamon").Id);
         Assert.Equal(BgmSettings.All, LoveBgm.TracksFor("mitsuki", all: true));
     }
 

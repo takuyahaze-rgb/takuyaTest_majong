@@ -413,6 +413,12 @@ public static class HeroineCatalog
     ];
 
     public static Heroine? Find(string? id) => All.FirstOrDefault(h => h.Id == id);
+
+    /// <summary>管理者画面・URL 管理画面に並べる順(ゲストのずんだもんをいちばん先に、そのあとは紹介の順)。</summary>
+    public static IReadOnlyList<Heroine> AdminOrder { get; } = [.. All.Where(h => h.IsGuest), .. All.Where(h => !h.IsGuest)];
+
+    /// <summary>管理者画面で、最初から解放しておく女の子(月城 玲奈と、ゲストのずんだもん)。</summary>
+    public static IReadOnlyList<string> DefaultUnlocked { get; } = ["zundamon", "rena"];
 }
 
 /// <summary>ヒロインモードで使う絵(tools/ImagePrep で HerionImage から作る)。</summary>
@@ -439,6 +445,21 @@ public static class HeroinePictures
         "images/heroine/pictures/memories_6.jpg",   // 夕日の前の四人
         "images/heroine/pictures/sunset_deck.jpg",
     ];
+
+    /// <summary>ずんだもんだけを解放したときの、キャラクター選択画面の背景(PC 用。スマホの縦長の画面では <see cref="ZundamonBackgroundPortrait"/>)。</summary>
+    public const string ZundamonBackground = "images/heroine/backgrounds/zundamon_pc.webp";
+    public const string ZundamonBackgroundPortrait = "images/heroine/backgrounds/zundamon_sp.webp";
+
+    /// <summary>ずんだもんで勝ったときのご褒美の絵(立ち絵 2 枚と背景。相棒認定の場面の絵は、認定の前に見せないよう入れない)。</summary>
+    public static readonly IReadOnlyList<string> ZundamonRewards =
+    [
+        "images/heroine/specials/zundamon_1.jpg",   // ずんだ餅を持った立ち絵
+        "images/heroine/specials/zundamon_2.jpg",   // 手を振る立ち絵
+        ZundamonBackground,
+    ];
+
+    /// <summary>その女の子で勝ったときのご褒美の絵(ずんだもんはずんだもんの絵だけ、ほかの子は <see cref="Rewards"/>)。</summary>
+    public static IReadOnlyList<string> RewardsFor(string? heroineId) => heroineId == "zundamon" ? ZundamonRewards : Rewards;
 
     public static string Pick(IReadOnlyList<string> pictures) => pictures[Random.Shared.Next(pictures.Count)];
 

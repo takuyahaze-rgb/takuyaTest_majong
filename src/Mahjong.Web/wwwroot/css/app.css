@@ -732,6 +732,11 @@ button:disabled { opacity: 0.5; cursor: default; }
     background-size: cover;
     background-position: center;
 }
+/* ずんだもんだけを解放したときの背景(PC 用。スマホの縦長の画面では縦長用) */
+.heroine-bg.zundamon { background-image: url('../images/heroine/backgrounds/zundamon_pc.webp'); }
+@media (orientation: portrait) {
+    .heroine-bg.zundamon { background-image: url('../images/heroine/backgrounds/zundamon_sp.webp'); }
+}
 .heroine-bg::after {
     content: "";
     position: absolute;

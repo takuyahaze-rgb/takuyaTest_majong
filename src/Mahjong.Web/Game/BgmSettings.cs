@@ -135,6 +135,7 @@ public static class LoveBgm
     private static readonly IReadOnlyDictionary<string, string> DefaultIds = new Dictionary<string, string>
     {
         ["rena"] = "margaret",   // BGM/LoveScene/Rena
+        ["zundamon"] = "yoake",  // 相棒認定の場面は「夜が明けたら」(ずんだもんの曲は無いので、ヒロインのメイン画面の曲)
     };
 
     /// <summary>その女の子の既定の曲(オリジナルの曲。無ければなし)。</summary>
@@ -167,11 +168,11 @@ public static class LoveBgm
         "LoveScene/" + (heroineId.Length == 0 ? "" : char.ToUpperInvariant(heroineId[0]) + heroineId[1..]);
 
     /// <summary>
-    /// 管理者画面でその女の子に並べる曲。「なし」と、その子のフォルダ(<see cref="Folder"/>)の曲だけ(<paramref name="all"/> が true ならすべての曲)。
+    /// 管理者画面でその女の子に並べる曲。「なし」と、その子のフォルダ(<see cref="Folder"/>)の曲と、その子の既定の曲(ずんだもんの「夜が明けたら」など)だけ(<paramref name="all"/> が true ならすべての曲)。
     /// 曲を用意していない子は「なし」だけになる。
     /// </summary>
     public static IReadOnlyList<BgmTrack> TracksFor(string heroineId, bool all = false) =>
-        all ? BgmSettings.All : BgmSettings.All.Where(t => t.File is null || t.Folder == Folder(heroineId)).ToArray();
+        all ? BgmSettings.All : BgmSettings.All.Where(t => t.File is null || t.Folder == Folder(heroineId) || t.Id == Default(heroineId).Id).ToArray();
 
     /// <summary>その曲が、その子のフォルダの曲だけを並べたときに入っているか(入っていない曲を選んでいたら、すべての曲を並べる)。</summary>
     public static bool IsInFolder(string heroineId, BgmTrack track) => TracksFor(heroineId).Any(t => t.Id == track.Id);

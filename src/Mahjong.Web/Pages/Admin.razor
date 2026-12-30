@@ -293,7 +293,7 @@
            ハートを5個にして和了すると告白の場面が出ます(告白済みなら出ません。「告白を戻す」で未告白に戻せます)。</p>
         <p class="hint"><strong>スマホや、URL を送った人を告白済みにしたいときは、ここではなく、上の「ヒロイン」の設定の「💌 告白済み」を押して URL を発行してください</strong>(発行したあとに押したときは「今の設定をこの URL に反映する」、前に発行した URL は URL管理画面で付けられます)。</p>
         <ul class="affection-list">
-            @foreach (var h in HeroineCatalog.All)
+            @foreach (var h in HeroineCatalog.AdminOrder)
             {
                 int hearts = Affection.GetHearts(h.Id);
                 <li>
@@ -375,7 +375,7 @@
         }
     }
 
-    private readonly HashSet<string> unlockedHeroines = ["rena"];   // この URL で遊べる(解放した)女の子。最初は月城 玲奈だけ
+    private readonly HashSet<string> unlockedHeroines = [.. HeroineCatalog.DefaultUnlocked];   // この URL で遊べる(解放した)女の子。最初は月城 玲奈とずんだもん
 
     /// <summary>解放を付け外しする(最後の 1 人は外さない)。</summary>
     private void ToggleUnlocked(string heroineId)

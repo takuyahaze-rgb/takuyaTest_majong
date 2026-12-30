@@ -19,6 +19,8 @@ public class HeroineAssetsTests
         foreach (var h in HeroineCatalog.All) { data.Add(h.Image); data.Add(h.Icon); }
         foreach (var p in HeroinePictures.Backgrounds) data.Add(p);
         foreach (var p in HeroinePictures.Rewards) data.Add(p);
+        foreach (var p in HeroinePictures.ZundamonRewards) data.Add(p);
+        data.Add(HeroinePictures.ZundamonBackgroundPortrait);
         foreach (var h in HeroineCatalog.All)
         {
             foreach (var p in h.Specials) data.Add(p);
@@ -128,4 +130,21 @@ public class HeroineRewardPickTests
     [Fact]
     public void 思い出の6コマがすべてご褒美に入っている() =>
         Assert.Equal(6, HeroinePictures.Rewards.Count(p => p.Contains("/memories_")));
+
+    [Fact]
+    public void ずんだもんで勝ったときのご褒美はずんだもんの絵だけ()
+    {
+        Assert.All(HeroinePictures.RewardsFor("zundamon"), p => Assert.Contains("zundamon", p));
+        Assert.Equal(HeroinePictures.Rewards, HeroinePictures.RewardsFor("rena"));
+        // 相棒認定の場面の絵(specials/zundamon_3〜7)は、認定の前に見せない
+        Assert.DoesNotContain(HeroinePictures.RewardsFor("zundamon"), p => HeroineCatalog.Find("zundamon")!.ConfessionPictures.Contains(p));
+    }
+
+    [Fact]
+    public void 管理者画面ではずんだもんをいちばん先に並べ_最初から解放しておく()
+    {
+        Assert.Equal("zundamon", HeroineCatalog.AdminOrder[0].Id);
+        Assert.Equal(HeroineCatalog.All.Count, HeroineCatalog.AdminOrder.Count);
+        Assert.Equal(["zundamon", "rena"], HeroineCatalog.DefaultUnlocked);
+    }
 }
