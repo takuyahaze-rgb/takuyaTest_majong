@@ -1490,3 +1490,67 @@ img.tile.river-tile.ron-tile { position: relative; z-index: 3; outline: 0.5cqh s
     from { box-shadow: 0 0 0.6cqh 0.2cqh rgba(255, 48, 48, 0.6); }
     to   { box-shadow: 0 0 2.4cqh 1cqh rgba(255, 48, 48, 1); }
 }
+
+/* ───── 配牌を見せるタイミング: バトルスタート・積み直しの演出の間は手牌を出さず、終わったら配る動きで出す ───── */
+.deal-hidden .my-hand, .deal-hidden .my-melds, .deal-hidden .opp-hand { visibility: hidden; }
+.deal-in .my-hand img.tile { animation: deal-in 0.35s ease-out backwards; }
+.deal-in .my-hand img.tile:nth-child(2n) { animation-delay: 0.04s; }
+.deal-in .my-hand img.tile:nth-child(3n) { animation-delay: 0.08s; }
+.deal-in .opp-hand img.tile { animation: deal-in-fade 0.35s ease-out backwards; }
+@keyframes deal-in {
+    from { opacity: 0; translate: 0 -3cqh; }
+    to   { opacity: 1; translate: 0 0; }
+}
+@keyframes deal-in-fade { from { opacity: 0; } to { opacity: 1; } }
+
+/* ───── リーチで切る牌を選ぶ画面と、リーチ中の待ち牌 ───── */
+.riichi-panel {
+    position: absolute;
+    left: 50cqw;
+    bottom: 26cqh;   /* 手牌(持ち上げた牌を含む)に重ならない位置 */
+    translate: -50% 0;
+    z-index: 5;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1cqh;
+    padding: 1.4cqh 2.4cqh;
+    border-radius: 1.6cqh;
+    background: rgba(20, 20, 30, 0.88);
+    border: 0.3cqh solid #f5d76e;
+    color: #fff;
+    font-weight: bold;
+    font-size: 2.6cqh;
+    box-shadow: 0 0.8cqh 2cqh rgba(0, 0, 0, 0.5);
+    max-width: 90cqw;
+}
+.riichi-panel-head { display: flex; align-items: center; gap: 0.8cqh; }
+.riichi-panel-buttons { display: flex; gap: 1.6cqh; }
+.riichi-panel-buttons button { font-size: 3cqh; padding: 1cqh 2.6cqh; font-weight: bold; border-radius: 1cqh; }
+.stage button.riichi-cancel { background: #d9d4c4; color: #222; }
+
+.wait-tiles { display: flex; align-items: center; gap: 1.4cqh; flex-wrap: wrap; justify-content: center; }
+.wait-item { display: flex; flex-direction: column; align-items: center; gap: 0.3cqh; }
+.wait-item.none { opacity: 0.45; }
+img.tile.wait-tile { width: 5cqh; }
+.wait-left { font-size: 2.2cqh; color: #ffe27a; }
+.wait-item.none .wait-left { color: #ccc; }
+.wait-total { font-size: 2.4cqh; color: #fff; }
+.wait-total.warn { color: #ff9b9b; }
+
+.wait-box {
+    position: absolute;
+    left: 3cqh;
+    bottom: 26cqh;
+    z-index: 4;
+    display: flex;
+    align-items: center;
+    gap: 1.4cqh;
+    padding: 1cqh 1.8cqh;
+    border-radius: 1.4cqh;
+    background: rgba(0, 0, 0, 0.6);
+    border: 0.25cqh solid #f5d76e;
+    color: #fff;
+    font-weight: bold;
+}
+.wait-box-title { font-size: 2.6cqh; color: #f5d76e; writing-mode: vertical-rl; letter-spacing: 0.3em; }

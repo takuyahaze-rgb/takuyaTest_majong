@@ -32,6 +32,9 @@
     [Parameter] public int Honba { get; set; }
     [Parameter] public string DealerName { get; set; } = "";
 
+    /// <summary>演出を出した・消したときに知らせる(出している間は手牌を出さない)。</summary>
+    [Parameter] public EventCallback<bool> ShowingChanged { get; set; }
+
     /// <summary>牌の画像のフォルダ(雀卓ごとの牌の絵柄)。</summary>
     [Parameter] public string? TileFolder { get; set; }
 
@@ -54,6 +57,7 @@
         if (first) return;   // 対局の最初の局(バトルスタートの演出がある)
         showId++;
         showing = true;
+        _ = ShowingChanged.InvokeAsync(true);
         _ = HideLaterAsync();
     }
 
@@ -64,6 +68,7 @@
         try { await Task.Delay(DurationMs, cts.Token); }
         catch (TaskCanceledException) { return; }
         showing = false;
+        await InvokeAsync(() => ShowingChanged.InvokeAsync(false));
         await InvokeAsync(StateHasChanged);
     }
 

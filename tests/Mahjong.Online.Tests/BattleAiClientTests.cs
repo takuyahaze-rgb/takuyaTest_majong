@@ -52,7 +52,7 @@ public class BattleAiClientTests
     [InlineData(4, AiLevel.Defensive)]
     public async Task JSONで受け取った画面からAIが選んだ手で最後まで打てる(int players, AiLevel level)
     {
-        var timing = new BattleTiming { CpuDelayMs = 0, AutoDiscardDelayMs = 0, StartEffectMs = 0, ResultDelayMs = 0, ReadyTimeoutMs = 60_000, TimeLimitGraceMs = 0 };
+        var timing = new BattleTiming { CpuDelayMs = 0, AutoDiscardDelayMs = 0, StartEffectMs = 0, ResultDelayMs = 0, RoundIntroMs = 0, ReadyTimeoutMs = 60_000, TimeLimitGraceMs = 0 };
         for (int seed = 1; seed <= 12; seed++)
         {
             var sender = new AiClientSender(level);

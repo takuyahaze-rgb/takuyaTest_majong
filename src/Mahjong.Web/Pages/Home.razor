@@ -273,7 +273,7 @@ else
             {
                 var p = view.Players[seat];
                 bool active = Play.CurrentSeat == seat && Play.IsRunning && Play.RoundResult is null;
-                <div class="table-layer hand-layer pos-@SeatLayout.Position(seat, n)">
+                <div @key="(seat, dealKey)" class="table-layer hand-layer pos-@SeatLayout.Position(seat, n) @DealClass">
                     <div class="opp-hand">
                         @for (int i = 0; i < p.ClosedTileCount; i++)
                         {
@@ -401,7 +401,7 @@ else
                 {
                     <CountdownBar Deadline="Play.Deadline" Seconds="Play.TimeLimitSeconds" BankMs="Play.BankMs" BankSeconds="Play.BankSeconds" SoundOn="Play.SoundOn" />
                     <div class="ask">
-                        @if (riichiMode) { <span>宣言する牌をタップ</span> }
+                        @if (riichiMode) { <span>リーチの牌を選択中</span> }
                         else if (view.IsRiichi) { <span>リーチ中</span> }
                     </div>
                     <div class="buttons">
@@ -409,13 +409,49 @@ else
                         {
                             <button class="pass@(Adv(TsumogiriAdvised(drawnTile)))" @onclick="() => Discard(drawnTile)">ツモ切り</button>
                         }
-                        @if (turn.CanRiichi)
+                        @if (turn.CanRiichi && !riichiMode)
                         {
-                            <button class="@("riichi-btn" + (riichiMode ? " on" : "") + Adv(RiichiAdvised))" @onclick="ToggleRiichi">@(riichiMode ? "取消" : "リーチ")</button>
+                            <button class="@("riichi-btn" + Adv(RiichiAdvised))" @onclick="ToggleRiichi">リーチ</button>
                         }
                     </div>
                 }
             </div>
+
+            @* ───── リーチで切る牌を選ぶ画面(切れる牌だけ明るく、選んだ牌を切ったときの待ちと残りの枚数を出す) ───── *@
+            @if (riichiMode && turn is not null && call is null)
+            {
+                Tile? riichiTile = selectedId is int sid && view.Closed.Any(t => t.Id == sid) ? view.Closed.First(t => t.Id == sid) : null;
+                <div class="riichi-panel">
+                    @if (riichiTile is Tile rt)
+                    {
+                        var waits = WaitInfo.AfterDiscard(view, rt);
+                        <div class="riichi-panel-head">
+                            <TileImage Tile="rt" CssClass="wait-tile" /> <span>を切ってリーチすると、待ちは</span>
+                        </div>
+                        <WaitTiles Waits="waits" />
+                        <div class="riichi-panel-buttons">
+                            <button class="riichi-btn" @onclick="() => Discard(rt)">この牌でリーチ</button>
+                            <button class="riichi-cancel" @onclick="ToggleRiichi">リーチをやめる</button>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="riichi-panel-head">リーチで切る牌を選んでください(明るい牌だけ切れます)</div>
+                        <div class="riichi-panel-buttons">
+                            <button class="riichi-cancel" @onclick="ToggleRiichi">リーチをやめる</button>
+                        </div>
+                    }
+                </div>
+            }
+
+            @* ───── リーチ中の待ち牌(残りの枚数つき) ───── *@
+            @if (view.IsRiichi && Play.RoundResult is null && !HidingHands && WaitInfo.Current(view) is { Count: > 0 } myWaits)
+            {
+                <div class="wait-box">
+                    <div class="wait-box-title">待ち</div>
+                    <WaitTiles Waits="myWaits" />
+                </div>
+            }
 
             @* ───── 演出(リーチ・鳴き・和了・流局) ───── *@
             <EffectView Effect="Play.Effect" SoundOn="Play.SoundOn" Voice="voice" PlayerCount="n" />
@@ -428,7 +464,8 @@ else
 
             @* ───── 局が変わったときの演出(牌を積み直して「東2局」) ───── *@
             <RoundIntro @key="@(mode == GameMode.Battle ? $"battle{Battle.GameCount}" : $"local{gameNumber}")" Active="@(Play.RoundResult is null && Play.FinalResult is null)" RoundWind="view.RoundWind" RoundNumber="view.RoundNumber"
-                        Honba="view.Honba" DealerName="@DealerName(view)" TileFolder="@GameModes.TileFolder(mode)" />
+                        Honba="view.Honba" DealerName="@DealerName(view)" TileFolder="@GameModes.TileFolder(mode)"
+                        ShowingChanged="OnRoundIntroShowing" />
 
             @if (Play.Error is not null)
             {
@@ -443,7 +480,7 @@ else
                 .OrderBy(t => t.Kind).ThenBy(t => t.IsRed).ToList();
         }
         @* 3 人打ちで北を抜いたときだけ、抜いた北の枚数(--kita)の分も同じ列に入るよう牌の大きさを決める(4 人打ち・北なしは今までどおり) *@
-        <div class="my-area @(n == 3 && view.Players[0].KitaCount > 0 ? "kita-row" : "")" style="@(n == 3 && view.Players[0].KitaCount > 0 ? $"--kita:{view.Players[0].KitaCount}" : null)">
+        <div @key="dealKey" class="my-area @(n == 3 && view.Players[0].KitaCount > 0 ? "kita-row" : "") @DealClass" style="@(n == 3 && view.Players[0].KitaCount > 0 ? $"--kita:{view.Players[0].KitaCount}" : null)">
             <div class="my-hand @(turn is not null ? "my-turn" : "")">
                 @foreach (var t in display)
                 {
@@ -991,6 +1028,57 @@ else
     private bool detailOpen;   // 「詳細設定」を開いているか
     private bool quitConfirmOpen;   // 対戦の「退出」の確認を出しているか
 
+    // ───── 配牌を見せるタイミング ─────
+    // 局の最初は「バトルスタート」、2 局目からは牌を積み直す演出(RoundIntro)が終わってから手牌を出す
+
+    private DateTime hideHandsUntil;   // この時刻まで手牌(自分と他家)を出さない
+    private int lastStartEffectId;     // 手牌を隠した「バトルスタート」の演出
+    private int dealKey;               // 手牌を出し直すたびに増やす(配る動きを最初から再生するため)
+
+    private DateTime dealAnimUntil;    // この時刻まで、配る動きを付ける(ふだんのツモには付けない)
+
+    private bool HidingHands => DateTime.UtcNow < hideHandsUntil;
+
+    private string DealClass => HidingHands ? "deal-hidden" : DateTime.UtcNow < dealAnimUntil ? "deal-in" : "";
+
+    /// <summary>手牌を隠す時間を延ばし、終わったら出す(配る動きを付ける)。</summary>
+    private void HideHandsFor(int ms)
+    {
+        var until = DateTime.UtcNow.AddMilliseconds(ms);
+        if (until <= hideHandsUntil) return;
+        hideHandsUntil = until;
+        _ = RevealHandsLaterAsync(until);
+    }
+
+    private async Task RevealHandsLaterAsync(DateTime until)
+    {
+        await Task.Delay(Math.Max(0, (int)(until - DateTime.UtcNow).TotalMilliseconds) + 20);
+        if (hideHandsUntil != until) return;   // その間にまた延びた
+        dealKey++;
+        dealAnimUntil = DateTime.UtcNow.AddMilliseconds(DealAnimMs);
+        await InvokeAsync(StateHasChanged);
+        await Task.Delay(DealAnimMs + 20);
+        await InvokeAsync(StateHasChanged);   // 配る動きのクラスを外す
+    }
+
+    private const int DealAnimMs = 600;
+
+    private void OnRoundIntroShowing(bool showing)
+    {
+        if (showing) HideHandsFor(RoundIntro.DurationMs);
+    }
+
+    /// <summary>新しい「バトルスタート」が来たら、その演出の間は手牌を出さない。</summary>
+    private void HideHandsForStartEffect()
+    {
+        if (Play.Effect is not { Name: "battle_start" } e || e.Id == lastStartEffectId) return;
+        lastStartEffectId = e.Id;
+        if (e.IsFresh(DateTime.UtcNow)) HideHandsFor(StartEffectHideMs);
+    }
+
+    /// <summary>「バトルスタート」の間、手牌を出さない時間(エンジンが配牌を待つ StartEffectMs と同じ)。</summary>
+    private const int StartEffectHideMs = 1800;
+
     // ───── 和了の勝利演出 ─────
 
     /// <summary>和了の演出中か(局が和了で終わり、結果ダイアログがまだ出ていない)。</summary>
@@ -1185,6 +1273,7 @@ else
             riichiMode = false;
         }
         if (!Play.HasGame) quitConfirmOpen = false;   // 対局が終わったら退出の確認も閉じる(次の対局で出てこないように)
+        HideHandsForStartEffect();
         CheckHeart();
         PlayDiscardSoundIfNeeded();
         AutoPlayIfRequested();

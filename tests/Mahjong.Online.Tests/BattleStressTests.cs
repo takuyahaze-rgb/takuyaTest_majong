@@ -12,7 +12,7 @@ public class BattleStressTests
     [InlineData(4)]
     public async Task 人が北を抜きながら何局も最後まで打てる(int players)
     {
-        var timing = new BattleTiming { CpuDelayMs = 0, AutoDiscardDelayMs = 0, StartEffectMs = 0, ResultDelayMs = 0, ReadyTimeoutMs = 60_000, TimeLimitGraceMs = 0 };
+        var timing = new BattleTiming { CpuDelayMs = 0, AutoDiscardDelayMs = 0, StartEffectMs = 0, ResultDelayMs = 0, RoundIntroMs = 0, ReadyTimeoutMs = 60_000, TimeLimitGraceMs = 0 };
         for (int seed = 1; seed <= 25; seed++)
         {
             var sender = new FakeSender();
@@ -33,7 +33,7 @@ public class BattleStressTests
     [InlineData(4)]
     public async Task 何もしない人が時間切れになり続けても最後まで進む(int players)
     {
-        var timing = new BattleTiming { CpuDelayMs = 0, AutoDiscardDelayMs = 0, StartEffectMs = 0, ResultDelayMs = 0, ReadyTimeoutMs = 50, TimeLimitGraceMs = 0, TimeLimitMsOverride = 5, BankMsOverride = 20 };
+        var timing = new BattleTiming { CpuDelayMs = 0, AutoDiscardDelayMs = 0, StartEffectMs = 0, ResultDelayMs = 0, RoundIntroMs = 0, ReadyTimeoutMs = 50, TimeLimitGraceMs = 0, TimeLimitMsOverride = 5, BankMsOverride = 20 };
         for (int seed = 1; seed <= 4; seed++)
         {
             var sender = new FakeSender();
@@ -55,7 +55,7 @@ public class BattleStressTests
     [InlineData(4)]
     public async Task でたらめな操作をでたらめな時に送り続けても最後まで進む(int players)
     {
-        var timing = new BattleTiming { CpuDelayMs = 0, AutoDiscardDelayMs = 0, StartEffectMs = 0, ResultDelayMs = 0, ReadyTimeoutMs = 60_000, TimeLimitGraceMs = 0 };
+        var timing = new BattleTiming { CpuDelayMs = 0, AutoDiscardDelayMs = 0, StartEffectMs = 0, ResultDelayMs = 0, RoundIntroMs = 0, ReadyTimeoutMs = 60_000, TimeLimitGraceMs = 0 };
         for (int seed = 1; seed <= 8; seed++)
         {
             var sender = new FakeSender();
@@ -103,7 +103,7 @@ public class BattleStressTests
     [InlineData(4)]
     public async Task 切断と再接続をくり返しても最後まで進む(int players)
     {
-        var timing = new BattleTiming { CpuDelayMs = 0, AutoDiscardDelayMs = 0, StartEffectMs = 0, ResultDelayMs = 0, ReadyTimeoutMs = 60_000, TimeLimitGraceMs = 0 };
+        var timing = new BattleTiming { CpuDelayMs = 0, AutoDiscardDelayMs = 0, StartEffectMs = 0, ResultDelayMs = 0, RoundIntroMs = 0, ReadyTimeoutMs = 60_000, TimeLimitGraceMs = 0 };
         for (int seed = 1; seed <= 6; seed++)
         {
             var sender = new FakeSender();

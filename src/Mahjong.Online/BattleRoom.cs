@@ -26,6 +26,12 @@ public sealed class BattleTiming
     /// <summary>和了・流局の演出を見せてから結果を出すまでの時間(和了は勝利演出を見せるため、この 2 倍)。</summary>
     public int ResultDelayMs { get; init; } = 1500;
 
+    /// <summary>
+    /// 次の局へ進むときに、ブラウザが局の演出(牌を積み直して「東2局」。RoundIntro と同じ 1.8 秒)を見せる間、対局を止めておく時間。
+    /// その間は手牌を出さないので、手番の制限時間が減らないよう止めておく。
+    /// </summary>
+    public int RoundIntroMs { get; init; } = 1800;
+
     /// <summary>その局の結果を出すまでの時間(和了は勝利演出のぶん長く待つ)。</summary>
     public int ResultDelayOf(RoundResult result) =>
         result.Type is RoundEndType.Ron or RoundEndType.Tsumo ? ResultDelayMs * 2 : ResultDelayMs;
@@ -485,8 +491,20 @@ public sealed class BattleRoom
             _endOfRoundViews = new PlayerView?[4];
             foreach (var m in _members) m.IsReady = false;
         }
-        Gate.Open();
         Broadcast();
+        // 次の局の演出を見せている間は止めておく(対局が終わっていれば待たない)
+        bool over;
+        lock (_lock) over = _finalResult is not null;
+        if (Timing.RoundIntroMs <= 0 || over) Gate.Open();
+        else _ = OpenGateAfterIntroAsync();
+    }
+
+    private async Task OpenGateAfterIntroAsync()
+    {
+        try { await Task.Delay(Timing.RoundIntroMs, Token); }
+        catch (OperationCanceledException) { return; }
+        lock (_lock) if (_roundResult is not null) return;   // その間にまた局が終わることはないが、念のため
+        Gate.Open();
     }
 
     /// <summary>今の場の状況を、全員分写しておく(エンジンが問い合わせ中・イベント中で、状態が変わらないときに呼ぶ)。</summary>
