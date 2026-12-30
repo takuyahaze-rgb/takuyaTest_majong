@@ -226,6 +226,22 @@ public class BattleRoomTests
     }
 
     [Fact]
+    public async Task 部屋主でない人が続けて対局を始めても_部屋主のシードを使う()
+    {
+        var (room, sender) = NewRoom();
+        sender.AutoPlay.Add("a");
+        sender.AutoPlay.Add("b");
+        room.Join("a", "A");
+        room.Join("b", "B");
+        room.UpdateSettings("a", new BattleSettings(GameLength.Tonpuu, 0));
+        Assert.True(room.Start("a", seed: 42));   // 部屋主の URL のシード
+        await WaitUntilAsync(() => !room.IsPlaying);
+        Assert.True(room.Start("b", seed: null));   // B の URL にはシードが無い
+        Assert.Equal(42, sender.Snapshots["b"].Seed);
+        await WaitUntilAsync(() => !room.IsPlaying);
+    }
+
+    [Fact]
     public async Task 操作しなくても制限時間で自動で打って対局が進む()
     {
         var (room, sender) = NewRoom(new BattleTiming

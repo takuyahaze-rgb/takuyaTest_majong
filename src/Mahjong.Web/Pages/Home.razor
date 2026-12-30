@@ -1613,8 +1613,8 @@ else
             ResetOwnerKeyEntry();   // 次の対局でも、はじめから 7 回タップすれば合言葉を入れ直せるように
             _ = Battle.EndOwnerSessionAsync();
         }
-        // 対戦で続けて対局したときなど、新しい対局が始まったら合言葉の欄の状態を戻す
-        if (Battle.GameCount != ownerKeyGame) { ownerKeyGame = Battle.GameCount; if (ownerKeyOpen) _ = InvokeAsync(StateHasChanged); ResetOwnerKeyEntry(); }
+        // 対戦で続けて対局したときなど、新しい対局が始まったら合言葉の欄の状態と、前の終局で出した「始められませんでした」を戻す
+        if (Battle.GameCount != ownerKeyGame) { ownerKeyGame = Battle.GameCount; if (ownerKeyOpen) _ = InvokeAsync(StateHasChanged); ResetOwnerKeyEntry(); continueError = null; }
     }
 
     public void Dispose()

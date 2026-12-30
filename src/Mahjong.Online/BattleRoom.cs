@@ -133,6 +133,7 @@ public sealed class BattleRoom
     private readonly List<string> _log = new();
     private string[]? _endOfRoundLog;   // 局が終わった時点の出来事(結果を出している間に見せる)
     private int _seed;
+    private int? _hostSeed;   // 部屋主が対局を始めたときに送ったシード(管理者が URL で決めたもの。null はランダム)
     private string? _error;
 
     public BattleRoom(string code, IBattleSender sender, AgentFactory factory, ScoreCalculator? calculator = null, BattleTiming? timing = null)
@@ -274,7 +275,9 @@ public sealed class BattleRoom
                 m.Seat = Enumerable.Range(0, Settings.PlayerCount).First(s => _members.All(x => x.Seat != s));
             IsPlaying = true;
             _cts = new CancellationTokenSource();
-            _seed = seed ?? Random.Shared.Next(1, 1_000_000);
+            // シードは部屋主の URL のもの。部屋主でない人の「続けて対局する」では、部屋主が最後に始めたときのシード(決めていなければランダム)を使う
+            if (IsHostLocked(playerId)) _hostSeed = seed;
+            _seed = _hostSeed ?? Random.Shared.Next(1, 1_000_000);
             _views = new PlayerView?[4];
             _endOfRoundViews = new PlayerView?[4];
             _roundResult = null;
