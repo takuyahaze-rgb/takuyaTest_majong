@@ -24,6 +24,17 @@ string icons = Path.Combine(iconDir, "パステル色の四人のアニメ少女
     ("hiyori", 5, 630),    // 左下: 天野 ひより
     ("miu", 630, 630),     // 右下: 望月 美羽
 ];
+// --icons を付けると、管理者画面などの小さなアイコン(icons/{名前}.png)だけを、分割済みの icon_{名前}.png から作り直す
+if (args.Contains("--icons"))
+{
+    foreach (var (name, _, _) in faces)
+    {
+        using var face = new Bitmap(Path.Combine(iconDir, $"icon_{name}.png"));
+        SaveCircleIcon(face, Path.Combine(dst, "icons", name + ".png"));
+    }
+    return;
+}
+
 using (var sheet = new Bitmap(icons))
 {
     foreach (var (name, x, y) in faces)
@@ -35,8 +46,7 @@ using (var sheet = new Bitmap(icons))
 
         using var face = new Bitmap(split);
         Save(Crop(face, new Rectangle(0, 0, 620, 620), 400, 400), Path.Combine(dst, "girls", name + ".jpg"));
-        // 管理者画面などの小さなアイコン用(表示は 34px。高解像度の画面でもぼやけないよう 96px)
-        Save(Crop(face, new Rectangle(0, 0, 620, 620), 96, 96), Path.Combine(dst, "icons", name + ".jpg"));
+        SaveCircleIcon(face, Path.Combine(dst, "icons", name + ".png"));
     }
 }
 
@@ -168,6 +178,67 @@ static Bitmap Crop(Bitmap img, Rectangle area, int width, int height)
     g.Clear(Color.White);   // 透過部分は白にする(JPEG は透過できない)
     g.DrawImage(img, new Rectangle(0, 0, width, height), area, GraphicsUnit.Pixel);
     return result;
+}
+
+/// <summary>
+/// 管理者画面などの小さなアイコン(128×128 の PNG。表示は 52px で、高解像度の画面でもぼやけないよう大きめ)。
+/// 元の絵は丸の外が白く、丸の縁に色の線があるので、丸の位置と縁の太さを画素から調べ、縁より内側の丸だけを切り抜いて、丸の外は透明にする。
+/// </summary>
+static void SaveCircleIcon(Bitmap face, string path, int size = 128)
+{
+    var (cx, cy, r) = InnerCircle(face);
+    using var square = new Bitmap(size, size, PixelFormat.Format32bppArgb);
+    using (var g = Graphics.FromImage(square))
+    {
+        g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+        g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+        g.DrawImage(face, new Rectangle(0, 0, size, size), new RectangleF(cx - r, cy - r, r * 2, r * 2), GraphicsUnit.Pixel);
+    }
+    using var icon = new Bitmap(size, size, PixelFormat.Format32bppArgb);
+    using (var g = Graphics.FromImage(icon))
+    using (var brush = new TextureBrush(square))
+    {
+        g.Clear(Color.Transparent);
+        g.SmoothingMode = SmoothingMode.AntiAlias;   // 丸の縁をなめらかにする
+        g.FillEllipse(brush, 0, 0, size, size);
+    }
+    Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+    icon.Save(path, ImageFormat.Png);
+    string assetDir = Path.Combine(FindRepoRoot(), "mahjong_heroine_icons");   // 素材フォルダにも同じものを置く
+    Directory.CreateDirectory(assetDir);
+    icon.Save(Path.Combine(assetDir, Path.GetFileName(path)), ImageFormat.Png);
+    Console.WriteLine($"{path} ({new FileInfo(path).Length / 1024}KB。丸の中心 {cx:0},{cy:0} 半径 {r:0})");
+}
+
+/// <summary>
+/// 丸いアイコンの絵から、縁の色の線より内側の丸(中心と半径)を求める。丸は絵の真ん中にある。
+/// 外から中心へ 72 方向に調べ、白い余白が終わるところ(丸の外側)と、縁の線の色が続く長さ(縁の太さ)を調べる
+/// (丸の内側が白っぽい方向があっても、中央値ならずれない)。縁と、縁の内側にある細い白い線・にじみが残らないよう、さらに 6px 内側にする。
+/// </summary>
+static (float Cx, float Cy, float R) InnerCircle(Bitmap img)
+{
+    float cx = (img.Width - 1) / 2f, cy = (img.Height - 1) / 2f;
+    int max = Math.Min(img.Width, img.Height) / 2 - 1;
+    static bool White(Color c) => c.A < 40 || (c.R > 238 && c.G > 238 && c.B > 238);
+    static bool Near(Color a, Color b) => Math.Abs(a.R - b.R) + Math.Abs(a.G - b.G) + Math.Abs(a.B - b.B) < 90;
+    var outers = new List<int>();
+    var rings = new List<int>();
+    for (int k = 0; k < 72; k++)
+    {
+        double a = k * Math.PI * 2 / 72;
+        Color At(int d) => img.GetPixel((int)Math.Round(cx + Math.Cos(a) * d), (int)Math.Round(cy + Math.Sin(a) * d));
+        int d = max;
+        while (d > max / 2 && White(At(d))) d--;   // 外から: 白い余白が終わるところ
+        outers.Add(d);
+        Color ring = At(Math.Max(d - 2, 0));
+        int t = 0;
+        while (t < max / 10 && Near(At(d - t), ring)) t++;   // 縁の線の色が続く長さ
+        rings.Add(t);
+    }
+    outers.Sort();
+    rings.Sort();
+    // 丸の外側は内側寄り 1/4 の値(縁が絵の端で切れている方向があるため)、縁の太さは中央値
+    return (cx, cy, outers[outers.Count / 4] - rings[rings.Count / 2] - 6);
 }
 
 /// <summary>品質 85 の JPEG で保存する。</summary>

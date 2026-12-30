@@ -1200,25 +1200,48 @@ a.admin-nav { color: var(--accent); font-weight: bold; }
 .token-steps { font-size: 0.9rem; line-height: 1.6; padding-left: 1.4em; }
 
 /* ───── URL で決めるヒロインの好感度・告白済み ───── */
-/* 管理者画面・URL 管理画面のヒロインの設定: 女の子ごとのカード(広い画面は 2 列)。見出しの下に、項目名と設定を 1 行ずつ */
-.heroine-url-settings { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px; margin: 8px 0 12px; }
+/* 管理者画面・URL 管理画面のヒロインの設定: 女の子ごとに、その子の色の枠で囲んだカード(広い画面は 2 列)。
+   見出しは色の帯(大きな顔・名前・解放)で、その下の「ハート」「告白」「声」「告白BGM」も 1 つずつ枠で囲む */
+.heroine-url-settings { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 14px; margin: 10px 0 14px; }
 .heroine-url-card {
-    border-radius: 10px;
-    border-left: 5px solid var(--heroine-color);
-    background: rgba(255, 255, 255, 0.06);
-    padding: 8px 10px 10px;
+    border: 2px solid var(--heroine-color);
+    border-radius: 14px;
+    background: rgba(0, 0, 0, 0.22);
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.3);
+    overflow: hidden;
 }
-.huc-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
-.huc-head img { width: 34px; height: 34px; border-radius: 50%; border: 2px solid var(--heroine-color); object-fit: cover; }
-.huc-head .name { font-weight: bold; font-size: 1.05rem; color: var(--heroine-color); flex: 1; }
-.huc-head button.unlock { min-width: 6.5em; }
-.huc-body { display: grid; grid-template-columns: auto 1fr; gap: 6px 10px; align-items: center; }
-.huc-label { font-size: 0.8rem; opacity: 0.75; white-space: nowrap; }
-.huc-field { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; min-width: 0; }
-.huc-field select { font: inherit; font-size: 0.9rem; padding: 3px 6px; border-radius: 6px; max-width: 100%; }
-/* 解放していない子は、見出し以外を薄くする(設定はそのまま残す) */
-.heroine-url-card.locked { background: rgba(255, 255, 255, 0.02); }
-.heroine-url-card.locked .huc-body, .heroine-url-card.locked .huc-head img, .heroine-url-card.locked .huc-head .name { opacity: 0.4; }
+.huc-head {
+    display: flex; align-items: center; gap: 12px;
+    padding: 10px 12px;
+    background: var(--heroine-color);
+    background: linear-gradient(90deg, color-mix(in srgb, var(--heroine-color) 55%, transparent), color-mix(in srgb, var(--heroine-color) 18%, transparent));
+    border-bottom: 2px solid var(--heroine-color);
+}
+.huc-head img {
+    width: 52px; height: 52px; flex: none; border-radius: 50%;
+    border: 3px solid #fff; box-shadow: 0 0 0 2px var(--heroine-color), 0 2px 6px rgba(0, 0, 0, 0.35);
+    background: #fff; object-fit: cover;
+}
+.huc-head .name { flex: 1; min-width: 0; display: flex; flex-direction: column; font-weight: bold; font-size: 1.2rem; color: #fff; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6); line-height: 1.25; }
+.huc-head .locked-note { font-size: 0.75rem; font-weight: normal; opacity: 0.9; }
+.huc-head button.unlock { min-width: 6.5em; flex: none; }
+.huc-body { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px 12px; }
+.huc-row {
+    display: grid; grid-template-columns: 6.4em 1fr; gap: 10px; align-items: center;
+    padding: 8px 10px;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.06);
+}
+.huc-label { font-size: 0.85rem; font-weight: bold; white-space: nowrap; color: #fff; }
+.huc-field { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; min-width: 0; }
+.huc-field select { font: inherit; font-size: 0.95rem; padding: 4px 8px; border-radius: 6px; max-width: 100%; }
+/* 解放していない子は、カードを灰色にして枠を点線にする(設定はそのまま残す。解放ボタンは押せるまま) */
+.heroine-url-card.locked { border-style: dashed; border-color: rgba(255, 255, 255, 0.35); box-shadow: none; background: rgba(0, 0, 0, 0.12); }
+.heroine-url-card.locked .huc-head { background: rgba(255, 255, 255, 0.06); border-bottom-color: rgba(255, 255, 255, 0.2); }
+.heroine-url-card.locked .huc-head img { filter: grayscale(1); opacity: 0.55; box-shadow: none; }
+.heroine-url-card.locked .huc-head .name { opacity: 0.7; }
+.heroine-url-card.locked .huc-body { opacity: 0.4; }
 .link-list details.link-heroines summary { cursor: pointer; font-size: 0.85rem; opacity: 0.9; }
 /* 左上のボタンと題名が重ならないよう、ボタンがあるときは上を空ける */
 .start:has(> button.back-to-modes) { padding-top: 56px; }

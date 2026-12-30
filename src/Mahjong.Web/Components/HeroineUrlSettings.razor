@@ -1,6 +1,6 @@
 @* 発行する URL で、女の子ごとに解放・好感度(ハートの数)・告白済み・声・告白の場面の BGM を決める(管理者画面・URL 管理画面で使う)。
    この URL を開いた人は、どの端末でもこの設定になる。
-   女の子ごとにカードに分け、見出し(顔・名前・解放)の下に「ハート」「告白」「声」「告白BGM」を 1 行ずつ、項目名を付けて並べる。 *@
+   女の子ごとに色の枠のカードに分け、色の帯の見出し(顔・名前・解放)の下に、「ハート」「告白」「声」「告白BGM」をそれぞれ枠で囲んで 1 行ずつ並べる。 *@
 @using Mahjong.Web.Game
 
 <div class="heroine-url-settings">
@@ -12,7 +12,13 @@
         <div class="heroine-url-card @(unlocked ? "" : "locked")" style="--heroine-color:@hh.Color">
             <div class="huc-head">
                 <img src="@hh.Icon" alt="" draggable="false" />
-                <span class="name">@hh.Name</span>
+                <span class="name">
+                    @hh.Name
+                    @if (!unlocked)
+                    {
+                        <small class="locked-note">この URL では遊べません</small>
+                    }
+                </span>
                 @if (OnToggleUnlocked.HasDelegate)
                 {
                     @* 解放(この URL で遊べる子)。最後の 1 人は外せない *@
@@ -23,8 +29,9 @@
                 }
             </div>
             <div class="huc-body">
-                <span class="huc-label">ハート</span>
-                <div class="huc-field">
+                <div class="huc-row">
+                    <span class="huc-label">❤️ ハート</span>
+                    <div class="huc-field">
                     <select value="@(hearts?.ToString() ?? "")" disabled="@Disabled" @onchange="e => OnSetHearts.InvokeAsync((hh.Id, ParseHearts(e.Value)))">
                         <option value="">変えない</option>
                         @for (int i = 0; i <= Heroine.MaxHearts; i++)
@@ -32,20 +39,24 @@
                             <option value="@i">@i 個</option>
                         }
                     </select>
+                    </div>
                 </div>
 
-                <span class="huc-label">告白</span>
-                <div class="huc-field">
+                <div class="huc-row">
+                    <span class="huc-label">💌 告白</span>
+                    <div class="huc-field">
                     <button class="toggle small @(Confessed.Contains(hh.Id) ? "on" : "")" disabled="@Disabled"
-                            @onclick="() => OnToggleConfessed.InvokeAsync(hh.Id)">💌 告白済み</button>
+                            @onclick="() => OnToggleConfessed.InvokeAsync(hh.Id)">@(Confessed.Contains(hh.Id) ? "💌 告白済み" : "告白済みにする")</button>
+                    </div>
                 </div>
 
                 @if (HeroineVoices.SlotsFor(hh.Id) is { Count: > 0 } voices)
                 {
                     @* 声(標準か、オリジナルの声か)。まだ音声を用意していない声は「準備中」で押せない *@
                     HeroineVoice? current = Voices.GetValueOrDefault(hh.Id);
-                    <span class="huc-label">声</span>
-                    <div class="huc-field">
+                    <div class="huc-row">
+                        <span class="huc-label">🎤 声</span>
+                        <div class="huc-field">
                         <button class="toggle small @(current is null ? "on" : "")" disabled="@Disabled"
                                 @onclick="() => OnSetVoice.InvokeAsync((hh.Id, (HeroineVoice?)null))">標準</button>
                         @foreach (var v in voices)
@@ -55,6 +66,7 @@
                                     title="@(vv.Ready ? null : "音声を用意したら選べるようになります")"
                                     @onclick="() => OnSetVoice.InvokeAsync((hh.Id, vv))">@vv.Name@(vv.Ready ? "" : "(準備中)")</button>
                         }
+                        </div>
                     </div>
                 }
 
@@ -64,8 +76,9 @@
                     var currentBgm = Bgms.TryGetValue(hh.Id, out var b) ? b : LoveBgm.Default(hh.Id);
                     bool inFolder = LoveBgm.IsInFolder(hh.Id, currentBgm);
                     bool showAll = bgmShowAll.Contains(hh.Id) || !inFolder;
-                    <span class="huc-label">告白BGM</span>
-                    <div class="huc-field">
+                    <div class="huc-row">
+                        <span class="huc-label">🎵 告白BGM</span>
+                        <div class="huc-field">
                         <select value="@currentBgm.Id" disabled="@Disabled" title="告白の場面で流す BGM(最後まで流れたら最初から繰り返す)"
                                 @onchange="e => OnSetBgm.InvokeAsync((hh.Id, BgmSettings.Find(e.Value?.ToString()) ?? LoveBgm.Default(hh.Id)))">
                             @foreach (var t in LoveBgm.TracksFor(hh.Id, showAll))
@@ -77,6 +90,7 @@
                         {
                             <button class="toggle small more-tracks" disabled="@Disabled" @onclick="() => ToggleBgmShowAll(hh.Id)">@(showAll ? "‹ この子の曲だけ" : "＋ 全曲")</button>
                         }
+                        </div>
                     </div>
                 }
             </div>
