@@ -48,13 +48,13 @@ public class SanmaTests
     }
 
     [Fact]
-    public void ツモ損で北家の分は払われず_本場はロン200点()
+    public void ツモ損で北家の分は払われず_本場はロン300点()
     {
         // 子の満貫ツモ: 親 4000・子 2000 の 2 人分で 6000 点(4 人打ちなら 8000 点)
         var tsumo = ScoreTable.From(5, 30, isTsumo: true, isDealer: false, playerCount: 3);
         Assert.Equal(6000, tsumo.Payment);
-        // 1 本場のロン: 200 点加算。ツモは 1 人 100 点
-        Assert.Equal(8000 + 200, ScoreTable.From(5, 30, isTsumo: false, isDealer: false, honba: 1, playerCount: 3).RonPayment);
+        // 1 本場のロン: 300 点加算(雀魂と同じ)。ツモは 1 人 100 点
+        Assert.Equal(8000 + 300, ScoreTable.From(5, 30, isTsumo: false, isDealer: false, honba: 1, playerCount: 3).RonPayment);
         Assert.Equal(4000 + 100, ScoreTable.From(5, 30, isTsumo: true, isDealer: true, honba: 1, playerCount: 3).TsumoPaymentFromNonDealer);
     }
 
@@ -96,6 +96,23 @@ public class SanmaTests
         Assert.Equal(0, r.Wins[0].Winner);
         Assert.Equal(kita, log.Events.Any(e => e is KitaDeclared { Seat: 1 }));
         Assert.Equal(!kita, r.Wins[0].Score.Yaku.Any(y => y.Name == "一発"));
+    }
+
+    [Fact]
+    public async Task リーチの一発目に抜かれた北をロンすると一発が付く()
+    {
+        // 席1 は 白の暗刻を持った北の単騎待ちで 9p を切ってリーチ。親が次のツモの北を抜いたところを席1 がロン
+        // (北抜きはロンされなかったときに成立するので、一発は消えない)
+        var wall = WallBuilder.Build(["19m258p369s12366z", "555z123p456p789s4z", null], draws: "1p9p2p4z", doraIndicator: "6z");
+        var dealer = new ScriptedAgent(turn: (_, o) => o.CanKita ? TurnAction.Kita() : null);
+        var seat1 = new ScriptedAgent(turn: (_, o) => o.CanRiichi && o.DrawnTile is { Kind: (int)TileKind.P9 } d ? TurnAction.Discard(d, riichi: true) : null);
+        var (r, _, log) = await Play(wall, [dealer, seat1, new TsumogiriAgent(false)]);
+
+        Assert.Contains(log.Events, e => e is RiichiAccepted { Seat: 1 });
+        Assert.Contains(log.Events, e => e is KitaDeclared { Seat: 0 });
+        Assert.Equal(RoundEndType.Ron, r.Type);
+        Assert.Equal((1, (int?)0), (r.Wins[0].Winner, r.Wins[0].Loser));
+        Assert.Contains("一発", r.Wins[0].Score.Yaku.Select(y => y.Name));
     }
 
     [Fact]

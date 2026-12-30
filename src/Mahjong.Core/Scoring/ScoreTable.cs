@@ -7,7 +7,7 @@ namespace Mahjong.Core;
 public static class ScoreTable
 {
     /// <param name="yakumanCount">役満の倍数(0 なら通常役)。</param>
-    /// <param name="playerCount">人数。3 人打ちはツモ損(北家の分は払われない)で、ロンの本場は 1 本 200 点。</param>
+    /// <param name="playerCount">人数。3 人打ちはツモ損(北家の分は払われない)で、ロンの本場は 4 人打ちと同じく 1 本 300 点(雀魂と同じ)。</param>
     public static ScoreResult From(int han, int fu, bool isTsumo, bool isDealer, int honba = 0, int yakumanCount = 0, int playerCount = 4)
     {
         var (basePoints, limitName) = BasePoints(han, fu, yakumanCount);
@@ -15,7 +15,7 @@ public static class ScoreTable
         int ron = 0, fromDealer = 0, fromNonDealer = 0, total;
         if (!isTsumo)
         {
-            ron = RoundUp100(basePoints * (isDealer ? 6 : 4)) + 100 * (playerCount - 1) * honba;
+            ron = RoundUp100(basePoints * (isDealer ? 6 : 4)) + 300 * honba;   // 3 人打ちも 1 本場 300 点(雀魂と同じ)
             total = ron;
         }
         else if (isDealer)

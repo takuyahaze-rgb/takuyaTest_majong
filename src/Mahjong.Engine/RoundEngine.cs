@@ -82,14 +82,20 @@ public sealed class RoundEngine
                     // 抜いた北はロンできる(役があれば。槍槓は付かない)
                     var robbed = await CollectCallsAsync(seat, north, isChankan: false, isKita: true);
                     if (robbed.Rons.Count > 0) return ResolveRons(robbed.Rons, seat, north, isChankan: false);
+                    foreach (var x in _s.Players) x.IsIppatsu = false;   // ロンされなければ北抜きが成立し、全員の一発が消える(抜いた北のロンには一発が付く)
                     draw = DrawKind.Rinshan;
                     continue;
                 }
 
                 case TurnActionType.Ankan:
-                    DoAnkan(seat, action.Kind);
+                {
+                    var kanTile = DoAnkan(seat, action.Kind);
+                    // 暗槓は国士無双だけが槍槓でロンできる
+                    var robbedAnkan = await CollectCallsAsync(seat, kanTile, isChankan: true, isAnkan: true);
+                    if (robbedAnkan.Rons.Count > 0) return ResolveRons(robbedAnkan.Rons, seat, kanTile, isChankan: true);
                     draw = DrawKind.Rinshan;
                     continue;
+                }
 
                 case TurnActionType.Kakan:
                 {
@@ -266,7 +272,7 @@ public sealed class RoundEngine
     private static IEnumerable<Tile> DistinctByKind(IEnumerable<Tile> tiles) =>
         tiles.GroupBy(t => (t.Kind, t.IsRed)).Select(g => g.First());
 
-    private CallOptions BuildCallOptions(int seat, int fromSeat, Tile tile, bool isChankan, IReadOnlyList<int> waits, bool isKita = false)
+    private CallOptions BuildCallOptions(int seat, int fromSeat, Tile tile, bool isChankan, IReadOnlyList<int> waits, bool isKita = false, bool kokushiOnly = false)
     {
         var p = _s.Players[seat];
 
@@ -279,7 +285,7 @@ public sealed class RoundEngine
                 IsLastTile = !isChankan && _s.Wall.Remaining == 0,
             };
             var score = _calc.Calculate(ctx);
-            if (score.IsValid) ronScore = score;
+            if (score.IsValid && (!kokushiOnly || score.Yaku.Any(y => y.Name == "国士無双"))) ronScore = score;
         }
 
         bool canPon = false, canKan = false;
@@ -363,7 +369,7 @@ public sealed class RoundEngine
     /// 他家全員に問い合わせ、ロン > ポン・大明槓 > チー の順で採用する。
     /// 和了牌を見逃した席は同巡内フリテン(リーチ中なら永続フリテン)にする。
     /// </summary>
-    private async Task<CallResult> CollectCallsAsync(int fromSeat, Tile tile, bool isChankan, bool isKita = false)
+    private async Task<CallResult> CollectCallsAsync(int fromSeat, Tile tile, bool isChankan, bool isKita = false, bool isAnkan = false)
     {
         var rons = new List<int>();
         (int, CallDecision)? ponKan = null, chi = null;
@@ -373,7 +379,7 @@ public sealed class RoundEngine
             int seat = (fromSeat + i) % _s.PlayerCount;
             var p = _s.Players[seat];
             var waits = Waits.Calculate(p.Hand);
-            var options = BuildCallOptions(seat, fromSeat, tile, isChankan, waits, isKita);
+            var options = BuildCallOptions(seat, fromSeat, tile, isChankan, waits, isKita, kokushiOnly: isAnkan);
 
             var decision = CallDecision.Pass;
             if (options.HasAny)
@@ -389,8 +395,8 @@ public sealed class RoundEngine
                 case CallType.Chi: chi = (seat, decision); break;
             }
 
-            // 見逃し → フリテン
-            if (decision.Type != CallType.Ron && waits.Contains(tile.Kind))
+            // 見逃し → フリテン(暗槓は国士無双でなければロンできないので、見逃しにならない)
+            if (decision.Type != CallType.Ron && waits.Contains(tile.Kind) && (!isAnkan || options.CanRon))
             {
                 p.IsTemporaryFuriten = true;
                 if (p.IsRiichi) p.IsRiichiFuriten = true;
@@ -454,7 +460,7 @@ public sealed class RoundEngine
         return set;
     }
 
-    private void DoAnkan(int seat, int kind)
+    private Tile DoAnkan(int seat, int kind)
     {
         var p = _s.Players[seat];
         var tiles = p.Hand.Closed.Where(t => t.Kind == kind).ToList();
@@ -465,6 +471,7 @@ public sealed class RoundEngine
         BreakIppatsuAndFirstTurn();
         _hub.Publish(new MeldDeclared(seat, meld));
         RevealKanDora();
+        return tiles[0];
     }
 
     private Tile DoKakan(int seat, int kind)
@@ -481,7 +488,7 @@ public sealed class RoundEngine
         return tile;
     }
 
-    /// <summary>北を 1 枚抜いて脇に置く(ツモった北があればそれを優先)。全員の一発が消える(雀魂と同じ)。</summary>
+    /// <summary>北を 1 枚抜いて脇に置く(ツモった北があればそれを優先)。ロンされなければ全員の一発が消える(雀魂と同じ)。</summary>
     private Tile DoKita(int seat)
     {
         var p = _s.Players[seat];
@@ -489,7 +496,6 @@ public sealed class RoundEngine
         p.Hand.Closed.Remove(north);
         p.Kita.Add(north);
         p.DrawnTile = null;
-        foreach (var x in _s.Players) x.IsIppatsu = false;
         _hub.Publish(new KitaDeclared(seat, north));
         return north;
     }

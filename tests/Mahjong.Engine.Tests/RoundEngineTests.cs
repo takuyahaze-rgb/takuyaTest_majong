@@ -262,6 +262,23 @@ public class RoundEngineTests
     }
 
     [Fact]
+    public async Task 暗槓は国士無双だけが槍槓でロンできる()
+    {
+        // 親が 1m を暗槓。席1 は 1m 待ちの国士無双でロンできる。席2 も 1m 待ち(1m-4m)だが、国士無双でないので聞かれない
+        var wall = WallBuilder.Build(["1111m258p369s123z", "9m19p19s12345677z", Tenpai14m, null], draws: "4z");
+        var agents = Tsumogiri();
+        agents[0] = new ScriptedAgent(turn: (_, o) => o.AnkanKinds.Contains((int)TileKind.M1) ? TurnAction.Ankan((int)TileKind.M1) : null);
+        var askedSeat2 = new List<CallOptions>();
+        agents[2] = new ScriptedAgent(call: (_, o) => { askedSeat2.Add(o); return CallDecision.Pass; });
+        var (r, _, _) = await Play(wall, agents);
+
+        Assert.Empty(askedSeat2);
+        Assert.Equal(RoundEndType.Ron, r.Type);
+        Assert.Equal((1, (int?)0), (r.Wins[0].Winner, r.Wins[0].Loser));
+        Assert.Contains("国士無双", r.Wins[0].Score.Yaku.Select(y => y.Name));
+    }
+
+    [Fact]
     public async Task 他家のツモ牌と配牌は伏せて通知される()
     {
         var wall = WallBuilder.Build([Noten, Noten, Noten, Noten]);

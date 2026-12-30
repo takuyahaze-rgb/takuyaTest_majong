@@ -31,8 +31,8 @@ public sealed record RuleSet
         ? this with { PlayerCount = 3, StartingPoints = Sanma.StartingPoints, ReturnPoints = Sanma.ReturnPoints }
         : this with { PlayerCount = 4, StartingPoints = Default.StartingPoints, ReturnPoints = Default.ReturnPoints };
 
-    /// <summary>1 本場あたりのロンの加算(4 人打ちは 300 点、3 人打ちは 200 点)。</summary>
-    public int HonbaRonPoints => 100 * (PlayerCount - 1);
+    /// <summary>1 本場あたりのロンの加算(3 人打ちも 300 点。雀魂と同じ)。</summary>
+    public int HonbaRonPoints => 300;
 
     /// <summary>流局時の不聴罰符の合計(4 人打ちは 3000 点、3 人打ちは 2000 点)。</summary>
     public int NotenPenalty => 1000 * (PlayerCount - 1);
