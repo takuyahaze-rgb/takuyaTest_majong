@@ -1727,3 +1727,8 @@ img.tile.wait-tile { width: 5cqh; }
 .owner-key-form input { font: inherit; padding: 6px 10px; border-radius: 8px; min-width: 12em; }
 .dialog.credits .owner-key-form { margin: 6px 0 10px; }
 .owner-key-result { font-size: 1.3rem; font-weight: bold; }
+/* iPhone の Safari は、ボタンでない文字をタップしてもタップを伝えないことがあるので、タッチの端末でだけ見出しを押せるものとして扱う
+   (マウスの PC では見た目を変えず、入口があることが分からないようにする)。すばやく続けてタップしても拡大しないようにする */
+@media (hover: none) {
+    .dialog.credits h2 { cursor: pointer; touch-action: manipulation; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+}
