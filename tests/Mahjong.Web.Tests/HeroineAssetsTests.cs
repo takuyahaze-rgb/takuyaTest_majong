@@ -64,7 +64,7 @@ public class HeroineAssetsTests
     {
         var rena = HeroineCatalog.All.Single(h => h.Id == "rena");
         Assert.Equal(
-            ["rena_14", "rena_15", "rena_15", "rena_16", "rena_17", "rena_18"],
+            ["rena_14", "rena_8", "rena_15", "rena_16", "rena_17", "rena_18"],
             Enumerable.Range(0, rena.ConfessionSceneCount).Select(i => Path.GetFileNameWithoutExtension(rena.ConfessionPicture(i))));
         Assert.Equal(18, rena.SpecialCount);   // アルバムには 8〜18 も入る
     }

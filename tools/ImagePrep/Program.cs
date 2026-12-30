@@ -100,7 +100,7 @@ foreach (int n in Enumerable.Range(8, 11))
 // 場面ごとにどの番号を出すかは Heroine.ConfessionSceneNumbers で決める
 (string Name, int[] Numbers)[] confessionScenes =
 [
-    ("rena", [14, 15, 16, 17, 18]),
+    ("rena", [8, 14, 15, 16, 17, 18]),
 ];
 foreach (var (name, numbers) in confessionScenes)
 {
