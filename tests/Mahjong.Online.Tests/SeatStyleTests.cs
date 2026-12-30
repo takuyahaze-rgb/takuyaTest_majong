@@ -1,0 +1,41 @@
+using Mahjong.AI;
+
+namespace Mahjong.Online.Tests;
+
+/// <summary>管理者が決める席の見た目と声(SeatStyle)を、部屋の全員に席を回して送る。</summary>
+public class SeatStyleTests
+{
+    [Fact]
+    public void IDに使えない文字や長すぎる値は捨て_何も残らなければnull()
+    {
+        Assert.Equal(new SeatStyle("rena", null, "zundamon"), new SeatStyle("rena", "<script>", "zundamon").Normalize());
+        Assert.Null(new SeatStyle("", new string('a', 25), "Rena").Normalize());
+        Assert.Null(new SeatStyle().Normalize());
+    }
+
+    [Fact]
+    public async Task 決めた人の席に入り_受け取る人ごとに席を回して送る()
+    {
+        var sender = new FakeSender();
+        var room = new BattleRoom("1234", sender, new AgentFactory(), timing: new BattleTiming { CpuDelayMs = 1000, StartEffectMs = 0, ReadyTimeoutMs = 60_000 });
+        sender.Room = room;
+        room.Join("a", "A");
+        room.Join("b", "B");
+        room.SetStyle("a", new SeatStyle("rena", "standard"));
+        Assert.True(room.Start("a", 5));
+        try
+        {
+            var forB = room.SnapshotFor("b")!;
+            Assert.Equal([null, null, null, new SeatStyle("rena", "standard")], forB.SeatStyles);   // B から見ると A は席 3
+            Assert.Equal(new SeatStyle("rena", "standard"), room.SnapshotFor("a")!.SeatStyles[0]);
+
+            room.SetStyle("a", null);   // 取り消すと消える
+            Assert.All(room.SnapshotFor("b")!.SeatStyles, s => Assert.Null(s));
+        }
+        finally
+        {
+            room.Close();
+        }
+        await Task.CompletedTask;
+    }
+}

@@ -21,6 +21,12 @@ public sealed class BattleClient(IKeyValueStorage storage) : IGameSession, IAsyn
     private const string RoomKey = "mahjong.battle.room";
     private const string AiSupportKey = "mahjong.battle.aiSupport";
 
+    /// <summary>管理者の合言葉を保存しておく名前(管理者画面で入れる。この端末にだけ置く)。</summary>
+    public const string OwnerKeyName = "mahjong.battle.ownerKey";
+
+    /// <summary>管理者が決めた自分の席の見た目と声を保存しておく名前。</summary>
+    public const string OwnerStyleName = "mahjong.battle.ownerStyle";
+
     private HubConnection? _hub;
     private BattleSnapshot? _snapshot;
     private bool _showGame;        // 対局画面を出すか(終局のあと「待機画面へ」で false)
@@ -69,6 +75,7 @@ public sealed class BattleClient(IKeyValueStorage storage) : IGameSession, IAsyn
         }
         Name = await storage.GetAsync(NameKey) ?? "";
         AiSupport = await storage.GetAsync(AiSupportKey) == "1";
+        OwnerStyle = OwnerStyle.Parse(await storage.GetAsync(OwnerStyleName));
     }
 
     /// <summary>前に入っていた部屋の番号(読み込み直したときに戻るため)。</summary>
@@ -198,6 +205,7 @@ public sealed class BattleClient(IKeyValueStorage storage) : IGameSession, IAsyn
         OnRoom(result.Room);
         await storage.SetAsync(RoomKey, result.Room.Code);
         if (result.Room.Seats.FirstOrDefault(s => s.Seat == result.Room.YourSeat)?.AiSupport != AiSupport) await SetAiSupportAsync(AiSupport);
+        await VerifyOwnerAsync();
         return true;
     }
 
@@ -224,6 +232,43 @@ public sealed class BattleClient(IKeyValueStorage storage) : IGameSession, IAsyn
         Notify();
         if (Room is not null) await TrySendAsync(h => h.InvokeAsync(BattleHubNames.SetAiSupport, on));
     }
+
+    /// <summary>サーバーが合言葉を確かめた管理者か(対局画面の「詳細設定」に、管理者だけの設定を出す)。</summary>
+    public bool IsOwner { get; private set; }
+
+    /// <summary>管理者が決めた自分の席の見た目と声。</summary>
+    public OwnerStyle OwnerStyle { get; private set; } = OwnerStyle.None;
+
+    /// <summary>
+    /// この端末に合言葉があれば、サーバーに確かめてもらう(部屋に入るたび。つなぎ直したときも)。
+    /// 合っていれば管理者になり、「みんなにも」を選んでいれば、自分の席の見た目と声も部屋の全員に送ってもらう。
+    /// </summary>
+    public async Task VerifyOwnerAsync()
+    {
+        string? key = await storage.GetAsync(OwnerKeyName);
+        bool owner = false;
+        if (!string.IsNullOrWhiteSpace(key) && _hub is not null)
+        {
+            try { owner = await _hub.InvokeAsync<bool>(BattleHubNames.SetSeatStyle, key, OwnerStyle.Shared); }
+            catch (Exception) { owner = IsOwner; }   // 送れなかったら今のまま(つなぎ直したときにもう一度確かめる)
+        }
+        if (owner == IsOwner) return;
+        IsOwner = owner;
+        Notify();
+    }
+
+    /// <summary>管理者が自分の席の見た目と声を変えた(この端末に保存し、「みんなにも」ならサーバーにも送る。「自分だけ」に戻したら取り消す)。</summary>
+    public async Task SetOwnerStyleAsync(OwnerStyle style)
+    {
+        OwnerStyle = style;
+        await storage.SetAsync(OwnerStyleName, style.Format());
+        Notify();
+        if (IsOwner && Room is not null && await storage.GetAsync(OwnerKeyName) is { } key)
+            await TrySendAsync(h => h.InvokeAsync<bool>(BattleHubNames.SetSeatStyle, key, style.Shared));
+    }
+
+    /// <summary>席 0〜3 の見た目と声(席 0 が自分。管理者が「みんなにも」を選んだ席だけ)。</summary>
+    public IReadOnlyList<SeatStyle?> SeatStyles => _snapshot?.SeatStyles ?? [];
 
     /// <summary>対局を始める(部屋主だけ)。<paramref name="seed"/> は管理者が URL で決めたシード(null ならランダム)。</summary>
     public async Task<bool> StartGameAsync(int? seed = null) => _hub is not null && await _hub.InvokeAsync<bool>(BattleHubNames.StartGame, seed);

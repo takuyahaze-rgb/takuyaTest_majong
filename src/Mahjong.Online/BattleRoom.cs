@@ -83,6 +83,9 @@ public sealed class BattleMember(string playerId, string name, int seat)
     /// <summary>AI サポートを使うか。</summary>
     public bool AiSupport { get; set; }
 
+    /// <summary>管理者が「みんなにも」を選んだ見た目と声(管理者でなければ、選んでいなければ null)。</summary>
+    public SeatStyle? Style { get; set; }
+
     internal RemotePlayerAgent? Agent { get; set; }
 }
 
@@ -334,6 +337,21 @@ public sealed class BattleRoom
         Broadcast();
     }
 
+    /// <summary>
+    /// 席の見た目と声を決める(管理者だけ。合言葉はハブで確かめてから呼ぶ)。null で取り消す。対局中でも変えられ、全員の画面に送る。
+    /// </summary>
+    public void SetStyle(string playerId, SeatStyle? style)
+    {
+        lock (_lock)
+        {
+            Touch();
+            var m = _members.FirstOrDefault(x => x.PlayerId == playerId);
+            if (m is null) return;
+            m.Style = style?.Normalize();
+        }
+        Broadcast();
+    }
+
     /// <summary>局の結果で「次へ」を押した。全員が押したら次の局へ進む。</summary>
     public void Ready(string playerId)
     {
@@ -582,6 +600,7 @@ public sealed class BattleRoom
             AiSupport = m.AiSupport,
             CurrentSeat = rot.Rel(_currentSeat),
             SeatNames = rot.List(_seatNames),
+            SeatStyles = rot.List(SeatStylesLocked()),
             RoundResult = _roundResult is null ? null : rot.Result(_roundResult),
             IsResultReady = _resultReady,
             ScoresBeforeRound = rot.List(_scoresBeforeRound),
@@ -597,6 +616,13 @@ public sealed class BattleRoom
     }
 
     // ───── 補助 ─────
+
+    /// <summary>席の順の見た目と声(部屋を出た人・CPU の席は null)。</summary>
+    private SeatStyle?[] SeatStylesLocked()
+    {
+        int count = _engine?.State.PlayerCount ?? Settings.PlayerCount;
+        return Enumerable.Range(0, count).Select(s => _members.FirstOrDefault(m => m.Seat == s && !m.HasLeft)?.Style).ToArray();
+    }
 
     private RemotePlayerAgent? AgentOf(string playerId)
     {

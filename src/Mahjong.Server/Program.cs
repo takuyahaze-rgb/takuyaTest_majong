@@ -20,6 +20,8 @@ builder.Services.AddSignalR();
 builder.Services.AddSingleton<AgentFactory>();
 builder.Services.AddSingleton(_ => new ScoreCalculator(StandardYaku.Create()));
 builder.Services.AddSingleton(new BattleTiming());   // 打牌の間・演出の時間など(テストでは短くする)
+// 管理者の合言葉(Render の環境変数 MAHJONG_OWNER_KEY。無ければ誰も管理者にならない)
+builder.Services.AddSingleton(new OwnerKey(Environment.GetEnvironmentVariable(OwnerKey.EnvironmentName) ?? builder.Configuration["OwnerKey"]));
 builder.Services.AddSingleton<RoomRegistry>();
 builder.Services.AddHostedService<RoomCleaner>();
 

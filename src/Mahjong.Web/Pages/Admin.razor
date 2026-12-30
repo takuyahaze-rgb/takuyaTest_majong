@@ -286,10 +286,43 @@
             }
         </ul>
     </section>
+
+    @* 対戦モードの管理者の合言葉(この端末にだけ保存する。対戦サーバーの環境変数 MAHJONG_OWNER_KEY と同じものを入れると、
+       対戦の対局画面の「詳細設定」に、自分の席のアイコン・声を変える設定が出る)。目立たないよう、ふだんは閉じておく *@
+    <section class="mode-card admin-extra">
+        <details class="owner-key">
+            <summary><h2>この端末の合言葉</h2></summary>
+            <p class="help">@(hasOwnerKey ? "この端末には合言葉が入っています。" : "この端末には合言葉が入っていません。")</p>
+            <form class="owner-key-form" @onsubmit="SaveOwnerKeyAsync" @onsubmit:preventDefault>
+                <input type="password" name="password" autocomplete="current-password" placeholder="合言葉" @bind="ownerKeyInput" @bind:event="oninput" />
+                <button type="submit" disabled="@string.IsNullOrWhiteSpace(ownerKeyInput)">入れる</button>
+                @if (hasOwnerKey)
+                {
+                    <button type="button" @onclick="ClearOwnerKeyAsync">消す</button>
+                }
+            </form>
+        </details>
+    </section>
 </div>
 
 @code {
     private bool copied;
+    private bool hasOwnerKey;      // この端末に対戦の管理者の合言葉が入っているか(中身は画面に出さない)
+    private string ownerKeyInput = "";
+
+    private async Task SaveOwnerKeyAsync()
+    {
+        if (string.IsNullOrWhiteSpace(ownerKeyInput)) return;
+        await Storage.SetAsync(BattleClient.OwnerKeyName, ownerKeyInput.Trim());
+        ownerKeyInput = "";
+        hasOwnerKey = true;
+    }
+
+    private async Task ClearOwnerKeyAsync()
+    {
+        await Storage.RemoveAsync(BattleClient.OwnerKeyName);
+        hasOwnerKey = false;
+    }
     private bool resetDone;
 
     // URL を送られた人が遊べるモード(最初は 3 つすべて)
@@ -475,6 +508,7 @@ TableStyle t)
 
     protected override async Task OnInitializedAsync()
     {
+        hasOwnerKey = !string.IsNullOrWhiteSpace(await Storage.GetAsync(BattleClient.OwnerKeyName));
         await Affection.LoadAsync();
         await Repo.LoadAsync();
         await Memos.LoadAsync();

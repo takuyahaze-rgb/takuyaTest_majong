@@ -17,6 +17,8 @@ public class BattleServerTests : IClassFixture<BattleServerTests.Server>
 {
     public sealed class Server : WebApplicationFactory<Program>
     {
+        public const string OwnerKeyForTest = "テスト用の合言葉";
+
         protected override void ConfigureWebHost(Microsoft.AspNetCore.Hosting.IWebHostBuilder builder) =>
             builder.ConfigureServices(services =>
             {
@@ -24,6 +26,7 @@ public class BattleServerTests : IClassFixture<BattleServerTests.Server>
                 {
                     CpuDelayMs = 0, AutoDiscardDelayMs = 0, StartEffectMs = 0, ResultDelayMs = 0, WinResultDelayMs = 0, RoundIntroMs = 0, ReadyTimeoutMs = 60_000,
                 });
+                services.AddSingleton(new OwnerKey(OwnerKeyForTest));   // 管理者の合言葉(本番は Render の環境変数)
             });
     }
 
@@ -127,6 +130,41 @@ public class BattleServerTests : IClassFixture<BattleServerTests.Server>
 
         await a.LeaveRoomAsync();
         await WaitUntilAsync(() => b.Room is { IsHost: true }, 10_000);   // 部屋主が出たら次の人に移る
+    }
+
+    [Fact]
+    public async Task 合言葉が合う人だけが管理者になり_みんなにもを選ぶと相手の画面にも自分の席のアイコンと声が届く()
+    {
+        var ownerStorage = new MemoryStorage();
+        await ownerStorage.SetAsync(BattleClient.OwnerKeyName, Server.OwnerKeyForTest);
+        var guestStorage = new MemoryStorage();
+        await guestStorage.SetAsync(BattleClient.OwnerKeyName, "ちがう合言葉");
+        var a = await ConnectAsync("A", ownerStorage);
+        var b = await ConnectAsync("B", guestStorage);
+
+        Assert.True(await a.CreateRoomAsync());
+        Assert.True(await b.JoinAsync(a.Room!.Code));
+        Assert.True(a.IsOwner);
+        Assert.False(b.IsOwner);   // 合言葉が違えば管理者にならない
+
+        await a.SetOwnerStyleAsync(new OwnerStyle("rena", "standard", null, Share: true));
+        await b.SetOwnerStyleAsync(new OwnerStyle("miu", "standard", null, Share: true));   // 管理者でない人は送っても届かない
+        AutoPlay(a);
+        AutoPlay(b);
+        Assert.True(await a.StartGameAsync(seed: 5));
+
+        // B の画面では A は席 3(左)。A の決めたアイコンと声が届き、B の席には何も無い
+        await WaitUntilAsync(() => b.SeatStyles.Count == 4 && b.SeatStyles[3] is not null, 20_000);
+        Assert.Equal(new SeatStyle("rena", "standard"), b.SeatStyles[3]);
+        Assert.Null(b.SeatStyles[0]);
+        Assert.Null(a.SeatStyles[1]);
+
+        // 「自分だけ」に戻すと、相手の画面からは消える
+        await a.SetOwnerStyleAsync(a.OwnerStyle with { Share = false });
+        await WaitUntilAsync(() => b.SeatStyles.Count == 4 && b.SeatStyles[3] is null, 20_000);
+
+        await a.LeaveRoomAsync();
+        await b.LeaveRoomAsync();
     }
 
     [Fact]

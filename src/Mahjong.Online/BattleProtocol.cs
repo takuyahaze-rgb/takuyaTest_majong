@@ -68,6 +68,21 @@ public sealed record RoomState(string Code, IReadOnlyList<SeatInfo> Seats, Battl
     public long Version { get; init; }
 }
 
+/// <summary>
+/// 管理者だけが決められる、席ごとの見た目と声(席の近くに出すヒロインのアイコン、その人の鳴き・和了の掛け声と役の読み上げの声)。
+/// 管理者が「みんなにも」を選んだときだけサーバーが預かり、部屋の全員の画面に送る。ID は Mahjong.Web の HeroineCatalog・VoiceSettings のもの(null は「いつもの」)。
+/// </summary>
+public sealed record SeatStyle(string? HeroineId = null, string? Voice = null, string? YakuVoice = null)
+{
+    /// <summary>ID に使える文字(英小文字・数字・_、24 文字まで)だけを残す。何も残らなければ null。</summary>
+    public SeatStyle? Normalize()
+    {
+        static string? Id(string? s) => s is { Length: > 0 and <= 24 } && s.All(c => c is (>= 'a' and <= 'z') or (>= '0' and <= '9') or '_') ? s : null;
+        var n = new SeatStyle(Id(HeroineId), Id(Voice), Id(YakuVoice));
+        return n.HeroineId is null && n.Voice is null && n.YakuVoice is null ? null : n;
+    }
+}
+
 /// <summary>演出 1 回分(Mahjong.Web の EffectInfo と同じ意味)。</summary>
 public sealed record BattleEffect(int Id, string Name, int Seat, bool IsBig);
 
@@ -113,6 +128,9 @@ public sealed record BattleSnapshot
     /// <summary>席 0〜3 の名前(席 0 が自分。3 人打ちは 3 人分)。</summary>
     public IReadOnlyList<string> SeatNames { get; init; } = [];
 
+    /// <summary>席 0〜3 の見た目と声(席 0 が自分。管理者が「みんなにも」を選んだ席だけ入り、ほかは null)。</summary>
+    public IReadOnlyList<SeatStyle?> SeatStyles { get; init; } = [];
+
     public RoundResult? RoundResult { get; init; }
 
     /// <summary>和了・流局の演出が終わり、結果を出してよいか。</summary>
@@ -152,6 +170,7 @@ public static class BattleHubNames
     public const string Ready = nameof(Ready);
     public const string LeaveRoom = nameof(LeaveRoom);
     public const string SetAiSupport = nameof(SetAiSupport);
+    public const string SetSeatStyle = nameof(SetSeatStyle);
 
     // サーバー → ブラウザ
     public const string RoomUpdated = nameof(RoomUpdated);

@@ -242,6 +242,43 @@ else
                         <button class="toggle @(fullscreenOn ? "on" : "")" @onclick="() => SetFullscreenAsync(true)">ON</button>
                         <button class="toggle @(!fullscreenOn ? "on" : "")" @onclick="() => SetFullscreenAsync(false)">OFF</button>
                     </div>
+                    @if (mode == GameMode.Battle && Battle.IsOwner)
+                    {
+                        @* 管理者だけ(サーバーが合言葉を確かめた人)。自分の席の近くのアイコンと、自分の鳴き・和了の声を決め、対戦相手の画面にも出すかを選ぶ *@
+                        var os = Battle.OwnerStyle;
+                        <div class="detail-row owner-row">
+                            <span class="detail-label">アイコン<small>自分の席の近く</small></span>
+                            <button class="toggle @(os.HeroineId is null ? "on" : "")" @onclick="() => Battle.SetOwnerStyleAsync(os with { HeroineId = null })">なし</button>
+                            @foreach (var h in HeroineCatalog.All)
+                            {
+                                var hh = h;   // ラムダ式で使うため写しておく
+                                <button class="toggle owner-icon @(os.HeroineId == hh.Id ? "on" : "")" title="@hh.Name" @onclick="() => Battle.SetOwnerStyleAsync(os with { HeroineId = hh.Id })"><img src="@hh.Icon" alt="@hh.Name" draggable="false" /></button>
+                            }
+                        </div>
+                        <div class="detail-row owner-row">
+                            <span class="detail-label">掛け声<small>自分のポン・ロンなど</small></span>
+                            <button class="toggle @(os.Voice is null ? "on" : "")" @onclick="() => Battle.SetOwnerStyleAsync(os with { Voice = null })">いつもの</button>
+                            @foreach (var v in VoiceSettings.All)
+                            {
+                                var vv = v;
+                                <button class="toggle @(os.Voice == vv.Id ? "on" : "")" @onclick="() => Battle.SetOwnerStyleAsync(os with { Voice = vv.Id })">@vv.Name</button>
+                            }
+                        </div>
+                        <div class="detail-row owner-row">
+                            <span class="detail-label">役の声<small>自分の和了</small></span>
+                            <button class="toggle @(os.YakuVoice is null ? "on" : "")" @onclick="() => Battle.SetOwnerStyleAsync(os with { YakuVoice = null })">いつもの</button>
+                            @foreach (var v in VoiceSettings.All)
+                            {
+                                var vv = v;
+                                <button class="toggle @(os.YakuVoice == vv.Id ? "on" : "")" @onclick="() => Battle.SetOwnerStyleAsync(os with { YakuVoice = vv.Id })">@vv.Name</button>
+                            }
+                        </div>
+                        <div class="detail-row owner-row">
+                            <span class="detail-label">反映<small>アイコンと声</small></span>
+                            <button class="toggle @(!os.Share ? "on" : "")" @onclick="() => Battle.SetOwnerStyleAsync(os with { Share = false })">自分だけ</button>
+                            <button class="toggle @(os.Share ? "on" : "")" @onclick="() => Battle.SetOwnerStyleAsync(os with { Share = true })">みんなにも</button>
+                        </div>
+                    }
                     <button class="detail-close" @onclick="() => detailOpen = false">閉じる</button>
                 </div>
             }
@@ -290,6 +327,15 @@ else
                         <span class="opp-plate-level">Lv@((int)cpuLevels[seat - 1])</span>
                     }
                 </div>
+            }
+
+            @* ───── 席の近くのヒロインのアイコン(対戦で、管理者が決めた席だけ) ───── *@
+            @for (int seat = 0; seat < n; seat++)
+            {
+                if (SeatStyleOf(seat)?.HeroineId is { } styleHeroine && HeroineCatalog.Find(styleHeroine) is { } sh)
+                {
+                    <img class="seat-heroine pos-@SeatLayout.Position(seat, n)" src="@sh.Icon" alt="" draggable="false" style="--heroine-color:@sh.Color" />
+                }
             }
 
             @* ───── みんなの河 ───── *@
@@ -441,14 +487,14 @@ else
             @* ───── リーチ中の待ち牌(残りの枚数つき) ───── *@
             @if (view.IsRiichi && Play.RoundResult is null && !HidingHands && WaitInfo.Current(view) is { Count: > 0 } myWaits)
             {
-                <div class="wait-box">
+                <div class="wait-box @(SeatStyleOf(0)?.HeroineId is not null ? "beside-icon" : "")">
                     <div class="wait-box-title">待ち</div>
                     <WaitTiles Waits="myWaits" />
                 </div>
             }
 
             @* ───── 演出(リーチ・鳴き・和了・流局) ───── *@
-            <EffectView Effect="Play.Effect" SoundOn="Play.SoundOn" Voice="voice" PlayerCount="n" />
+            <EffectView Effect="Play.Effect" SoundOn="Play.SoundOn" Voice="EffectVoice" PlayerCount="n" />
 
             @* ───── 和了の勝利演出(誰が・誰の捨て牌で和了したか)。結果ダイアログが出るまで ───── *@
             @if (ShowingWin)
@@ -503,7 +549,7 @@ else
             <div class="dialog">
                 <h2>@ResultTitle(r)</h2>
                 @* 役を 1 つずつ演出しながら点数を計算して見せる。終わるまで下の表示とボタンは出さない *@
-                <ResultReveal @key="r" Result="r" SoundOn="Play.SoundOn" Voice="yakuVoice" SeatNames="Play.SeatNames" OnDone="() => RevealDone(r)" />
+                <ResultReveal @key="r" Result="r" SoundOn="Play.SoundOn" Voice="RevealVoice(r)" SeatNames="Play.SeatNames" OnDone="() => RevealDone(r)" />
                 @if (ReferenceEquals(revealedFor, r))
                 {
                 <div class="after-reveal">
@@ -630,6 +676,15 @@ else
     private TableStyle table = TableSettings.Default;   // 雀卓の画像(URL の ?table=… で決まる)
     private VoiceStyle voice = VoiceSettings.Default;   // 掛け声の声(URL の設定 voice=… で決まる)
     private VoiceStyle yakuVoice = VoiceSettings.Default;   // 役の読み上げの声(URL の設定 yvoice=…。無ければ掛け声と同じ)
+
+    /// <summary>対戦で、その席(席 0 が自分)の見た目と声(管理者が決めたもの。ほかのモード・決めていない席は null)。</summary>
+    private Mahjong.Online.SeatStyle? SeatStyleOf(int seat) => mode == GameMode.Battle ? OwnerStyles.Of(seat, Battle.SeatStyles, Battle.IsOwner, Battle.OwnerStyle) : null;
+
+    /// <summary>いまの演出(鳴き・和了など)の掛け声の声。その演出の席の人が声を決めていれば、その声。</summary>
+    private VoiceStyle EffectVoice => Play.Effect is { Seat: >= 0 } e ? OwnerStyles.VoiceOf(SeatStyleOf(e.Seat), voice) : voice;
+
+    /// <summary>局の結果の役の読み上げの声。和了した人が役の声を決めていれば、その声。</summary>
+    private VoiceStyle RevealVoice(RoundResult r) => r.Wins.Count > 0 ? OwnerStyles.YakuVoiceOf(SeatStyleOf(r.Wins[0].Winner), yakuVoice) : yakuVoice;
     private IReadOnlyList<Heroine> heroines = HeroineCatalog.All;   // 遊べる女の子(URL の設定 heroines=…。管理者が解放した子。無ければ全員)
 
     /// <summary>その ID の女の子(解放されていなければ null)。</summary>

@@ -1706,3 +1706,22 @@ img.tile.wait-tile { width: 5cqh; }
 @keyframes final-pulse { from { scale: 1; } to { scale: 1.06; } }
 @keyframes final-medal-spin { 0%, 70%, 100% { rotate: 0deg; scale: 1; } 80% { rotate: -14deg; scale: 1.2; } 90% { rotate: 14deg; scale: 1.2; } }
 @keyframes final-confetti-fall { from { translate: 0 0; } to { translate: 3cqh 110cqh; rotate: 720deg; } }
+
+/* ───── 対戦の管理者だけの設定(詳細設定の中)と、席の近くのヒロインのアイコン ───── */
+.detail-panel .owner-row { flex-wrap: wrap; }
+.detail-panel button.toggle.owner-icon { padding: 0.3cqh; border-radius: 50%; line-height: 0; }
+.detail-panel button.toggle.owner-icon img { width: 4.4cqh; height: 4.4cqh; border-radius: 50%; display: block; }
+.stage img.seat-heroine {
+    position: absolute; z-index: 2; width: 10cqh; height: 10cqh; border-radius: 50%; pointer-events: none;
+    border: 0.4cqh solid #fff; box-shadow: 0 0 0 0.35cqh var(--heroine-color), 0 0.6cqh 1.4cqh rgba(0, 0, 0, 0.5);
+    animation: seat-heroine-float 2.6s ease-in-out infinite alternate;
+}
+/* 自分は手牌の左上、左右の人と対面は名札の下 */
+.stage img.seat-heroine.pos-0 { left: 3cqh; bottom: 26.5cqh; }   /* 手牌のすぐ左上(リーチ中の待ちは、アイコンの右にずらす) */
+.wait-box.beside-icon { left: 15cqh; }
+.stage img.seat-heroine.pos-1 { left: calc(50cqw + 52cqh); top: 57cqh; }
+.stage img.seat-heroine.pos-3 { right: calc(50cqw + 52cqh); top: 57cqh; }
+.stage img.seat-heroine.pos-2 { right: calc(50cqw + 33cqh); top: 8.5cqh; width: 8cqh; height: 8cqh; }
+@keyframes seat-heroine-float { from { translate: 0 -0.4cqh; } to { translate: 0 0.4cqh; } }
+.owner-key-form { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.owner-key-form input { font: inherit; padding: 6px 10px; border-radius: 8px; min-width: 12em; }
