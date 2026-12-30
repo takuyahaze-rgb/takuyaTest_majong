@@ -34,6 +34,32 @@ if (onlyAt >= 0)
     return;
 }
 
+// --result を付けると、和了したときの WIN・LOSE の演出の画像と効果音だけを作る(ほかの画像は書き換えない。ResultEffects.cs)
+if (args.Contains("--result"))
+{
+    string repo = FindRepoRoot();
+    string assetDir = Path.Combine(repo, "mahjong_result_effects");
+    Directory.CreateDirectory(assetDir);
+    foreach (var (name, label, palette) in new[] { ("win", "WIN", Palettes.Limit), ("lose", "LOSE", ResultEffects.Lose) })
+    {
+        using var banner = ResultEffects.DrawBadge(label, palette, name == "win" ? Color.FromArgb(255, 255, 200, 60) : Color.FromArgb(255, 110, 150, 230), sparkle: name == "win");
+        foreach (var p in new[] { Path.Combine(assetDir, name + ".png"), Path.Combine(repo, "src", "Mahjong.Web", "wwwroot", "images", "effects", name + ".png") })
+        {
+            banner.Save(p, ImageFormat.Png);
+            Console.WriteLine(p);
+        }
+    }
+    foreach (var (name, samples) in new[] { ("win", ResultEffects.WinSound()), ("lose", ResultEffects.LoseSound()) })
+    {
+        foreach (var p in new[] { Path.Combine(assetDir, name + ".wav"), Path.Combine(repo, "src", "Mahjong.Web", "wwwroot", "sounds", "se", name + ".wav") })
+        {
+            ResultEffects.WriteWav(p, samples);
+            Console.WriteLine($"{p} ({samples.Length / 22050.0:0.00} 秒)");
+        }
+    }
+    return;
+}
+
 string outDir = args.Length > 0
     ? args[0]
     : Path.Combine(FindRepoRoot(), "src", "Mahjong.Web", "wwwroot", "images", "effects");

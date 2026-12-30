@@ -217,7 +217,7 @@ else
                     <HeartMeter Hearts="Affection.GetHearts(heroine.Id)" />
                 </div>
             }
-            <button class="quit" @onclick="QuitPressed">@(mode == GameMode.Battle ? "退出" : "やめる")</button>
+            <button class="quit leave" @onclick="QuitPressed">@(mode == GameMode.Battle ? "退出" : "🚪 退局する")</button>
             @* 音楽: 効果音(掛け声・牌の音)と BGM をまとめて ON/OFF。くわしくは「詳細設定」で 1 つずつ切り替える *@
             <button class="quit music @(MusicOn ? "" : "off")" title="効果音と BGM をまとめて流す・止める" @onclick="ToggleMusicAsync">@(MusicOn ? "音楽 ON" : "音楽 OFF")</button>
             <button class="quit detail @(detailOpen ? "on" : "")" @onclick="() => detailOpen = !detailOpen">詳細設定</button>
@@ -391,7 +391,7 @@ else
                 </div>
             }
 
-            @* ───── リーチ・ツモ切り(右下) ───── *@
+            @* ───── 手番の残り時間・AI サポート(右下)。ツモ切りは、ツモった牌をタップする ───── *@
             <div class="actions">
                 @if (Play.CanUseAiSupport && !autoPlay)
                 {
@@ -408,12 +408,6 @@ else
                     <div class="ask">
                         @if (riichiMode) { <span>リーチの牌を選択中</span> }
                         else if (view.IsRiichi) { <span>リーチ中</span> }
-                    </div>
-                    <div class="buttons">
-                        @if (turn.DrawnTile is Tile drawnTile && turn.Discards.Any(t => t.Id == drawnTile.Id) && !riichiMode)
-                        {
-                            <button class="pass@(Adv(TsumogiriAdvised(drawnTile)))" @onclick="() => Discard(drawnTile)">ツモ切り</button>
-                        }
                     </div>
                 }
             </div>
@@ -460,7 +454,7 @@ else
             @* ───── 和了の勝利演出(誰が・誰の捨て牌で和了したか)。結果ダイアログが出るまで ───── *@
             @if (ShowingWin)
             {
-                <WinBanner Result="Play.RoundResult" SeatNames="Play.SeatNames" View="view" />
+                <WinBanner Result="Play.RoundResult" SeatNames="Play.SeatNames" View="view" PlayerCount="n" SoundOn="Play.SoundOn" />
             }
 
             @* ───── 局が変わったときの演出(牌を積み直して「東2局」) ───── *@
@@ -571,21 +565,8 @@ else
     }
     else if (Play.RoundResult is null && Play.FinalResult is GameResult g && !Play.IsRunning)
     {
-        <div class="overlay">
-            <div class="dialog">
-                <h2>終局</h2>
-                <table class="scores">
-                    @for (int rank = 0; rank < g.Ranking.Count; rank++)
-                    {
-                        int seat = g.Ranking[rank];
-                        <tr class="@(seat == 0 ? "me" : "")">
-                            <td>@(rank + 1)位</td>
-                            <td>@Play.SeatNames[seat]</td>
-                            <td>@g.FinalScores[seat]点</td>
-                        </tr>
-                    }
-                </table>
-                <p class="seed">シード @Play.Seed / @(g.RoundsPlayed)局</p>
+        @* 終局の順位表(メダル・点数の棒・1 位の光と紙吹雪。FinalResultView) *@
+        <FinalResultView Result="g" SeatNames="Play.SeatNames" Seed="Play.Seed">
                 @if (mode == GameMode.Battle)
                 {
                     <button class="primary" @onclick="Battle.BackToLobby">待機画面へ</button>
@@ -595,8 +576,7 @@ else
                     <button class="primary" @onclick="Start">もう一度</button>
                     <button @onclick="Play.Quit">タイトルへ</button>
                 }
-            </div>
-        </div>
+        </FinalResultView>
     }
     @if (quitConfirmOpen && mode == GameMode.Battle && Play.HasGame)
     {
@@ -898,7 +878,6 @@ else
 
     private static string Adv(bool advised) => advised ? " advice" : "";
 
-    private bool TsumogiriAdvised(Tile drawn) => ShowAdvice && turnAdvice is { Type: TurnActionType.Discard, Riichi: false } a && a.Tile?.Id == drawn.Id;
 
     private bool RiichiAdvised => ShowAdvice && !riichiMode && turnAdvice is { Riichi: true };
 

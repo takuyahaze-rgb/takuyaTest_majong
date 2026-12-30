@@ -76,9 +76,9 @@ public sealed class GameSession(AgentFactory factory, ScoreCalculator calculator
 
     /// <summary>
     /// 和了したときに結果を出すまでの時間(ミリ秒)。「ロン」「ツモ」の画像のあと、誰が誰の牌で和了したか(WinBanner)を 3 秒見せる
-    /// (勝利演出は 1.1 秒後から 0.5 秒で出てくるので 1.6 秒 + 3 秒。対戦の BattleTiming.WinResultDelayMs と同じ)。
+    /// (勝利演出は 1.1 秒後から 0.5 秒で出てくるので 1.6 秒 + 4 秒。WIN・LOSE の演出も見せる。対戦の BattleTiming.WinResultDelayMs と同じ)。
     /// </summary>
-    public int WinResultDelayMs { get; set; } = 4600;
+    public int WinResultDelayMs { get; set; } = 5600;
 
     /// <summary>局の結果を表示してよいか(演出の再生中は false)。</summary>
     public bool IsResultReady { get; private set; }
@@ -260,7 +260,7 @@ public sealed class GameSession(AgentFactory factory, ScoreCalculator calculator
 
     private async Task RevealResultAsync(RoundResult result, int runId)
     {
-        await Task.Delay(result.Type is RoundEndType.Ron or RoundEndType.Tsumo ? WinResultDelayMs : ResultDelayMs);   // 和了は勝利演出を 3 秒見せる
+        await Task.Delay(result.Type is RoundEndType.Ron or RoundEndType.Tsumo ? WinResultDelayMs : ResultDelayMs);   // 和了は勝利演出を 4 秒見せる
         if (runId != _runId) return;
         IsResultReady = true;
         Notify();

@@ -1,4 +1,4 @@
-@* 待ち牌の並び。牌ごとに残りの枚数を出し、最後に合計を出す(残り 0 枚の牌は暗くする) *@
+@* 待ち牌の並び。牌ごとに残りの枚数を出す(残り 0 枚の牌は暗くする。合計は牌ごとの枚数で分かるので出さない) *@
 @using Mahjong.Web.Game
 
 <div class="wait-tiles">
@@ -8,10 +8,6 @@
             <TileImage Tile="w.Tile" CssClass="wait-tile" />
             <span class="wait-left">残り@(w.Remaining)枚</span>
         </div>
-    }
-    @if (Waits.Count > 1)
-    {
-        <div class="wait-total">合計 @Waits.Sum(w => w.Remaining)枚</div>
     }
     @if (Waits.Count > 0 && Waits.All(w => w.Remaining == 0))
     {

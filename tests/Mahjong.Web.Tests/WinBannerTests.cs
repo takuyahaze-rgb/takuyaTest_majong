@@ -59,20 +59,60 @@ public class WinBannerTimingTests
     private const int BannerShownAtMs = 1100 + 500;
 
     [Fact]
-    public void ひとりとヒロインのモードは勝利演出を3秒見せてから結果を出す()
+    public void ひとりとヒロインのモードは勝利演出を4秒見せてから結果を出す()
     {
         var session = new Mahjong.Web.Game.GameSession(new Mahjong.AI.AgentFactory(), ScoreCalculator.CreateDefault());
-        Assert.Equal(3000, session.WinResultDelayMs - BannerShownAtMs);
+        Assert.Equal(4000, session.WinResultDelayMs - BannerShownAtMs);
         Assert.Equal(1500, session.ResultDelayMs);   // 流局はこれまでどおり
     }
 
     [Fact]
-    public void 対戦モードも勝利演出を3秒見せてから結果を出す()
+    public void 対戦モードも勝利演出を4秒見せてから結果を出す()
     {
         var timing = new Mahjong.Online.BattleTiming();
         RoundResult Result(RoundEndType type) => new() { Type = type, ScoreDeltas = [0, 0, 0, 0], DealerContinues = false };
-        Assert.Equal(3000, timing.ResultDelayOf(Result(RoundEndType.Ron)) - BannerShownAtMs);
-        Assert.Equal(3000, timing.ResultDelayOf(Result(RoundEndType.Tsumo)) - BannerShownAtMs);
+        Assert.Equal(4000, timing.ResultDelayOf(Result(RoundEndType.Ron)) - BannerShownAtMs);
+        Assert.Equal(4000, timing.ResultDelayOf(Result(RoundEndType.Tsumo)) - BannerShownAtMs);
         Assert.Equal(timing.ResultDelayMs, timing.ResultDelayOf(Result(RoundEndType.ExhaustiveDraw)));
+    }
+}
+
+/// <summary>WIN・LOSE を誰の名札の近くに出すか。</summary>
+public class ResultMarkTests
+{
+    private static WinInfo Win(int winner, int? loser) =>
+        new(winner, loser, new ScoreResult { Han = 1, Yaku = [new YakuHan("立直", 1)] }, [], new Tile(0));
+
+    private static RoundResult Result(RoundEndType type, int players, params WinInfo[] wins) =>
+        new() { Type = type, ScoreDeltas = new int[players], DealerContinues = false, Wins = wins };
+
+    [Fact]
+    public void ロンは和了した人がWINで放銃した人だけがLOSE()
+    {
+        var r = Result(RoundEndType.Ron, 4, Win(2, 0));
+        Assert.Equal([2], WinBanner.Winners(r));
+        Assert.Equal([0], WinBanner.Losers(r));
+    }
+
+    [Fact]
+    public void ツモはほかの全員がLOSE_3人打ちは2人()
+    {
+        Assert.Equal([0, 2, 3], WinBanner.Losers(Result(RoundEndType.Tsumo, 4, Win(1, null))));
+        Assert.Equal([1, 2], WinBanner.Losers(Result(RoundEndType.Tsumo, 3, Win(0, null))));
+    }
+
+    [Fact]
+    public void ダブロンは2人がWINで放銃した人は1人()
+    {
+        var r = Result(RoundEndType.Ron, 4, Win(1, 3), Win(2, 3));
+        Assert.Equal([1, 2], WinBanner.Winners(r));
+        Assert.Equal([3], WinBanner.Losers(r));
+    }
+
+    [Fact]
+    public void LOSEはWINの1秒後で結果が出る前()
+    {
+        Assert.Equal(1000, WinBanner.LoseMarkMs - WinBanner.WinMarkMs);
+        Assert.True(WinBanner.LoseMarkMs + 2000 < new Mahjong.Web.Game.GameSession(new Mahjong.AI.AgentFactory(), ScoreCalculator.CreateDefault()).WinResultDelayMs);
     }
 }

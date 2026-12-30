@@ -2,6 +2,9 @@
    結果ダイアログが出るまで(IsResultReady になるまで)出しておく。席は自分が 0 *@
 @using Mahjong.Core
 @using Mahjong.Engine
+@using Mahjong.Web.Game
+@inject SoundBus Sounds
+@implements IDisposable
 
 @if (Result is { Type: RoundEndType.Ron or RoundEndType.Tsumo } r && r.Wins.Count > 0)
 {
@@ -34,11 +37,62 @@
     </div>
 }
 
+@if (Result is { Type: RoundEndType.Ron or RoundEndType.Tsumo } rr && rr.Wins.Count > 0)
+{
+    @* 和了した人の名札の近くに「WIN」、少しおいて放銃した人(ツモはほかの全員)の近くに「LOSE」 *@
+    foreach (int seat in Winners(rr))
+    {
+        <img class="result-mark win pos-@SeatLayout.Position(seat, PlayerCount)" src="images/effects/win.png" alt="WIN" draggable="false" />
+    }
+    foreach (int seat in Losers(rr))
+    {
+        <img class="result-mark lose pos-@SeatLayout.Position(seat, PlayerCount)" src="images/effects/lose.png" alt="LOSE" draggable="false" />
+    }
+}
+
 @code {
     /// <summary>局の結果(自分が席 0)。和了でなければ何も出さない。</summary>
     [Parameter] public RoundResult? Result { get; set; }
 
     [Parameter] public IReadOnlyList<string> SeatNames { get; set; } = [];
+
+    /// <summary>人数(3 人打ちは席 2 を左に出す)。</summary>
+    [Parameter] public int PlayerCount { get; set; } = 4;
+
+    /// <summary>WIN・LOSE の効果音を鳴らすか。</summary>
+    [Parameter] public bool SoundOn { get; set; } = true;
+
+    /// <summary>「WIN」を出す時刻(局が終わってから。勝利演出が出てくるのと同じ。app.css の .result-mark.win と合わせる)。</summary>
+    public const int WinMarkMs = 1100;
+
+    /// <summary>「LOSE」を出す時刻(WIN の 1 秒後。app.css の .result-mark.lose と合わせる)。</summary>
+    public const int LoseMarkMs = 2100;
+
+    /// <summary>和了した人(ダブロンは 2 人)。</summary>
+    public static IReadOnlyList<int> Winners(RoundResult r) => r.Wins.Select(w => w.Winner).Distinct().ToArray();
+
+    /// <summary>負けた人。ロンは放銃した人、ツモは和了した人以外の全員(点を払った人)。</summary>
+    public static IReadOnlyList<int> Losers(RoundResult r) => r.Type == RoundEndType.Tsumo
+        ? Enumerable.Range(0, r.ScoreDeltas.Count).Except(Winners(r)).ToArray()
+        : r.Wins.Select(w => w.Loser).OfType<int>().Distinct().ToArray();
+
+    private readonly CancellationTokenSource cts = new();
+
+    /// <summary>出たときに、WIN と LOSE の効果音を演出に合わせて鳴らす(この部品は和了の演出の間だけ置かれる)。</summary>
+    protected override void OnInitialized()
+    {
+        if (!SoundOn || Result is not { Type: RoundEndType.Ron or RoundEndType.Tsumo } r || r.Wins.Count == 0) return;
+        _ = PlayLaterAsync("sounds/se/win.wav", WinMarkMs);
+        if (Losers(r).Count > 0) _ = PlayLaterAsync("sounds/se/lose.wav", LoseMarkMs);
+    }
+
+    private async Task PlayLaterAsync(string path, int delayMs)
+    {
+        try { await Task.Delay(delayMs, cts.Token); } catch (TaskCanceledException) { return; }
+        Sounds.Play(path);
+    }
+
+    public void Dispose() => cts.Cancel();
 
     /// <summary>局が終わったときの場(抜いた北のロンかを見分ける)。</summary>
     [Parameter] public PlayerView? View { get; set; }

@@ -1,0 +1,68 @@
+@* 終局の順位表。金色の見出し・メダル・点数の棒グラフ・順に飛び出す順位の札で、1 位は光らせ、自分が 1 位なら紙吹雪を降らせる。
+   ボタン(もう一度・タイトルへ・待機画面へ)は ChildContent で受け取る。席は自分が 0 *@
+@using Mahjong.Engine
+
+<div class="overlay final-overlay @(MyRank == 1 ? "me-top" : "")">
+    @if (MyRank == 1)
+    {
+        <div class="final-confetti" aria-hidden="true">
+            @for (int i = 0; i < ConfettiCount; i++)
+            {
+                <i style="left:@((i * 37 % 100))%; animation-delay:@((i * 0.23 % 3).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture))s; background:@Confetti[i % Confetti.Length]; rotate:@(i * 47 % 360)deg"></i>
+            }
+        </div>
+    }
+    <div class="dialog final-dialog">
+        <div class="final-title">終局</div>
+        @if (MyRank is int me)
+        {
+            <div class="final-sub rank-@me">@(me == 1 ? "🎉 あなたが 1 位! 🎉" : $"あなたは {me} 位")</div>
+        }
+        <ol class="final-ranking">
+            @for (int rank = 0; rank < Result.Ranking.Count; rank++)
+            {
+                int seat = Result.Ranking[rank];
+                int score = Result.FinalScores[seat];
+                <li class="final-row rank-@(rank + 1) @(seat == 0 ? "me" : "")" style="animation-delay:@(Delay(rank))s">
+                    <span class="final-medal">@Medal(rank + 1)</span>
+                    <span class="final-name">@NameOf(seat)</span>
+                    <span class="final-bar"><span style="width:@BarPercent(score)%; animation-delay:@(Delay(rank))s"></span></span>
+                    <span class="final-score">@score.ToString("N0")<small>点</small></span>
+                </li>
+            }
+        </ol>
+        <p class="seed">シード @Seed / @(Result.RoundsPlayed)局</p>
+        <div class="final-buttons">@ChildContent</div>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public GameResult Result { get; set; } = default!;
+    [Parameter] public IReadOnlyList<string> SeatNames { get; set; } = [];
+    [Parameter] public int? Seed { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    private const int ConfettiCount = 36;
+    private static readonly string[] Confetti = ["#ffd75e", "#ff7aa8", "#7ad7ff", "#9dff8a", "#ffffff", "#ffa94d"];
+
+    /// <summary>自分(席 0)の順位(1 から)。順位表に居なければ null。</summary>
+    private int? MyRank => Result.Ranking.ToList().IndexOf(0) is int i and >= 0 ? i + 1 : null;
+
+    /// <summary>順位の札は 4 位から順に出てきて、最後に 1 位が出る。</summary>
+    private string Delay(int rank) =>
+        (0.3 + (Result.Ranking.Count - 1 - rank) * 0.35).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
+
+    public static string Medal(int rank) => rank switch { 1 => "🥇", 2 => "🥈", 3 => "🥉", _ => "4" };
+
+    /// <summary>点数の棒の長さ(いちばん多い人を 100%。マイナスでも少しは見せる)。</summary>
+    public static int BarPercent(int score, int max) => max <= 0 ? 0 : Math.Clamp(score * 100 / max, 4, 100);
+
+    /// <summary>順位表の名前。自分は名前が「あなた」でなければ(対戦の名前など)「(あなた)」を付ける。</summary>
+    private string NameOf(int seat)
+    {
+        string name = seat < SeatNames.Count ? SeatNames[seat] : $"席{seat}";
+        return seat == 0 && name != "あなた" ? $"{name}(あなた)" : name;
+    }
+
+    private int BarPercent(int score) => BarPercent(score, Result.FinalScores.Max());
+}

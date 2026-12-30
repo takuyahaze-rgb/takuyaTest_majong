@@ -27,10 +27,10 @@ public sealed class BattleTiming
     public int ResultDelayMs { get; init; } = 1500;
 
     /// <summary>
-    /// 和了したときに結果を出すまでの時間。「ロン」「ツモ」の画像のあと、誰が誰の牌で和了したか(WinBanner)を 3 秒見せる
-    /// (勝利演出は 1.1 秒後から 0.5 秒で出てくるので 1.6 秒 + 3 秒)。
+    /// 和了したときに結果を出すまでの時間。「ロン」「ツモ」の画像のあと、誰が誰の牌で和了したか(WinBanner)を 4 秒見せる(WIN・LOSE の演出も出す)
+    /// (勝利演出は 1.1 秒後から 0.5 秒で出てくるので 1.6 秒 + 4 秒)。
     /// </summary>
-    public int WinResultDelayMs { get; init; } = 4600;
+    public int WinResultDelayMs { get; init; } = 5600;
 
     /// <summary>
     /// 次の局へ進むときに、ブラウザが局の演出(牌を積み直して「東2局」。RoundIntro と同じ 1.8 秒)を見せる間、対局を止めておく時間。
