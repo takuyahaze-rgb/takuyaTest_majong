@@ -1,6 +1,6 @@
 // 麻雀 Web 版の掛け声 WAV を作るツール。
 // Windows の日本語音声合成(Haruka)で掛け声を読み上げ、短い効果音と重ねて
-// src/Mahjong.Web/wwwroot/sounds/*.wav に書き出す。
+// src/Mahjong.Web/wwwroot/sounds/*.wav に書き出す(素材フォルダ mahjong_sounds/ にも同じものを置く)。
 // すべての役の掛け声も sounds/yaku/ に書き出す。
 // ヒロインの告白セリフ・自己紹介・選んだときのセリフも書き出す(Confession.cs)。
 //
@@ -29,6 +29,7 @@ if (onlyAt >= 0)
     string onlyPath = Path.Combine(soundsDir, "yaku", only.Id + ".wav");
     WriteWav(onlyPath, onlyMixed);
     Console.WriteLine($"{onlyPath} ({onlyMixed.Length / (double)SampleRate:0.00} 秒)");
+    StoreAsset(onlyPath, "yaku");
     return;
 }
 
@@ -70,6 +71,8 @@ if (args.Contains("--voicevox"))
 WriteWav(Path.Combine(outDir, "time_alert.wav"), Alert());
 WriteWav(Path.Combine(outDir, "time_tick.wav"), Tick());
 Console.WriteLine("警告音: time_alert.wav, time_tick.wav");
+StoreAsset(Path.Combine(outDir, "time_alert.wav"), "alerts");
+StoreAsset(Path.Combine(outDir, "time_tick.wav"), "alerts");
 if (alertsOnly) return;
 
 // (ファイル名, 読み上げる文字, 効果音の種類)
@@ -115,6 +118,7 @@ foreach (var (path, text, sfx) in voices)
 
     WriteWav(path, mixed);
     Console.WriteLine($"{path} ({mixed.Length / (double)SampleRate:0.00} 秒)");
+    StoreAsset(path, Path.GetFileName(Path.GetDirectoryName(path)) == "yaku" ? "yaku" : "calls");
 }
 
 // ヒロインのセリフ(sounds/confession/・sounds/heroine/)
@@ -339,6 +343,14 @@ static void WriteWav(string path, float[] samples)
     w.Write(dataSize);
     foreach (float x in samples)
         w.Write((short)Math.Clamp(x * 32767f, short.MinValue, short.MaxValue));
+}
+
+/// <summary>作った音を素材フォルダ mahjong_sounds/{sub}/ にも置く(アプリ用の wwwroot/sounds/ と同じもの)。</summary>
+static void StoreAsset(string file, string sub)
+{
+    string dir = Path.Combine(FindRepoRoot(), "mahjong_sounds", sub);
+    Directory.CreateDirectory(dir);
+    File.Copy(file, Path.Combine(dir, Path.GetFileName(file)), overwrite: true);
 }
 
 /// <summary>Mahjong.sln のあるフォルダを探す。</summary>

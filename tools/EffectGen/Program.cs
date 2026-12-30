@@ -108,6 +108,10 @@ using (var sunset = Tables.Photo(Path.Combine(root, "src", "Mahjong.Web", "wwwro
     Tables.SaveJpeg(sunset, sunsetPath);
     Console.WriteLine(sunsetPath);
 }
+// 素材フォルダ mahjong_tables/ にも同じものを置く
+string tableAssetDir = Path.Combine(root, "mahjong_tables");
+Directory.CreateDirectory(tableAssetDir);
+foreach (string jpg in Directory.GetFiles(tableDir, "*.jpg")) File.Copy(jpg, Path.Combine(tableAssetDir, Path.GetFileName(jpg)), overwrite: true);
 
 
 // ───── 役の演出画像(すべての役・ドラ・満貫などの区切り) ─────
