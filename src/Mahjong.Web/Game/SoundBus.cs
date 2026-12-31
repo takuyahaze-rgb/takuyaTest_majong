@@ -60,6 +60,12 @@ public sealed class SoundBus
     /// 鳴らしてよい状態にできるまで(1 回目が失敗しても)押すたびに試す。
     /// </summary>
     public void OnTap() => Tapped?.Invoke();
+
+    /// <summary>ページから離れた(ほかのタブ・アプリに移った)ので BGM を止めた、という知らせ(画面は BGM を OFF にしてボタンも OFF にする)。</summary>
+    public event Action? LeftPage;
+
+    /// <summary>ページから離れて BGM が止まったことを知らせる。</summary>
+    public void OnLeftPage() => LeftPage?.Invoke();
 }
 
 /// <summary>鳴らす音 1 つ。<paramref name="Id"/> は止めるときの番号、<paramref name="Ended"/> は最後まで鳴ったときに呼ぶもの。</summary>

@@ -105,10 +105,11 @@
                 @BgmButton("sound-toggle", icon: true, BgmScene.HeroineHome)
                 <button class="sound-toggle" @onclick="() => albumOpen = true">📖 アルバム</button>
             </p>
-            <div class="heroine-pick">
+            @* ずんだもん(ゲスト)は、ほかの子がいるときは一番上の右に置く(並びの幅が変わっても右上になるよう、CSS のグリッドで置く) *@
+            <div class="heroine-pick" style="--n:@heroines.Count">
                 @foreach (var h in heroines)
                 {
-                    <button class="heroine-card @(heroine?.Id == h.Id ? "on" : "")" style="--heroine-color:@h.Color" @onclick="() => OpenProfile(h)">
+                    <button class="heroine-card @(heroine?.Id == h.Id ? "on" : "") @(h.IsGuest && heroines.Count > 1 ? "guest-top-right" : "")" style="--heroine-color:@h.Color" @onclick="() => OpenProfile(h)">
                         @if (Affection.IsConfessed(h.Id)) { <span class="confessed-badge" title="@(h.BondName)済み">💌</span> }
                         <img src="@h.Image" alt="" draggable="false" />
                         <span class="name">@h.Name</span>
@@ -236,7 +237,8 @@ else
             {
                 @* ───── 左: 攻略中の女の子と好感度 ───── *@
                 <div class="heroine-panel" style="--heroine-color:@heroine.Color">
-                    <img src="@heroine.Image" alt="" draggable="false" />
+                    @* 顔を押すと、選んだときのセリフをもう一度流す *@
+                    <img class="heroine-voice" src="@heroine.Image" alt="" title="押すと声が流れます" draggable="false" @onclick="PlayHeroineSelectVoice" />
                     <div class="name">@heroine.Name</div>
                     <HeartMeter Hearts="Affection.GetHearts(heroine.Id)" />
                 </div>
@@ -1028,7 +1030,11 @@ else
     {
         if (ownerDraft is null && !CpuDraftChanged && !ForcedDraftChanged) return;
         if (ForcedDraftChanged) await ApplyForcedDraftAsync();
+        bool iconsChanged = ownerDraft is { } d0 && !OwnerSide.SameIds(d0.Mine.Icons, Battle.OwnerStyle.Mine.Icons);
         if (ownerDraft is { } draft) await Battle.SetOwnerStyleAsync(draft);
+        // 選べるアイコンを変えて実行したのに出すアイコンが無い(「なし」にしていた・選べなくなった)ときは、選べる中の最初のアイコンを出す
+        // (前は「なし」のままで、選び直してもアイコンが出なかった。自分のアイコンを押す一覧はアイコンが出ていないと開けない)
+        if (iconsChanged && MyIcon is null && AvailableIcons.Count > 0) await Battle.SetPlayerIconAsync(AvailableIcons[0].Id);
         if (CpuDraftChanged && cpuDraft is { } levels)
         {
             if (mode == GameMode.Battle) await Battle.SetCpuLevelsAsync(levels);
@@ -1080,8 +1086,8 @@ else
         heroineDraft.Clear();
         if (HeroineListDraftChanged) await Affection.SetHeroineOverrideAsync(heroineListPick);
         heroineListTouched = false;
-        // 選んでいた子が出てこなくなったら、選び直してもらう
-        if (heroine is not null && Unlocked(heroine.Id) is null) heroine = null;
+        // 選んでいた子が出てこなくなったら、ずんだもん(いなければ一番上の左の子)を選んでおく
+        if (heroine is not null && Unlocked(heroine.Id) is null) heroine = DefaultHeroine;
         heroineApplied = true;
     }
 
@@ -1401,6 +1407,11 @@ else
             {
                 @Result(screen, PreviewIcons(OwnerPreview.Icons(side, MyIconIds), others ? "(あなたが選んだアイコンは、参加者の画面にも出ます)" : null))
             }
+            @if (!others)
+            {
+                @* 選べるアイコン(範囲)と、いま出しているアイコンは別。取り違えないよう、いま出しているものも書く *@
+                <div class="owner-preview icon-now"><span class="pv"><b>いま出しているアイコン</b>@if (MyIcon is { } now) { <img class="pv-icon" src="@now.Icon" alt="@now.Name" title="@now.Name" draggable="false" /> } else { <text>なし</text> }<small>(出すアイコンは「基本」の「アイコン」か、対局中に自分のアイコンを押して選ぶ)</small></span></div>
+            }
         </div>
         <div class="detail-row owner-row">
             <span class="detail-label">掛け声<small>あなたのポン・ロンなど</small></span>
@@ -1572,6 +1583,21 @@ else
     /// <summary>その ID の女の子(解放されていなければ null)。</summary>
     private Heroine? Unlocked(string? id) => heroines.FirstOrDefault(h => h.Id == id);
 
+    private long? heroineVoiceId;   // 対局中に顔を押して流している、選んだときのセリフ(続けて押したら止めて流し直す)
+
+    /// <summary>対局中の左の女の子の顔を押した: 選んだときのセリフを流す(音 OFF なら流さない)。</summary>
+    private void PlayHeroineSelectVoice()
+    {
+        if (heroine is null || !Play.SoundOn) return;
+        if (heroineVoiceId is { } previous) Sounds.Stop(previous);
+        heroineVoiceId = Sounds.Play(VoiceOf(heroine)?.Select ?? heroine.SelectVoice);
+    }
+
+    /// <summary>
+    /// まだ誰も選んでいないときに選んでおく子。ずんだもんが出ていればずんだもん、いなければ一番上の左の子(並びの最初)。
+    /// </summary>
+    private Heroine? DefaultHeroine => heroines.FirstOrDefault(h => h.IsGuest) ?? heroines.FirstOrDefault();
+
     private IReadOnlyDictionary<string, HeroineVoice> heroineVoices = HeroineVoices.Parse(null);   // 標準以外の声を使う女の子(URL の設定 hvoice=…)
 
     /// <summary>その女の子の声(標準なら null)。</summary>
@@ -1581,6 +1607,7 @@ else
     {
         Session.Changed += OnSessionChanged;
         Battle.Changed += OnSessionChanged;
+        Sounds.LeftPage += OnLeftPage;
 
         // 管理者画面で発行した URL(?t=ID)を、公開している一覧(links.json)で確かめる。設定は一覧の値を使う。
         // 手元の開発サーバーでは、確かめやすいよう前の形の URL(?mode=… など)のままでも遊べる
@@ -1684,6 +1711,14 @@ else
             roomParam = query["room"];
         }
 
+        // 選んだアイコン・管理者の設定など、この端末に保存したものを読む(対戦は最初の画面 BattleLobby が読む。
+        // 前は通常・ヒロインモードで読んでいなかったので、開き直すと選んだアイコンが出なくなっていた)
+        if (mode != GameMode.Battle)
+        {
+            try { await Battle.LoadAsync(); }
+            catch (Exception ex) when (ex is JSException or InvalidOperationException) { }
+        }
+
         // クレジットで入れて保存した合言葉が合っていれば、通常・ヒロインモードでも管理者にする(裏で確かめる。対戦は部屋に入ったときに確かめる)
         if (mode != GameMode.Battle && battleServerUrl.Length > 0) _ = Battle.CheckSavedOwnerAsync(battleServerUrl);
 
@@ -1695,7 +1730,7 @@ else
             await Affection.ApplyUrlHeartsAsync(query["t"] ?? "", GameModes.ParseHearts(query["hearts"]));
             // 前回選んだ子を選んでおく(&heroine=ID でも指定できる)
             // 解放されていない子は選ばない
-            heroine = Unlocked(query["heroine"]) ?? Unlocked(Affection.SelectedId);
+            heroine = Unlocked(query["heroine"]) ?? Unlocked(Affection.SelectedId) ?? DefaultHeroine;
             startBackground = HeroinePictures.Pick(HeroinePictures.Backgrounds);
             if (query["start"] == "1") heroine ??= heroines[0];
         }
@@ -2187,6 +2222,17 @@ else
         catch (Exception ex) when (ex is JSException or InvalidOperationException) { }   // 保存できない端末では、いつも ON から
     }
 
+    /// <summary>
+    /// ページから離れた(ほかのタブ・アプリに移った)ので、BGM を OFF にする(BGM のボタンも OFF になる。戻ったら BGM のボタンで流し直せる)。
+    /// 離れただけなので、この端末に「OFF」は覚えない(開き直せば今までどおり流れる)。
+    /// </summary>
+    private void OnLeftPage() => _ = InvokeAsync(() =>
+    {
+        if (!bgmOn) return;
+        bgmOn = false;
+        StateHasChanged();
+    });
+
     private async Task ToggleBgmAsync()
     {
         bgmOn = !bgmOn;
@@ -2276,6 +2322,7 @@ else
     {
         Session.Changed -= OnSessionChanged;
         Battle.Changed -= OnSessionChanged;
+        Sounds.LeftPage -= OnLeftPage;
         Sounds.SetBgm(null);   // ほかの画面(管理者画面など)に移ったら止める
     }
 

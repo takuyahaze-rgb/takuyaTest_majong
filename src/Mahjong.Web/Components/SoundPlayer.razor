@@ -17,7 +17,7 @@
     {
         int k = i;   // ラムダ式で使うため写しておく
         string src = deck.SourceOf(k) ?? Silence;
-        <audio @ref="bgmElements[k]" src="@src" loop="@(src != Silence)" preload="auto" playsinline></audio>
+        <audio @ref="bgmElements[k]" src="@src" loop="@(src != Silence)" preload="auto" playsinline @onpause="() => OnBgmPaused(k)"></audio>
     }
 </div>
 
@@ -75,6 +75,7 @@
 
     protected override void OnAfterRender(bool firstRender)
     {
+        if (firstRender) _ = StopBgmWhenLeavingAsync();
         // 待たずに全部いっしょに鳴らし始める(BGM の読み込みや、ほかの音の始まりを待って声が遅れないように)
         if (bgmPendingSlot is { } slot)
         {
@@ -119,6 +120,7 @@
     /// <summary>BGM の部品を流す(reload なら最初から、そうでなければ止めたところから)。</summary>
     private async Task PlayBgmAsync(int slot, bool reload)
     {
+        if (reload) ownBgmPauseAt = DateTime.UtcNow;   // 読み込み直すと pause が届くことがある
         if (reload) await CallAsync("Reflect.set", bgmElements[slot], "volume", BgmVolume);
         bool ok = await PlayAsync(bgmElements[slot], reload);
         // その間にほかの曲に変えた・止めたときは、流れているかを変えない
@@ -129,6 +131,7 @@
     {
         bgmPlaying = false;
         bgmPendingSlot = null;
+        ownBgmPauseAt = DateTime.UtcNow;
         // 前の曲は止める(部品に残しておき、同じ曲に戻ったら続きから流す)
         if (deck.Active is { } previous) _ = CallAsync("HTMLMediaElement.prototype.pause.call", bgmElements[previous]);
         if (src is null)
@@ -177,6 +180,45 @@
         // HTMLMediaElement.prototype.load.call(要素) と同じ(書き換えた src を読み込み直し、最初から鳴らす)
         if (reload && !await CallAsync("HTMLMediaElement.prototype.load.call", element)) return false;
         return await CallAsync("HTMLMediaElement.prototype.play.call", element);
+    }
+
+    /// <summary>
+    /// ページから離れたとき(タブを切り替えた・ほかのアプリに移った・画面を消した)に、ブラウザが BGM の部品を止めるようにする。
+    /// JavaScript は書かず、ブラウザに元からある関数だけを使う: 部品の要素に、標準の pause を handleEvent として持たせ
+    /// (Object.defineProperty。pause は HTMLMediaElement.prototype にある)、その要素を document の visibilitychange と window の blur の受け手にする。
+    /// 止まると pause のイベントが届くので、OnBgmPaused で C# が止めたのではないか確かめて知らせる。
+    /// (スマホでアプリを切り替えると C# の処理は止まることがあるので、止める動き自体はブラウザの中で済ませる)
+    /// </summary>
+    private async Task StopBgmWhenLeavingAsync()
+    {
+        try
+        {
+            var audioProto = await JS.InvokeAsync<IJSObjectReference>("Object.getPrototypeOf", bgmElements[0]);   // HTMLAudioElement.prototype
+            var mediaProto = await JS.InvokeAsync<IJSObjectReference>("Object.getPrototypeOf", audioProto);       // HTMLMediaElement.prototype
+            var pause = await JS.InvokeAsync<IJSObjectReference>("Object.getOwnPropertyDescriptor", mediaProto, "pause");
+            foreach (var el in bgmElements)
+            {
+                await JS.InvokeVoidAsync("Object.defineProperty", el, "handleEvent", pause);
+                await JS.InvokeVoidAsync("document.addEventListener", "visibilitychange", el);
+                await JS.InvokeVoidAsync("window.addEventListener", "blur", el);
+            }
+        }
+        catch (JSException) { }
+        catch (InvalidOperationException) { }
+    }
+
+    private DateTime ownBgmPauseAt = DateTime.MinValue;   // C# が BGM の部品を止めた・読み込み直した時刻(そのときの pause は離れたのではない)
+
+    /// <summary>
+    /// BGM の部品が止まった。C# が止めた(場面の切り替え・読み込み直し)のでなければ、ページから離れて止まったので知らせる。
+    /// (スマホではページに戻ってから届くことがあるので、届いた時点のフォーカスでは決めない)
+    /// </summary>
+    private void OnBgmPaused(int slot)
+    {
+        // ほかの部品(曲の入っていない部品で鳴らした無音が鳴り終わったときなど)の pause は数えない
+        if (slot != deck.Active || !bgmPlaying || DateTime.UtcNow - ownBgmPauseAt < TimeSpan.FromSeconds(2)) return;
+        bgmPlaying = false;
+        Bus.OnLeftPage();
     }
 
     /// <summary>ブラウザに元からある関数を呼ぶ。呼べたら true(要素がまだ無い・鳴らすのを止められた などは false)。</summary>

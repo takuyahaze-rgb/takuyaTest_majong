@@ -1986,3 +1986,32 @@ button.heroine-gear.on { background: var(--accent); color: #3a2600; }
 .detail-panel .detail-row.cpu-row .seg button.toggle { white-space: nowrap; padding-left: max(1.3cqh, 7px); padding-right: max(1.3cqh, 7px); }
 /* アイコンの選び直しの「なし」は丸の真ん中に */
 .icon-picker button.icon-pick.none { display: flex; align-items: center; justify-content: center; text-align: center; white-space: nowrap; line-height: 1; padding: 0; }
+
+/* キャラクター紹介画面の「もどる」「この子と打つ!」は、紹介が長くてもスクロールせずに押せるよう、ダイアログの下に貼り付けておく */
+.dialog.heroine-profile .profile-buttons {
+    position: sticky;
+    bottom: -16px;
+    margin: 8px -18px -16px;
+    padding: 2px 18px 12px;
+    background: #fbf8ee;
+    box-shadow: 0 -6px 10px -4px rgba(0, 0, 0, 0.18);
+    border-radius: 0 0 12px 12px;
+    z-index: 1;
+}
+
+/* キャラクター選択画面の並び: グリッドにして、ずんだもん(ゲスト)を一番上の右に置く。
+   列の数は入るだけ(1 枚 140〜180px)。人数より多い列ができないよう、並びの幅を人数分(--n)までにする */
+.heroine-pick {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(140px, 180px));
+    justify-content: center;
+    max-width: calc(var(--n, 5) * 180px + (var(--n, 5) - 1) * 10px);
+    margin-left: auto;
+    margin-right: auto;
+}
+.heroine-pick button.heroine-card { max-width: none; min-width: 0; }
+.heroine-pick button.heroine-card.guest-top-right { grid-row: 1; grid-column: -2 / -1; }
+
+/* おでかけモードの対局中、左の女の子の顔は押すと選んだときのセリフが流れる */
+.heroine-panel img.heroine-voice { cursor: pointer; pointer-events: auto; transition: transform 0.12s; }
+.heroine-panel img.heroine-voice:active { transform: scale(0.94); }
