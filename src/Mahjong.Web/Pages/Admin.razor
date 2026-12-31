@@ -170,7 +170,7 @@
     @* ───── アイコン(遊ぶ人が詳細設定で選び、自分の席の近くに出せるアイコンを 1 つずつ選ぶ) ───── *@
     <section class="mode-card admin-step">
         <h2><span class="step-no">@(++step)</span>アイコン</h2>
-        <p class="lead">遊ぶ人が対局画面の「詳細設定」で選べるアイコンを選びます。選んだアイコンは自分の手牌の左上と、対戦ではほかの人の画面の名札の近くに出ます。1 つも選ばなければ、アイコンの設定は出ません。</p>
+        <p class="lead">※ いまは、遊ぶ人が選べるアイコンは、おでかけモードで手に入れたもの(好感度が 1 以上の子の顔)だけです。ここで選んだものは遊ぶ人には効きません(URL には入ります)。手に入れたアイコンは、自分の手牌の左上と、対戦ではほかの人の画面の名札の近くに出ます。</p>
         <div class="setting-list">
             <div class="setting-row">
                 <span class="setting-label">アイコン</span>
@@ -193,7 +193,7 @@
     <section class="mode-card admin-step">
         <h2><span class="step-no">@(++step)</span>キャラクタースタンプ
             <button class="toggle small admin-bgm-toggle @(voiceOn ? "on" : "off")" title="試聴の声を鳴らす・止める" @onclick="ToggleVoiceAsync">@(voiceOn ? "🔊 声 ON" : "🔇 声 OFF")</button></h2>
-        <p class="lead">対局中に出せるスタンプを選びます。キャラクタースタンプは 1 つずつ、いちばん下の吹き出しのスタンプ(よろしく！など)はまとめて選びます。選んだものだけ、遊ぶ画面の右上のスタンプのボタンに出ます。キャラクタースタンプは押すと声を試聴できます。</p>
+        <p class="lead">いちばん下の吹き出しのスタンプ(よろしく！など)を使えるかを選びます。※ いまは、遊ぶ人が使えるキャラクタースタンプは、おでかけモードで手に入れたもの(告白された子のスタンプ)だけです。ここで選んだキャラクタースタンプは遊ぶ人には効きません(URL には入ります)。キャラクタースタンプは押すと声を試聴できます。</p>
         <div class="setting-list">
             @foreach (var c in Stamps.Characters)
             {

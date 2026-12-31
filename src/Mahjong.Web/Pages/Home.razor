@@ -743,6 +743,11 @@ else
                             <div class="line">@heroine.Name「@heroine.Reaction(hearts)」</div>
                         </div>
                     </div>
+                    @if (heartGained && hearts == 1 && OwnerIcons.Find(heroine.Id) is { } gotIcon)
+                    {
+                        @* 好感度が 1 になったら、その子のアイコンが手に入る(詳細設定の「アイコン」で選べる) *@
+                        <p class="icon-gift" style="--heroine-color:@heroine.Color"><img src="@gotIcon.Icon" alt="" draggable="false" />🎁 @(heroine.Name)のアイコンを手に入れた!<small>詳細設定の「アイコン」で選べます</small></p>
+                    }
                     @if (pendingConfession)
                     {
                         <p class="confession-hint" style="--heroine-color:@heroine.Color">……@(heroine.Name)の様子が、なんだかおかしい?</p>
@@ -896,18 +901,24 @@ else
     private int localStampSerial;
     private DateTime localStampUntil;   // 自分のスタンプを出しておく時刻(過ぎたら出さない。次の対局の画面で前のスタンプが浮かび直さないように)
     private DateTime stampReadyAt;                // 次にスタンプを出せる時刻(連打で画面を埋めないように)
-    private IReadOnlySet<string> allowedStamps = new HashSet<string>();   // この URL で使えるキャラクタースタンプ(URL の stamps=)
+    /// <summary>
+    /// この端末で使えるキャラクタースタンプ(初期設定のとき)。管理者は全部、ほかの人はおでかけモードで手に入れたもの(告白された子のスタンプ)だけ。
+    /// 管理者が詳細設定で選んだときは、そちらが代わりになる。
+    /// </summary>
+    private IReadOnlySet<string> MyStamps => OwnerActive
+        ? Stamps.CharacterStamps.Select(s => s.Id).ToHashSet()
+        : HeroineCatalog.RewardStamps(Affection.IsConfessed);
+    private bool textStampsByUrl = true;          // この URL で吹き出しのスタンプ(文字のスタンプ)を使えるか(URL の tstamp=0 で使えない)
 
     /// <summary>
-    /// この端末で使えるキャラクタースタンプ(URL の stamps= と、おでかけモードで告白された子からもらったもの)。
-    /// 管理者が詳細設定で選んだときは、そちらが代わりになる。参加者の画面の見本は、もらったものを入れず URL の分だけで見る。
+    /// この端末で選べるアイコンの ID(初期設定のとき)。管理者は全部、ほかの人はおでかけモードで手に入れたもの(好感度が 1 以上の子の顔)だけ。
     /// </summary>
-    private IReadOnlySet<string> MyStamps => allowedStamps.Union(HeroineCatalog.RewardStamps(Affection.IsConfessed)).ToHashSet();
-    private bool textStampsByUrl = true;          // この URL で吹き出しのスタンプ(文字のスタンプ)を使えるか(URL の tstamp=0 で使えない)
-    private IReadOnlyList<string> iconsByUrl = [];   // この URL で選べるアイコン(URL の icons=)
+    private IReadOnlyList<string> MyIconIds => OwnerActive
+        ? OwnerIcons.All.Select(i => i.Id).ToArray()
+        : HeroineCatalog.EarnedIcons(Affection.GetHearts, Affection.IsConfessed);
 
-    /// <summary>いま選べるアイコン(管理者が決めていればそれ、無ければ URL の設定)。</summary>
-    private IReadOnlyList<OwnerIcon> AvailableIcons => OwnerStyles.IconsOn(iconsByUrl, SeatStylesNow);
+    /// <summary>いま選べるアイコン(管理者が決めていればそれ、無ければ <see cref="MyIconIds"/>。1 つも無ければアイコンの欄を出さない)。</summary>
+    private IReadOnlyList<OwnerIcon> AvailableIcons => OwnerStyles.IconsOn(MyIconIds, SeatStylesNow);
 
     /// <summary>自分の席に出すアイコン(選んだアイコンが、いま選べるときだけ)。</summary>
     private OwnerIcon? MyIcon => OwnerStyles.IconOf(Battle.PlayerIcon, AvailableIcons);
@@ -1137,7 +1148,7 @@ else
         </div>
         <div class="detail-row owner-row">
             <span class="detail-label">キャラクタースタンプ<small>タップで選ぶ</small></span>
-            @DefaultOrChoose(side.Stamps is not null, c => SetOwnerSide(others, side.ChooseStamps(c, others ? allowedStamps : MyStamps)))
+            @DefaultOrChoose(side.Stamps is not null, c => SetOwnerSide(others, side.ChooseStamps(c, Stamps.CharacterStamps.Select(s => s.Id))))
             @if (side.Stamps is not null)
             {
                 <div class="detail-choices">
@@ -1148,7 +1159,14 @@ else
                     }
                 </div>
             }
-            @Result(screen, PreviewStamps(OwnerPreview.CharacterStamps(side, others ? allowedStamps : MyStamps)))
+            @if (others && side.Stamps is null)
+            {
+                @Result(screen, Text("それぞれがおでかけモードで手に入れたもの"))
+            }
+            else
+            {
+                @Result(screen, PreviewStamps(OwnerPreview.CharacterStamps(side, MyStamps)))
+            }
         </div>
         <div class="detail-row owner-row">
             <span class="detail-label">AI サポート<small>@(others ? "参加者のボタン" : "あなたのボタン")</small></span>
@@ -1168,7 +1186,7 @@ else
         <div class="detail-section">アイコン・声</div>
         <div class="detail-row owner-row">
             <span class="detail-label">選べるアイコン<small>タップで選ぶ</small></span>
-            @DefaultOrChoose(side.Icons is not null, c => SetOwnerSide(others, side.ChooseIcons(c, iconsByUrl)))
+            @DefaultOrChoose(side.Icons is not null, c => SetOwnerSide(others, side.ChooseIcons(c, OwnerIcons.All.Select(i => i.Id))))
             @if (side.Icons is not null)
             {
                 <div class="detail-choices">
@@ -1179,7 +1197,14 @@ else
                     }
                 </div>
             }
-            @Result(screen, PreviewIcons(OwnerPreview.Icons(side, iconsByUrl), others ? "(あなたが選んだアイコンは、参加者の画面にも出ます)" : null))
+            @if (others && side.Icons is null)
+            {
+                @Result(screen, Text("それぞれがおでかけモードで手に入れたもの(あなたが選んだアイコンは、参加者の画面にも出ます)"))
+            }
+            else
+            {
+                @Result(screen, PreviewIcons(OwnerPreview.Icons(side, MyIconIds), others ? "(あなたが選んだアイコンは、参加者の画面にも出ます)" : null))
+            }
         </div>
         <div class="detail-row owner-row">
             <span class="detail-label">掛け声<small>あなたのポン・ロンなど</small></span>
@@ -1400,9 +1425,8 @@ else
         Affection.SetGranted(GameModes.ParseConfessed(query["confessed"]));
         table = TableSettings.Parse(query["table"]);
         voice = VoiceSettings.Parse(query["voice"]);   // 掛け声の声(管理者画面で選ぶ)
-        allowedStamps = Stamps.ParseAllowed(query[Stamps.Key]);   // 使えるキャラクタースタンプ(管理者画面で選ぶ)
+
         textStampsByUrl = Stamps.ParseTextOn(query[Stamps.TextKey]);   // 吹き出しのスタンプを使えるか(管理者画面で選ぶ)
-        iconsByUrl = OwnerIcons.ParseAllowed(query[OwnerIcons.Key]);   // 選べるアイコン(管理者画面で選ぶ)
         yakuVoice = VoiceSettings.ParseYaku(query["yvoice"], voice);   // 役の読み上げの声(無ければ掛け声と同じ声)
         heroineVoices = HeroineVoices.Parse(query["hvoice"]);   // 女の子の声(管理者画面で選ぶ)
         heroinesByUrl = GameModes.ParseHeroines(query["heroines"]);   // 遊べる(管理者画面で解放した)女の子。無ければ全員

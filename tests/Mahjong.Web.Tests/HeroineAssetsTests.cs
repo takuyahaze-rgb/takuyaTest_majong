@@ -155,6 +155,16 @@ public class HeroineRewardPickTests
     }
 
     [Fact]
+    public void 好感度が1以上の子と告白済みの子のアイコンが手に入る()
+    {
+        var hearts = new Dictionary<string, int> { ["rena"] = 1, ["miu"] = 0, ["hiyori"] = 5 };
+        var icons = HeroineCatalog.EarnedIcons(id => hearts.GetValueOrDefault(id), id => id == "zundamon");
+        Assert.Equal(OwnerIcons.KnownIds(["rena", "hiyori", "zundamon"]), icons);   // 並びはアイコンの順
+        Assert.Empty(HeroineCatalog.EarnedIcons(_ => 0, _ => false));
+        Assert.All(HeroineCatalog.All, h => Assert.NotNull(OwnerIcons.Find(h.Id)));   // どの子にもアイコンがある
+    }
+
+    [Fact]
     public void 管理者画面ではずんだもんをいちばん先に並べ_最初から解放しておく()
     {
         Assert.Equal("zundamon", HeroineCatalog.AdminOrder[0].Id);

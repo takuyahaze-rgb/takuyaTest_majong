@@ -424,6 +424,12 @@ public static class HeroineCatalog
 
     public static Heroine? Find(string? id) => All.FirstOrDefault(h => h.Id == id);
 
+    /// <summary>
+    /// 手に入れたアイコン(女の子の顔)の ID。おでかけモードで好感度が 1 以上になった子(告白済みの子も)のアイコンが手に入る(並びは OwnerIcons の順)。
+    /// </summary>
+    public static IReadOnlyList<string> EarnedIcons(Func<string, int> hearts, Func<string, bool> isConfessed) =>
+        All.Where(h => hearts(h.Id) >= 1 || isConfessed(h.Id)).Select(h => h.Id).ToArray();
+
     /// <summary>告白された子(<paramref name="isConfessed"/>)からもらえるキャラクタースタンプの ID。</summary>
     public static IReadOnlySet<string> RewardStamps(Func<string, bool> isConfessed) =>
         All.Where(h => isConfessed(h.Id)).SelectMany(h => h.RewardStamps).ToHashSet();

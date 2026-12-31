@@ -1901,3 +1901,7 @@ img.tile.wait-tile { width: 5cqh; }
 .detail-panel .owner-apply button.detail-close { align-self: stretch; justify-content: center; text-align: center; margin-top: 0.4cqh; padding: max(1.2cqh, 7px) 2cqh; font-size: max(2.9cqh, 13px); }
 /* 管理者のヒロインの好感度(♥0〜♥5 の 6 つ。スマホの横向きでも欄に収まるよう左右を詰める) */
 .detail-panel .seg.hearts-seg button.toggle { padding-left: max(1.2cqh, 6px); padding-right: max(1.2cqh, 6px); }
+/* おでかけモードで好感度が 1 になったときの、アイコンを手に入れた知らせ(局の結果) */
+.dialog .icon-gift { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 6px; margin: 6px 0 0; padding: 4px 10px; border-radius: 10px; border: 2px dashed var(--heroine-color); color: var(--heroine-color); font-weight: bold; }
+.dialog .icon-gift img { width: 36px; height: 36px; border-radius: 50%; }
+.dialog .icon-gift small { flex-basis: 100%; text-align: center; font-weight: normal; color: #666; font-size: 0.75rem; }
