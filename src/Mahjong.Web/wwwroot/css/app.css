@@ -1956,3 +1956,22 @@ button.heroine-gear.on { background: var(--accent); color: #3a2600; }
 .detail-panel .forced-people button.forced-person small { font-size: max(1.8cqh, 9px); opacity: 0.8; font-weight: normal; }
 .detail-panel .forced-none { font-size: max(2.2cqh, 11px); opacity: 0.8; }
 .detail-panel .forced-help { font-size: max(2cqh, 10px); opacity: 0.8; margin: 0.6cqh 0 0; line-height: 1.4; }
+
+/* ───── 鳴いて取った牌は横に倒す(--mt は鳴いた牌の幅。倒した牌は幅が牌の高さ、高さが牌の幅の枠に入れる) ───── */
+.my-melds { --mt: calc(var(--hand-w) * 0.55); }
+.opp-hand { --mt: 3.4cqh; }
+.meld { align-items: flex-end; }
+.meld-side { position: relative; flex: none; width: calc(var(--mt) * 420 / 300); height: var(--mt); }
+.meld-side.stack { height: calc(var(--mt) * 2); }   /* 加槓: 倒した牌の上に、足した牌を重ねる */
+.meld-side > img.tile, .meld-side > .tile-wrap { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%) rotate(90deg); }
+.meld-side.stack > :first-child { top: 75%; }
+.meld-side.stack > :last-child { top: 25%; }
+/* 参加者のオートのページ: 小さいスマホでも右にはみ出さないよう、見出しの列は文字の分だけにし、ボタンを詰め、入らなければ折り返す */
+.detail-panel .forced-page { display: flex; flex-direction: column; gap: 1cqh; min-width: 0; }
+.detail-panel .forced-page .detail-row { grid-template-columns: max-content minmax(0, 1fr); gap: 0.8cqh 1.4cqh; }
+.detail-panel .forced-page .detail-row > .owner-preview { grid-column: 1 / -1; }
+.detail-panel .forced-page .detail-label { min-width: 0; max-width: 17cqh; }
+.detail-panel .forced-page .seg { flex-wrap: wrap; min-width: 0; }
+.detail-panel .forced-page .seg button.toggle { white-space: nowrap; padding-left: max(1.3cqh, 7px); padding-right: max(1.3cqh, 7px); }
+.detail-panel .forced-page .forced-people { min-width: 0; }
+.detail-panel .forced-page button.forced-person { max-width: 100%; white-space: normal; text-align: left; }

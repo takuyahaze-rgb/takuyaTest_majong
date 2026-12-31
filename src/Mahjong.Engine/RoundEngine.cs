@@ -436,7 +436,7 @@ public sealed class RoundEngine
         }
 
         foreach (var t in fromHand) p.Hand.Closed.Remove(t);
-        var meld = new Meld(type, fromHand.Append(tile).OrderBy(t => t.Kind).ToList(), fromSeat);
+        var meld = new Meld(type, fromHand.Append(tile).OrderBy(t => t.Kind).ToList(), fromSeat) { CalledTile = tile };
         p.Hand.Melds.Add(meld);
         _hub.Publish(new MeldDeclared(seat, meld));
 
@@ -481,7 +481,7 @@ public sealed class RoundEngine
         p.Hand.Closed.Remove(tile);
         int index = p.Hand.Melds.FindIndex(m => m.Type == MeldType.Pon && m.Kind == kind);
         var pon = p.Hand.Melds[index];
-        var meld = new Meld(MeldType.Kakan, pon.Tiles.Append(tile).ToList(), pon.FromSeat);
+        var meld = new Meld(MeldType.Kakan, pon.Tiles.Append(tile).ToList(), pon.FromSeat) { CalledTile = pon.CalledTile, AddedTile = tile };
         p.Hand.Melds[index] = meld;
         _kanSeats.Add(seat);
         _hub.Publish(new MeldDeclared(seat, meld));

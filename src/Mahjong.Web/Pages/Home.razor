@@ -415,7 +415,7 @@ else
                         {
                             <TileImage CssClass="back-tile" />
                         }
-                        @foreach (var m in p.Melds) { <MeldView Meld="m" TileClass="opp-meld-tile" Marks="marks" /> }
+                        @foreach (var m in p.Melds) { <MeldView Meld="m" TileClass="opp-meld-tile" Marks="marks" Seat="seat" PlayerCount="n" /> }
                         @for (int k = 0; k < p.KitaCount; k++) { <TileImage Tile="@KitaTile(k)" CssClass="@("opp-meld-tile kita" + marks.SameClass(KitaTile(k)))" Sparkle="true" /> }
                     </div>
                 </div>
@@ -697,7 +697,7 @@ else
             @if (view.Melds.Count > 0 || view.Players[0].KitaCount > 0)
             {
                 <div class="my-melds">
-                    @foreach (var m in view.Melds) { <MeldView Meld="m" TileClass="my-meld-tile" Marks="marks" /> }
+                    @foreach (var m in view.Melds) { <MeldView Meld="m" TileClass="my-meld-tile" Marks="marks" Seat="0" PlayerCount="n" /> }
                     @for (int k = 0; k < view.Players[0].KitaCount; k++) { <TileImage Tile="@KitaTile(k)" CssClass="@("my-meld-tile kita" + marks.SameClass(KitaTile(k)))" Sparkle="true" /> }
                 </div>
             }
@@ -1280,6 +1280,7 @@ else
     {
         var d = ForcedDraft;
         var candidates = ForcedCandidates;
+        <div class="forced-page">
         <div class="detail-section">特別なオート(選んだ参加者だけ AI に打たせる)</div>
         <div class="detail-row owner-row">
             <span class="detail-label">オートにする人<small>押して選ぶ(何人でも)</small></span>
@@ -1319,6 +1320,7 @@ else
                 : string.Join("、", changes.Select(c => $"{candidates.First(x => x.Seat == c.Seat).Name}: {(c.To is null ? "オートをやめる" : $"オート({CpuSettings.ShortName((AiLevel)c.To.Level)}・{(c.To.CanRelease ? "解除できる" : "解除できない")})")}"))))
         </div>
         <p class="forced-help">オートにした人の画面は暗くなり、「オート操作中」と出ます。AI はサーバーで打つので、その人が画面を閉じていても止まりません。</p>
+        </div>
     };
 
     /// <summary>管理者の設定の片側(<paramref name="others"/> が true なら参加者の画面)を選ぶ(まだ反映しない)。</summary>

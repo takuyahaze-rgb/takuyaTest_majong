@@ -50,6 +50,15 @@ public class FuzzTests
 
         public void OnEvent(GameEvent e)
         {
+            // 鳴いた牌(画面で横に倒す牌)が副露の中にある。暗槓には無く、加槓は足した牌も持つ
+            if (e is MeldDeclared md)
+            {
+                var m = md.Meld;
+                if (m.Type == MeldType.Ankan) Assert.Null(m.CalledTile);
+                else Assert.True(m.CalledTile is Tile c && m.Tiles.Contains(c), "鳴いた牌が副露に無い");
+                if (m.Type == MeldType.Kakan) Assert.True(m.AddedTile is Tile a && m.Tiles.Contains(a) && a != m.CalledTile, "加槓で足した牌が無い");
+                else Assert.Null(m.AddedTile);
+            }
             switch (e)
             {
                 case RoundStarted r:

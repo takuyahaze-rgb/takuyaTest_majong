@@ -15,6 +15,12 @@ public sealed record Meld(MeldType Type, IReadOnlyList<Tile> Tiles, int FromSeat
 
     /// <summary>他家の牌を使った副露か(暗槓だけが false)。</summary>
     public bool IsOpen => Type != MeldType.Ankan;
+
+    /// <summary>鳴いて取った牌(チー・ポン・大明槓、加槓は元のポンの牌。暗槓は null)。画面ではこの牌を横に倒して置く。</summary>
+    public Tile? CalledTile { get; init; }
+
+    /// <summary>加槓で足した牌(ほかは null)。画面では横に倒した牌の上に重ねる。</summary>
+    public Tile? AddedTile { get; init; }
 }
 
 /// <summary>手牌(閉じた牌+副露)。</summary>

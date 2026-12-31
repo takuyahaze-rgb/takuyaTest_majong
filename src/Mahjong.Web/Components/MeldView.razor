@@ -1,14 +1,26 @@
 @* 副露 1 組の表示。暗槓は両端を裏向きにする。
+   鳴いて取った牌は横に倒し、出した人の向きに置く(上家から: 左端、対面から: 2 枚目、下家から: 右端)。加槓で足した牌は、倒した牌の上に重ねる。
    ドラは光らせ、選んでいる牌と同じ種類の牌は目立たせる(Marks)。 *@
 @using Mahjong.Core
 @using Mahjong.Web.Game
 
 <span class="meld">
-    @for (int i = 0; i < Meld.Tiles.Count; i++)
+    @foreach (var (t, kind) in Layout())
     {
-        bool back = Meld.Type == MeldType.Ankan && (i == 0 || i == Meld.Tiles.Count - 1);
-        var t = Meld.Tiles[i];
-        <TileImage Tile="@(back ? null : t)" CssClass="@(back ? TileClass : TileClass + Marks?.SameClass(t))" Sparkle="@(!back && Marks?.IsDora(t) == true)" />
+        if (kind == Slot.Called)
+        {
+            <span class="meld-side @(Meld.AddedTile is not null ? "stack" : "")">
+                <TileImage Tile="t" CssClass="@(TileClass + Marks?.SameClass(t))" Sparkle="@(Marks?.IsDora(t) == true)" />
+                @if (Meld.AddedTile is Tile added)
+                {
+                    <TileImage Tile="added" CssClass="@(TileClass + Marks?.SameClass(added))" Sparkle="@(Marks?.IsDora(added) == true)" />
+                }
+            </span>
+        }
+        else
+        {
+            <TileImage Tile="@(kind == Slot.Back ? null : t)" CssClass="@(kind == Slot.Back ? TileClass : TileClass + Marks?.SameClass(t))" Sparkle="@(kind == Slot.Normal && Marks?.IsDora(t) == true)" />
+        }
     }
 </span>
 
@@ -20,4 +32,40 @@
 
     /// <summary>ドラと、選んでいる牌の種類(null なら印を付けない)。</summary>
     [Parameter] public TileMarks? Marks { get; set; }
+
+    /// <summary>この副露をした人の席(画面の席。鳴いた牌を倒す位置を、出した人の席との違いで決める)。</summary>
+    [Parameter] public int Seat { get; set; }
+
+    /// <summary>人数(3 人打ちは 3)。</summary>
+    [Parameter] public int PlayerCount { get; set; } = 4;
+
+    private enum Slot { Normal, Back, Called }
+
+    /// <summary>並べる牌と、その置き方。</summary>
+    private IEnumerable<(Tile Tile, Slot Kind)> Layout()
+    {
+        var tiles = Meld.Tiles;
+        if (Meld.Type == MeldType.Ankan || Meld.CalledTile is not Tile called || !tiles.Contains(called))
+        {
+            // 暗槓(両端を裏)と、鳴いた牌が分からない副露は今までどおり並べる
+            for (int i = 0; i < tiles.Count; i++)
+                yield return (tiles[i], Meld.Type == MeldType.Ankan && (i == 0 || i == tiles.Count - 1) ? Slot.Back : Slot.Normal);
+            yield break;
+        }
+        var rest = tiles.Where(t => t != called && t != Meld.AddedTile).ToList();
+        int pos = CalledPosition(Meld.FromSeat, Seat, PlayerCount, rest.Count);
+        for (int i = 0; i <= rest.Count; i++)
+        {
+            if (i == pos) yield return (called, Slot.Called);
+            if (i < rest.Count) yield return (rest[i], Slot.Normal);
+        }
+    }
+
+    /// <summary>倒す牌の位置(0 が左端)。上家から鳴いたら左端、下家からなら右端、対面からなら 2 枚目。</summary>
+    public static int CalledPosition(int fromSeat, int seat, int playerCount, int restCount)
+    {
+        int n = Math.Max(playerCount, 2);
+        int d = ((fromSeat - seat) % n + n) % n;
+        return d == n - 1 ? 0 : d == 1 ? restCount : Math.Min(1, restCount);
+    }
 }
