@@ -320,6 +320,57 @@ else
                                     </div>
                                 </div>
                             }
+                            @if (OwnerActive && mode == GameMode.Heroine)
+                            {
+                                @* 管理者だけ: この端末のヒロインの好感度と告白済み(管理者画面の「この端末の好感度」と同じもの。「実行」で反映する) *@
+                                <div class="detail-section">ヒロイン(管理者だけ・この端末)</div>
+                                <div class="detail-row owner-row">
+                                    <span class="detail-label">出てくるヒロイン<small>選択画面・アルバム</small></span>
+                                    @{ var shown = HeroineListDraft; }
+                                    <div class="detail-share seg">
+                                        <button class="toggle @(shown is null ? "on" : "")" title="管理者画面で決めた URL の設定のまま" @onclick="() => SetHeroineListDraft(null)">初期設定</button>
+                                        <button class="toggle @(shown is not null ? "on" : "")" @onclick="() => SetHeroineListDraft(shown ?? heroines.Select(h => h.Id).ToArray())">選ぶ</button>
+                                    </div>
+                                    @if (shown is not null)
+                                    {
+                                        <div class="detail-choices">
+                                            @foreach (var h in HeroineCatalog.AdminOrder)
+                                            {
+                                                var hh = h;
+                                                bool on = shown.Contains(hh.Id);
+                                                @* 1 人は残す(全員外すと選べなくなるので、最後の 1 人は外せない) *@
+                                                <button class="toggle owner-icon @(on ? "on" : "")" title="@hh.Name" disabled="@(on && shown.Count == 1)"
+                                                        @onclick="() => SetHeroineListDraft(on ? shown.Where(x => x != hh.Id).ToArray() : [.. shown, hh.Id])"><img src="@hh.Icon" alt="@hh.Name" draggable="false" /></button>
+                                            }
+                                        </div>
+                                    }
+                                    @Result("この端末", Text(string.Join("・", (shown is null ? heroinesByUrl : HeroineCatalog.All.Where(h => shown.Contains(h.Id))).Select(h => h.Name))
+                                        + (HeroineListDraftChanged ? "(実行で変わる。いまの対局はこのまま)" : "")))
+                                </div>
+                                @foreach (var h in HeroineRows)
+                                {
+                                    var hh = h;
+                                    var (hearts, confessed) = HeroineDraftOf(hh);
+                                    bool granted = Affection.IsConfessed(hh.Id) && !Affection.IsConfessedOnDevice(hh.Id);   // URL の設定(confessed=)で告白済み
+                                    <div class="detail-row owner-row heroine-row">
+                                        <span class="detail-label">@hh.Name<small>@(hh.Id == heroine?.Id ? "いま一緒に打っている子" : "")</small></span>
+                                        <div class="seg hearts-seg">
+                                            @for (int hn = 0; hn <= Heroine.MaxHearts; hn++)
+                                            {
+                                                int nn = hn;
+                                                <button class="toggle @(hearts == nn ? "on" : "")" title="ハート @nn 個" @onclick="() => SetHeroineDraft(hh, nn, confessed)">♥@nn</button>
+                                            }
+                                        </div>
+                                        <div class="detail-choices seg">
+                                            <button class="toggle @(!confessed ? "on" : "")" disabled="@granted" title="@(granted ? "URL の設定で" + hh.BondName + "済みなので、ここでは戻せません" : hh.BondName + "の前に戻す")" @onclick="() => SetHeroineDraft(hh, hearts, false)">@(hh.BondName)の前</button>
+                                            <button class="toggle @(confessed ? "on" : "")" title="@(hh.BondName)済みにする(特別な画像とスタンプが手に入る。場面は出さない)" @onclick="() => SetHeroineDraft(hh, hearts, true)">@(hh.BondName)済み</button>
+                                        </div>
+                                        @Result("いま", Text($"♥{Affection.GetHearts(hh.Id)}・{(Affection.IsConfessed(hh.Id) ? hh.BondName + "済み" : hh.BondName + "の前")}"
+                                            + (granted ? "(URL の設定)" : "")
+                                            + ((hearts, confessed) != (Affection.GetHearts(hh.Id), Affection.IsConfessed(hh.Id)) ? $" → 実行で ♥{hearts}・{(confessed ? hh.BondName + "済み" : hh.BondName + "の前")}" : "")))
+                                    </div>
+                                }
+                            }
                             @if (OwnerActive && CpuRows.Count > 0)
                             {
                                 @* 管理者だけ: CPU の強さ(対局中でも変えられる。ほかの設定と同じく「実行」で反映する) *@
@@ -947,12 +998,21 @@ else
     }
 
     /// <summary>実行していない管理者の選択があるか(画面の設定と CPU の強さ)。</summary>
-    private bool OwnerPending => OwnerPreview.HasChanges(ownerDraft, Battle.OwnerStyle) || CpuDraftChanged;
+    private bool OwnerPending => OwnerPreview.HasChanges(ownerDraft, Battle.OwnerStyle) || CpuDraftChanged || HeroineDraftChanged;
 
     /// <summary>選んだ管理者の設定を反映する(対戦では部屋のみんなにも送る)。</summary>
     private async Task ApplyOwnerDraftAsync()
     {
-        if (ownerDraft is null && !CpuDraftChanged) return;
+        if (ownerDraft is null && !CpuDraftChanged && !HeroineDraftChanged) return;
+        foreach (var (id, (hearts, confessed)) in heroineDraft)
+        {
+            if (Affection.GetHearts(id) != hearts) await Affection.SetHeartsAsync(id, hearts);
+            if (confessed && !Affection.IsConfessed(id)) await Affection.ConfessAsync(id);
+            else if (!confessed && Affection.IsConfessedOnDevice(id)) await Affection.ResetConfessionAsync(id);
+        }
+        heroineDraft.Clear();
+        if (HeroineListDraftChanged) await Affection.SetHeroineOverrideAsync(heroineListPick);
+        heroineListTouched = false;
         if (ownerDraft is { } draft) await Battle.SetOwnerStyleAsync(draft);
         if (CpuDraftChanged && cpuDraft is { } levels)
         {
@@ -973,7 +1033,43 @@ else
     {
         ownerDraft = null;
         cpuDraft = null;
+        heroineDraft.Clear();
+        heroineListTouched = false;
     }
+
+    // ───── 管理者のヒロインの好感度(おでかけモード。この端末の保存を変える) ─────
+
+    private readonly Dictionary<string, (int Hearts, bool Confessed)> heroineDraft = new();   // 選んだが、まだ実行していない好感度と告白済み
+
+    /// <summary>詳細設定に並べるヒロイン(いま一緒に打っている子を先に、ほかの遊べる子)。</summary>
+    private IEnumerable<Heroine> HeroineRows => heroines.Append(heroine).OfType<Heroine>().Distinct().OrderBy(h => h.Id == heroine?.Id ? 0 : 1);
+
+    private bool heroineListTouched;          // 出てくるヒロインを選んだか(まだ実行していない)
+    private IReadOnlyList<string>? heroineListPick;   // 選んだ出てくるヒロイン(null は初期設定=URL の設定)
+
+    /// <summary>詳細設定に出す、出てくるヒロイン(実行していない選択があればそれ。null は初期設定)。</summary>
+    private IReadOnlyList<string>? HeroineListDraft => heroineListTouched ? heroineListPick : Affection.HeroineOverride;
+
+    private void SetHeroineListDraft(IReadOnlyList<string>? ids)
+    {
+        heroineListTouched = true;
+        heroineListPick = ids is null ? null : HeroineCatalog.All.Where(h => ids.Contains(h.Id)).Select(h => h.Id).ToArray();
+        ownerApplied = false;
+    }
+
+    private bool HeroineListDraftChanged => heroineListTouched
+        && !(heroineListPick ?? []).SequenceEqual(Affection.HeroineOverride ?? []);
+
+    private (int Hearts, bool Confessed) HeroineDraftOf(Heroine h) =>
+        heroineDraft.TryGetValue(h.Id, out var d) ? d : (Affection.GetHearts(h.Id), Affection.IsConfessed(h.Id));
+
+    private void SetHeroineDraft(Heroine h, int hearts, bool confessed)
+    {
+        heroineDraft[h.Id] = (hearts, confessed);
+        ownerApplied = false;
+    }
+
+    private bool HeroineDraftChanged => heroineDraft.Any(kv => kv.Value != (Affection.GetHearts(kv.Key), Affection.IsConfessed(kv.Key))) || HeroineListDraftChanged;
 
     // ───── 管理者の CPU の強さ(対局中に変える) ─────
 
@@ -1244,7 +1340,10 @@ else
 
     /// <summary>局の結果の役の読み上げの声。和了した人が役の声を決めていれば、その声。</summary>
     private VoiceStyle RevealVoice(RoundResult r) => r.Wins.Count > 0 ? OwnerStyles.YakuVoiceOf(SeatStyleOf(r.Wins[0].Winner), yakuVoice) : yakuVoice;
-    private IReadOnlyList<Heroine> heroines = HeroineCatalog.All;   // 遊べる女の子(URL の設定 heroines=…。管理者が解放した子。無ければ全員)
+    private IReadOnlyList<Heroine> heroinesByUrl = HeroineCatalog.All;   // 遊べる女の子(URL の設定 heroines=…。管理者が解放した子。無ければ全員)
+
+    /// <summary>遊べる女の子(管理者が対局中の詳細設定でこの端末に決めたもの、無ければ URL の設定)。</summary>
+    private IReadOnlyList<Heroine> heroines => Affection.HeroinesOn(heroinesByUrl);
 
     /// <summary>遊べる女の子がずんだもんだけか(キャラクター選択画面の背景をずんだもんの絵にする)。</summary>
     private bool OnlyZundamon => heroines is [{ Id: "zundamon" }];
@@ -1306,7 +1405,7 @@ else
         iconsByUrl = OwnerIcons.ParseAllowed(query[OwnerIcons.Key]);   // 選べるアイコン(管理者画面で選ぶ)
         yakuVoice = VoiceSettings.ParseYaku(query["yvoice"], voice);   // 役の読み上げの声(無ければ掛け声と同じ声)
         heroineVoices = HeroineVoices.Parse(query["hvoice"]);   // 女の子の声(管理者画面で選ぶ)
-        heroines = GameModes.ParseHeroines(query["heroines"]);   // 遊べる(管理者画面で解放した)女の子。無ければ全員
+        heroinesByUrl = GameModes.ParseHeroines(query["heroines"]);   // 遊べる(管理者画面で解放した)女の子。無ければ全員
         bgms = BgmSettings.ParseAll(query);   // 場面ごとの BGM(管理者画面で選ぶ)
         loveBgms = LoveBgm.Parse(query[LoveBgm.Key]);   // 女の子ごとの告白の場面の BGM(管理者画面で選ぶ)
         await LoadBgmOnAsync();   // BGM を止めていたら、止めたまま
@@ -1930,7 +2029,7 @@ else
         // 対戦の部屋にいるときは、いま出すアイコンをサーバーに送る(変わったときだけ)
         if (mode == GameMode.Battle) _ = Battle.SyncIconAsync(MyIcon?.Id);
         // 管理者でなくなったら(終局したなど)、実行していない選択は捨てる
-        if (!OwnerActive && (ownerDraft is not null || cpuDraft is not null || ownerApplied)) { ownerDraft = null; cpuDraft = null; ownerApplied = false; }
+        if (!OwnerActive && (ownerDraft is not null || cpuDraft is not null || heroineDraft.Count > 0 || heroineListTouched || ownerApplied)) { ownerDraft = null; cpuDraft = null; heroineDraft.Clear(); heroineListTouched = false; ownerApplied = false; }
         // 管理者がオートを「無くす」にしたら、オート中でもやめる(ボタンはもう出ていない)
         if (autoPlay && !AutoOn)
         {

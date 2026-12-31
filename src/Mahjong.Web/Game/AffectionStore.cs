@@ -42,6 +42,7 @@ public sealed class AffectionStore(IKeyValueStorage storage)
     private const string KeyPrefix = "mahjong.affection.";
     private const string ConfessedPrefix = "mahjong.confessed.";
     private const string SelectedKey = "mahjong.heroine.selected";
+    private const string OwnerHeroinesKey = "mahjong.heroines.owner";
 
     private readonly Dictionary<string, int> _hearts = new();
     private readonly HashSet<string> _confessed = new();
@@ -62,7 +63,32 @@ public sealed class AffectionStore(IKeyValueStorage storage)
             if (await storage.GetAsync(ConfessedPrefix + h.Id) == "1") _confessed.Add(h.Id);
         }
         SelectedId = HeroineCatalog.Find(await storage.GetAsync(SelectedKey))?.Id;
+        HeroineOverride = ParseIds(await storage.GetAsync(OwnerHeroinesKey));
         _loaded = true;
+    }
+
+    /// <summary>
+    /// 管理者が対局中の詳細設定で決めた、この端末で出てくるヒロインの ID(紹介の順。null は URL の設定 heroines= のまま)。
+    /// </summary>
+    public IReadOnlyList<string>? HeroineOverride { get; private set; }
+
+    /// <summary>この端末で出てくるヒロインを決める(null・空で URL の設定に戻す。知らない ID は捨てる)。</summary>
+    public async Task SetHeroineOverrideAsync(IEnumerable<string>? heroineIds)
+    {
+        HeroineOverride = ParseIds(heroineIds is null ? null : string.Join(",", heroineIds));
+        if (HeroineOverride is null) await storage.RemoveAsync(OwnerHeroinesKey);
+        else await storage.SetAsync(OwnerHeroinesKey, string.Join(",", HeroineOverride));
+    }
+
+    /// <summary>出てくるヒロイン(管理者が決めていればそれ、無ければ <paramref name="byUrl"/>)。</summary>
+    public IReadOnlyList<Heroine> HeroinesOn(IReadOnlyList<Heroine> byUrl) =>
+        HeroineOverride is { } ids ? HeroineCatalog.All.Where(h => ids.Contains(h.Id)).ToArray() : byUrl;
+
+    private static IReadOnlyList<string>? ParseIds(string? text)
+    {
+        var set = (text ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToHashSet();
+        var ids = HeroineCatalog.All.Where(h => set.Contains(h.Id)).Select(h => h.Id).ToArray();
+        return ids.Length > 0 ? ids : null;
     }
 
     /// <summary>今のハートの数(0〜5)。</summary>

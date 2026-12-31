@@ -1899,3 +1899,5 @@ img.tile.wait-tile { width: 5cqh; }
 }
 /* 管理者の左の列のいちばん下の「閉じる」(実行・元に戻すの下。列の幅いっぱい) */
 .detail-panel .owner-apply button.detail-close { align-self: stretch; justify-content: center; text-align: center; margin-top: 0.4cqh; padding: max(1.2cqh, 7px) 2cqh; font-size: max(2.9cqh, 13px); }
+/* 管理者のヒロインの好感度(♥0〜♥5 の 6 つ。スマホの横向きでも欄に収まるよう左右を詰める) */
+.detail-panel .seg.hearts-seg button.toggle { padding-left: max(1.2cqh, 6px); padding-right: max(1.2cqh, 6px); }

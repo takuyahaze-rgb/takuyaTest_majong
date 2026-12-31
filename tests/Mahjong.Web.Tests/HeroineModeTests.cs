@@ -82,6 +82,26 @@ public class HeroineModeTests
     }
 
     [Fact]
+    public async Task 管理者が決めた出てくるヒロインはこの端末に保存し_初期設定に戻せる()
+    {
+        var storage = new MemoryStorage();
+        var store = new AffectionStore(storage);
+        await store.LoadAsync();
+        var byUrl = GameModes.ParseHeroines("zundamon");
+        Assert.Equal(["zundamon"], store.HeroinesOn(byUrl).Select(h => h.Id));   // 決めていなければ URL の設定
+        await store.SetHeroineOverrideAsync(["miu", "nobody", "rena"]);   // 知らない ID は捨て、紹介の順に並べる
+        Assert.Equal(["rena", "miu"], store.HeroinesOn(byUrl).Select(h => h.Id));
+        var next = new AffectionStore(storage);
+        await next.LoadAsync();
+        Assert.Equal(["rena", "miu"], next.HeroineOverride);
+        await next.SetHeroineOverrideAsync(null);
+        Assert.Equal(["zundamon"], next.HeroinesOn(byUrl).Select(h => h.Id));
+        Assert.Empty(storage.Data.Keys.Where(k => k == "mahjong.heroines.owner"));
+        await next.SetHeroineOverrideAsync([]);   // 空も初期設定
+        Assert.Null(next.HeroineOverride);
+    }
+
+    [Fact]
     public async Task 壊れた保存値は0から5の範囲に直す()
     {
         var storage = new MemoryStorage();
