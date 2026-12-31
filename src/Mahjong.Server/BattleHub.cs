@@ -85,7 +85,7 @@ public sealed class BattleHub(RoomRegistry rooms, OwnerKey ownerKey) : Hub
     {
         if (!ownerKey.Matches(key)) return false;
         if (rooms.Current(Context.ConnectionId) is var (room, id) && room.StateFor(id) is { } state && state.YourSeat != seat)
-            room.SetForcedAuto(seat, forced);
+            room.SetForcedAuto(seat, forced, id);
         return true;
     }
 

@@ -337,7 +337,7 @@ else
                                 @foreach (var (index, name) in CpuRows)
                                 {
                                     var ci = index;
-                                    <div class="detail-row owner-row">
+                                    <div class="detail-row owner-row cpu-row">
                                         <span class="detail-label">@name</span>
                                         <div class="seg">
                                             @foreach (var lv in CpuSettings.Levels)
@@ -719,6 +719,8 @@ else
                 {
                     <p class="forced-auto-note">管理者が解除するまで、このまま AI が打ちます。</p>
                 }
+                @* 暗い膜で右上の「退局」が押せないので、ここにも置く(確かめてから部屋を出る) *@
+                <button class="forced-auto-quit" @onclick="QuitPressed">🚪 退局</button>
             </div>
         </div>
     }
@@ -2287,11 +2289,28 @@ else
         }
         if (!Play.HasGame) quitConfirmOpen = false;   // 対局が終わったら退局の確認も閉じる(次の対局で出てこないように)
         HideHandsForStartEffect();
+        CloseOverlaysOnResult();
         CheckHeart();
         PlayDiscardSoundIfNeeded();
         AutoPlayIfRequested();
         _ = AutoStepAsync();
         InvokeAsync(StateHasChanged);
+    }
+
+    private object? overlaysClosedFor;   // 開いている画面を閉じ終えた局の結果・終局の結果
+
+    /// <summary>
+    /// 局の結果(点数の計算)や終局の画面に入るとき、詳細設定・スタンプ・アイコンの一覧が開いていたら閉じる
+    /// (結果の画面の上に重なって見えなくならないように)。結果ごとに 1 回だけなので、そのあと開き直すのはかまわない。
+    /// </summary>
+    private void CloseOverlaysOnResult()
+    {
+        object? result = Play.RoundResult is { } r ? r : Play.FinalResult is { } g && !Play.IsRunning ? g : null;
+        if (result is null || ReferenceEquals(result, overlaysClosedFor)) return;
+        overlaysClosedFor = result;
+        detailOpen = false;
+        stampPanel = null;
+        iconPickerOpen = false;
     }
 
     private int gameNumber;   // ブラウザの中の対局を始めた回数

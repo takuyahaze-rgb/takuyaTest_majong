@@ -104,6 +104,9 @@ public sealed class BattleMember(string playerId, string name, int seat)
     /// <summary>特別なオート(AI が代わりに打つ)の設定。null なら自分で打つ。</summary>
     public ForcedAuto? Forced { get; set; }
 
+    /// <summary>特別なオートにした管理者(その人が部屋を抜けたら、解除できないオートも本人が解除できるようにする)。</summary>
+    public string? ForcedBy { get; set; }
+
     /// <summary>続けて時間切れでツモ切りになった回数(自分で操作したら 0 に戻す)。</summary>
     public int TimeoutTurns { get; set; }
 }
@@ -216,6 +219,7 @@ public sealed class BattleRoom
             {
                 _members.Remove(m);
             }
+            FreeForcedByLocked(playerId);
             PassHostIfNeeded();
         }
         BroadcastRoom();
@@ -236,6 +240,7 @@ public sealed class BattleRoom
             if (!IsPlaying) _members.Remove(m);   // 確かめている間に対局が終わった: 待機中の切断と同じく部屋を出たことにする
             m.IsConnected = false;
             m.Agent?.TakeOverByCpu();
+            FreeForcedByLocked(playerId);
             PassHostIfNeeded();
         }
         BroadcastRoom();
@@ -394,7 +399,7 @@ public sealed class BattleRoom
     /// 特別なオートにする・やめる(管理者だけ。合言葉はハブで確かめてから呼ぶ)。<paramref name="seat"/> は部屋の席の番号。
     /// null でやめる。入力待ちのところなら、すぐ AI が代わりに打つ。返り値はその席に人がいたか。
     /// </summary>
-    public bool SetForcedAuto(int seat, ForcedAuto? forced)
+    public bool SetForcedAuto(int seat, ForcedAuto? forced, string? byPlayerId = null)
     {
         RemotePlayerAgent? agent;
         lock (_lock)
@@ -403,6 +408,7 @@ public sealed class BattleRoom
             var m = _members.FirstOrDefault(x => x.Seat == seat && !x.HasLeft);
             if (m is null) return false;
             m.Forced = forced is null ? null : forced.Normalize() with { ByTimeout = false };
+            m.ForcedBy = m.Forced is null ? null : byPlayerId;
             m.TimeoutTurns = 0;
             agent = m.Forced is not null ? m.Agent : null;
         }
@@ -422,11 +428,21 @@ public sealed class BattleRoom
             var m = _members.FirstOrDefault(x => x.PlayerId == playerId);
             if (m?.Forced is not { CanRelease: true }) return false;
             m.Forced = null;
+            m.ForcedBy = null;
             m.TimeoutTurns = 0;
         }
         BroadcastRoom();
         Broadcast();
         return true;
+    }
+
+    /// <summary>
+    /// 管理者が部屋を抜けた・切断したら、その人が「解除できない」でオートにした人も、自分で解除できるようにする(解除する人がいなくなって、ずっとオートのままにならないように)。
+    /// </summary>
+    private void FreeForcedByLocked(string playerId)
+    {
+        foreach (var x in _members.Where(x => x.ForcedBy == playerId && x.Forced is { CanRelease: false }))
+            x.Forced = x.Forced! with { CanRelease = true };
     }
 
     /// <summary>時間切れのツモ切りが続いたので、CPU に切り替える(その人は「自分で打つ」で戻れる)。</summary>

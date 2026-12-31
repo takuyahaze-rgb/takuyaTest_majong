@@ -195,6 +195,27 @@ public class BattleRoomTests
     }
 
     [Fact]
+    public async Task 解除できないオートにした管理者が抜けたら_本人が解除できるようになる()
+    {
+        var (room, sender) = NewRoom();
+        sender.AutoPlay.Add("a");
+        room.Join("a", "A");
+        room.Join("b", "B");
+        room.Join("c", "C");
+        room.UpdateSettings("a", new BattleSettings(GameLength.Tonpuu, 0));
+        Assert.True(room.Start("a", seed: 11));
+        await WaitUntilAsync(() => sender.Snapshots.TryGetValue("b", out var s) && s.View is not null);
+        Assert.True(room.SetForcedAuto(1, new ForcedAuto(4, CanRelease: false), byPlayerId: "c"));
+        Assert.False(room.ReleaseForcedAuto("b"));
+        room.Leave("a");   // ほかの人が抜けても変わらない
+        Assert.False(room.ReleaseForcedAuto("b"));
+        room.Disconnect("c");   // オートにした管理者が切断した
+        Assert.Equal(new ForcedAuto(4, CanRelease: true), sender.Rooms["b"].Seats[1].Forced);
+        Assert.True(room.ReleaseForcedAuto("b"));
+        room.Close();
+    }
+
+    [Fact]
     public async Task 時間切れのツモ切りが2回続くとCPUに切り替わり_自分で打つに戻せて_次の対局では戻っている()
     {
         var (room, sender) = NewRoom(new BattleTiming

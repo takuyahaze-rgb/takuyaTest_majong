@@ -1112,11 +1112,11 @@ button.intro-bubble .replay { flex: none; font-size: 1.2rem; }
 .dialog .waiting { font-weight: bold; font-size: max(3.4cqh, 16px); margin: 14px 0 4px; }   /* 「ほかの人が「次へ」を押すのを待っています…」。見やすいよう大きく */
 
 /* 持ち時間の残り(鳴きのポップアップと、自分の番の右下に出す) */
-.countdown { position: relative; height: 3.2cqh; min-width: 30cqh; border-radius: 999px; background: rgba(0, 0, 0, 0.45); overflow: hidden; }
+.countdown { position: relative; height: max(5cqh, 22px); min-width: max(42cqh, 160px); border-radius: 999px; background: rgba(0, 0, 0, 0.6); border: max(0.35cqh, 2px) solid rgba(255, 255, 255, 0.85); box-shadow: 0 0 1cqh rgba(0, 0, 0, 0.5); overflow: hidden; box-sizing: border-box; }
 .countdown .bar { position: absolute; inset: 0 auto 0 0; background: #4fc36b; transition: width 0.2s linear; }
 .countdown.bank .bar { background: #f39c12; }
 .countdown.hurry .bar { background: #e74c3c; }
-.countdown .sec { position: relative; display: block; text-align: center; font-size: 2.4cqh; line-height: 3.2cqh; font-weight: bold; color: #fff; text-shadow: 0 0.1cqh 0.3cqh rgba(0, 0, 0, 0.8); }
+.countdown .sec { position: relative; display: block; text-align: center; font-size: max(3.4cqh, 14px); line-height: calc(max(5cqh, 22px) - 2 * max(0.35cqh, 2px)); font-weight: bold; color: #fff; white-space: nowrap; text-shadow: 0 0 0.4cqh #000, 0 0.15cqh 0.4cqh #000; }
 .call-popup .countdown { margin-bottom: 1.2cqh; }
 .actions .countdown { margin-bottom: 1cqh; align-self: stretch; }
 
@@ -1975,3 +1975,14 @@ button.heroine-gear.on { background: var(--accent); color: #3a2600; }
 .detail-panel .forced-page .seg button.toggle { white-space: nowrap; padding-left: max(1.3cqh, 7px); padding-right: max(1.3cqh, 7px); }
 .detail-panel .forced-page .forced-people { min-width: 0; }
 .detail-panel .forced-page button.forced-person { max-width: 100%; white-space: normal; text-align: left; }
+.forced-auto-box button.forced-auto-quit { display: block; margin: 12px auto 0; min-height: 40px; padding: 6px 20px; font-size: clamp(13px, 2.6svh, 16px); border-radius: 10px; background: rgba(255, 255, 255, 0.14); color: #fff; border: 1px solid rgba(255, 255, 255, 0.4); }
+/* 詳細設定のどのページも、小さいスマホで右にはみ出さないよう、右の列は縮められるようにし、入らないボタンの列は折り返す */
+.detail-row { grid-template-columns: 28cqh minmax(0, 1fr); }
+.detail-panel .seg { flex-wrap: wrap; max-width: 100%; }
+/* 基本の「CPU の強さ」の行: 小さいスマホでも 1 行に収まるよう、見出しの列は名前の分だけにし、Lv のボタンを詰める */
+.detail-panel .detail-row.cpu-row { grid-template-columns: max-content minmax(0, 1fr); gap: 0.6cqh 1.4cqh; }
+.detail-panel .detail-row.cpu-row > .owner-preview { grid-column: 1 / -1; }
+.detail-panel .detail-row.cpu-row .detail-label { min-width: 0; max-width: 17cqh; }
+.detail-panel .detail-row.cpu-row .seg button.toggle { white-space: nowrap; padding-left: max(1.3cqh, 7px); padding-right: max(1.3cqh, 7px); }
+/* アイコンの選び直しの「なし」は丸の真ん中に */
+.icon-picker button.icon-pick.none { display: flex; align-items: center; justify-content: center; text-align: center; white-space: nowrap; line-height: 1; padding: 0; }
