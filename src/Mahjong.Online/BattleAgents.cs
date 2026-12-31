@@ -1,3 +1,4 @@
+using Mahjong.AI;
 using Mahjong.Core;
 
 namespace Mahjong.Online;
@@ -58,9 +59,22 @@ internal sealed class RoomCpuAgent(IPlayerAgent inner, BattleRoom room) : IPlaye
 /// 制限時間を過ぎたら自動で打ち(打牌はツモ切り、鳴き・ロンはパス)、切断中は CPU が代わりに打つ。
 /// リーチ中にツモ切りしかできないときは自動でツモ切りする。
 /// </summary>
-public sealed class RemotePlayerAgent(BattleRoom room, BattleMember member, IPlayerAgent cpu) : IPlayerAgent
+public sealed class RemotePlayerAgent(BattleRoom room, BattleMember member, IPlayerAgent cpu, Func<AiLevel, IPlayerAgent>? createAi = null) : IPlayerAgent
 {
     private readonly object _lock = new();
+    private readonly Dictionary<AiLevel, IPlayerAgent> _autoAis = new();   // 特別なオートで打つ AI(強さごとに 1 つ作って使い回す)
+
+    /// <summary>特別なオートで打つ AI(作れなければ切断したときの CPU)。</summary>
+    private IPlayerAgent ForcedAi(ForcedAuto forced)
+    {
+        var level = (AiLevel)Math.Clamp(forced.Level, 1, 5);
+        if (createAi is null) return cpu;
+        lock (_autoAis)
+        {
+            if (!_autoAis.TryGetValue(level, out var ai)) _autoAis[level] = ai = createAi(level);
+            return ai;
+        }
+    }
     private TaskCompletionSource<TurnAction>? _turn;
     private TaskCompletionSource<CallDecision>? _call;
     private PlayerView? _view;
@@ -89,6 +103,12 @@ public sealed class RemotePlayerAgent(BattleRoom room, BattleMember member, IPla
             await Task.Delay(room.Timing.CpuDelayMs, room.Token);
             return await cpu.ChooseTurnActionAsync(view, options);
         }
+        if (member.Forced is { } forced)
+        {
+            // 特別なオート: AI が代わりに打つ(CPU と同じく 1 秒おいてから)
+            await Task.Delay(room.Timing.CpuDelayMs, room.Token);
+            return await ForcedAi(forced).ChooseTurnActionAsync(view, options);
+        }
 
         var tcs = new TaskCompletionSource<TurnAction>(TaskCreationOptions.RunContinuationsAsynchronously);
         lock (_lock)
@@ -101,7 +121,10 @@ public sealed class RemotePlayerAgent(BattleRoom room, BattleMember member, IPla
         room.Broadcast();
         try
         {
-            return await WaitAsync(tcs.Task, () => TimeoutTurn(options));
+            var (action, timedOut) = await WaitAsync(tcs.Task, () => TimeoutTurn(options));
+            if (!timedOut) member.TimeoutTurns = 0;
+            else if (++member.TimeoutTurns >= ForcedAuto.TimeoutTurnsToCpu) room.ForceAutoByTimeout(member);   // 時間切れのツモ切りが続いたら CPU に切り替える
+            return action;
         }
         finally
         {
@@ -114,9 +137,10 @@ public sealed class RemotePlayerAgent(BattleRoom room, BattleMember member, IPla
     {
         await room.Gate.WaitAsync();
         room.CaptureViews();
-        if (!member.IsConnected)
+        if (!member.IsConnected || member.Forced is not null)
         {
-            var decision = await cpu.ChooseCallAsync(view, options);
+            var ai = member.IsConnected && member.Forced is { } forced ? ForcedAi(forced) : cpu;
+            var decision = await ai.ChooseCallAsync(view, options);
             if (decision.Type != CallType.Pass) await Task.Delay(room.Timing.CpuDelayMs, room.Token);
             return decision;
         }
@@ -132,7 +156,9 @@ public sealed class RemotePlayerAgent(BattleRoom room, BattleMember member, IPla
         room.Broadcast();
         try
         {
-            return await WaitAsync(tcs.Task, () => CallDecision.Pass);
+            var (decision, timedOut) = await WaitAsync(tcs.Task, () => CallDecision.Pass);
+            if (!timedOut) member.TimeoutTurns = 0;   // 自分で操作した(鳴き・ロンの時間切れは数えない)
+            return decision;
         }
         finally
         {
@@ -162,7 +188,15 @@ public sealed class RemotePlayerAgent(BattleRoom room, BattleMember member, IPla
     }
 
     /// <summary>切断したときに、待っている問い合わせを CPU に任せる。</summary>
-    public void TakeOverByCpu()
+    public void TakeOverByCpu() => TakeOverBy(cpu, 0);
+
+    /// <summary>特別なオートにしたときに、待っている問い合わせを AI に任せる(CPU と同じく 1 秒おいてから)。</summary>
+    public void TakeOverByForced()
+    {
+        if (member.Forced is { } forced) TakeOverBy(ForcedAi(forced), room.Timing.CpuDelayMs);
+    }
+
+    private void TakeOverBy(IPlayerAgent ai, int delayMs)
     {
         TaskCompletionSource<TurnAction>? turn;
         TaskCompletionSource<CallDecision>? call;
@@ -172,9 +206,13 @@ public sealed class RemotePlayerAgent(BattleRoom room, BattleMember member, IPla
         lock (_lock) { turn = _turn; call = _call; turnOptions = PendingTurn; callOptions = PendingCall; view = _view; }
         if (view is null) return;
         if (turn is not null && turnOptions is not null)
-            _ = cpu.ChooseTurnActionAsync(view, turnOptions).ContinueWith(t => turn.TrySetResult(t.Result), TaskContinuationOptions.OnlyOnRanToCompletion);
+            _ = Task.Run(async () =>
+            {
+                if (delayMs > 0) await Task.Delay(delayMs, room.Token);
+                turn.TrySetResult(await ai.ChooseTurnActionAsync(view, turnOptions));
+            });
         if (call is not null && callOptions is not null)
-            _ = cpu.ChooseCallAsync(view, callOptions).ContinueWith(t => call.TrySetResult(t.Result), TaskContinuationOptions.OnlyOnRanToCompletion);
+            _ = Task.Run(async () => call.TrySetResult(await ai.ChooseCallAsync(view, callOptions)));
     }
 
     /// <summary>対局をやめるときに、待っている問い合わせを打ち切る。</summary>
@@ -193,10 +231,10 @@ public sealed class RemotePlayerAgent(BattleRoom room, BattleMember member, IPla
     /// 操作が届くか、制限時間と持ち時間が過ぎるまで待つ。過ぎたら <paramref name="onTimeout"/> の手にする。
     /// 1 手の制限時間を超えて考えた分は、持ち時間から減らす。
     /// </summary>
-    private async Task<T> WaitAsync<T>(Task<T> input, Func<T> onTimeout)
+    private async Task<(T Value, bool TimedOut)> WaitAsync<T>(Task<T> input, Func<T> onTimeout)
     {
         int limitMs = room.Timing.TimeLimitMs(room.Settings);
-        if (limitMs <= 0) return await input.WaitAsync(room.Token);
+        if (limitMs <= 0) return (await input.WaitAsync(room.Token), false);
         var started = DateTime.UtcNow;
         var timeout = Task.Delay(limitMs + member.BankMs + room.Timing.TimeLimitGraceMs, room.Token);
         var done = await Task.WhenAny(input, timeout);
@@ -204,7 +242,7 @@ public sealed class RemotePlayerAgent(BattleRoom room, BattleMember member, IPla
         int overMs = (int)(DateTime.UtcNow - started).TotalMilliseconds - limitMs;
         if (overMs > 0) member.BankMs = Math.Max(0, member.BankMs - overMs);
         if (done != input) member.BankMs = 0;   // 時間切れなら持ち時間は使い切った
-        return done == input ? await input : onTimeout();
+        return done == input ? (await input, false) : (onTimeout(), true);
     }
 
     /// <summary>時間切れの打牌: ツモ牌を捨てる(ツモ牌が無い・捨てられないときは最後の牌)。</summary>

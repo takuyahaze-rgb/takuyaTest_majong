@@ -278,6 +278,7 @@ public sealed class BattleClient(IKeyValueStorage storage) : IGameSession, IAsyn
         {
             await storage.RemoveAsync(OwnerKeyName);
             IsOwner = false;
+            _savedKeyVerified = false;
             Notify();
             return false;
         }
@@ -296,7 +297,9 @@ public sealed class BattleClient(IKeyValueStorage storage) : IGameSession, IAsyn
             return false;
         }
         await storage.SetAsync(OwnerKeyName, key);
-        if (matched == true && byHub && !IsOwner) { IsOwner = true; Notify(); }
+        if (matched == true && byHub && !IsOwner) IsOwner = true;
+        if (matched == true) _savedKeyVerified = true;   // 通常・ヒロインモードでも管理者になる
+        Notify();
         return matched;
     }
 
@@ -323,8 +326,26 @@ public sealed class BattleClient(IKeyValueStorage storage) : IGameSession, IAsyn
 
     private string? _sessionKey;   // 対局中に入れた合言葉(この対局が終わるまでメモリーにだけ置く)
 
-    /// <summary>対局中に入れた合言葉で管理者になっているか(通常モード・ヒロインモード。対戦モードは <see cref="IsOwner"/>)。</summary>
-    public bool IsLocalOwner { get; private set; }
+    private bool _localSessionOwner;   // 対局中に入れた合言葉が合っていた(終局まで)
+    private bool _savedKeyVerified;    // この端末に保存した合言葉(クレジットで入れたもの)が合っていると確かめた
+
+    /// <summary>
+    /// 通常モード・ヒロインモードで管理者か(対戦モードは <see cref="IsOwner"/>)。対局中に入れた合言葉が合っていたとき(終局まで)と、
+    /// クレジットで入れて保存した合言葉が合っていると確かめたとき(消すまで。どのモードでも管理者になる)。
+    /// </summary>
+    public bool IsLocalOwner => _localSessionOwner || _savedKeyVerified;
+
+    /// <summary>
+    /// 保存した合言葉を確かめて、合っていれば通常モード・ヒロインモードでも管理者にする(モードの画面を開いたとき。保存していなければ何もしない)。
+    /// 一度確かめたら、開いている間はもう確かめない。
+    /// </summary>
+    public async Task CheckSavedOwnerAsync(string serverUrl)
+    {
+        if (_savedKeyVerified || !await HasOwnerKeyAsync()) return;
+        if (await VerifySavedOwnerKeyAsync(serverUrl) != true) return;
+        _savedKeyVerified = true;
+        Notify();
+    }
 
     /// <summary>対局中に入れた合言葉を持っているか。</summary>
     public bool HasSessionKey => _sessionKey is not null;
@@ -364,7 +385,7 @@ public sealed class BattleClient(IKeyValueStorage storage) : IGameSession, IAsyn
         if (matched != true) return matched;
         _sessionKey = key;
         if (battle) IsOwner = true;
-        else IsLocalOwner = true;
+        else _localSessionOwner = true;
         Notify();
         return true;
     }
@@ -387,8 +408,13 @@ public sealed class BattleClient(IKeyValueStorage storage) : IGameSession, IAsyn
     }
 
     /// <summary>この端末に保存した合言葉を、確かめるだけの URL で確かめる(保存していなければ false)。</summary>
-    public async Task<bool?> VerifySavedOwnerKeyAsync(string serverUrl) =>
-        await storage.GetAsync(OwnerKeyName) is { } saved && !string.IsNullOrWhiteSpace(saved) ? await VerifyOwnerKeyAsync(saved, serverUrl) : false;
+    public async Task<bool?> VerifySavedOwnerKeyAsync(string serverUrl)
+    {
+        bool? matched = await storage.GetAsync(OwnerKeyName) is { } saved && !string.IsNullOrWhiteSpace(saved) ? await VerifyOwnerKeyAsync(saved, serverUrl) : false;
+        if (matched == true && !_savedKeyVerified) { _savedKeyVerified = true; Notify(); }
+        else if (matched == false && _savedKeyVerified) { _savedKeyVerified = false; Notify(); }
+        return matched;
+    }
 
     /// <summary>
     /// 対局中に入れた合言葉を忘れる(終局したとき・対局をやめたとき)。対戦モードで、保存した合言葉が無ければ管理者でもなくなり、
@@ -398,7 +424,7 @@ public sealed class BattleClient(IKeyValueStorage storage) : IGameSession, IAsyn
     {
         if (_sessionKey is not { } key) return;
         _sessionKey = null;
-        IsLocalOwner = false;
+        _localSessionOwner = false;
         if (IsOwner && !await HasOwnerKeyAsync())
         {
             IsOwner = false;
@@ -565,6 +591,22 @@ public sealed class BattleClient(IKeyValueStorage storage) : IGameSession, IAsyn
     public int BankMs => _snapshot?.BankMs ?? 0;
     public int BankSeconds => _snapshot?.BankSeconds ?? 0;
     public bool CanUseAiSupport => _snapshot?.AiSupport ?? AiSupport;
+
+    /// <summary>自分の席が特別なオート(AI が代わりに打っている)なら、その設定(対局中だけ)。</summary>
+    public ForcedAuto? Forced => _snapshot is { IsRunning: true } s ? s.Forced : null;
+
+    /// <summary>特別なオートを自分で解除する(解除できるときだけ。サーバーが断れば何も変わらない)。</summary>
+    public async Task ReleaseForcedAutoAsync()
+    {
+        if (Room is not null) await TrySendAsync(h => h.InvokeAsync<bool>(BattleHubNames.ReleaseForcedAuto));
+    }
+
+    /// <summary>参加者(部屋の席の番号)を特別なオートにする・やめる(管理者だけ。null でやめる)。</summary>
+    public async Task SetForcedAutoAsync(int seat, ForcedAuto? forced)
+    {
+        if (IsOwner && Room is not null && await OwnerKeyAsync() is { } key)
+            await TrySendAsync(h => h.InvokeAsync<bool>(BattleHubNames.SetForcedAuto, key, seat, forced));
+    }
 
     public void Submit(TurnAction action)
     {

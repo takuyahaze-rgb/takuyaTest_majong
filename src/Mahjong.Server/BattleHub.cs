@@ -77,6 +77,22 @@ public sealed class BattleHub(RoomRegistry rooms, OwnerKey ownerKey) : Hub
         return true;
     }
 
+    /// <summary>
+    /// 管理者の合言葉を確かめ、合っていればその席(部屋の席の番号)の人を特別なオートにする(<paramref name="forced"/> が null ならやめる)。
+    /// 自分の席は選べない。返り値は合言葉が合っていたか。
+    /// </summary>
+    public bool SetForcedAuto(string key, int seat, ForcedAuto? forced)
+    {
+        if (!ownerKey.Matches(key)) return false;
+        if (rooms.Current(Context.ConnectionId) is var (room, id) && room.StateFor(id) is { } state && state.YourSeat != seat)
+            room.SetForcedAuto(seat, forced);
+        return true;
+    }
+
+    /// <summary>自分の特別なオートを解除する(管理者が「解除できる」にしたとき・時間切れで切り替わったときだけ)。返り値は解除したか。</summary>
+    public bool ReleaseForcedAuto() =>
+        rooms.Current(Context.ConnectionId) is var (room, id) && room.ReleaseForcedAuto(id);
+
     /// <summary>自分の席の近くに出すアイコンを選ぶ(誰でも。null で外す)。</summary>
     public void SetIcon(string? iconId)
     {

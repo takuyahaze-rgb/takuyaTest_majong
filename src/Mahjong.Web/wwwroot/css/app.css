@@ -193,7 +193,7 @@ img.tile.kita { margin-left: 0.4cqh; }
 .opp-plate.pos-2 { right: calc(50cqw + 31cqh); top: 1cqh; }
 
 /* 中央パネル */
-.center-panel.intro-hidden { visibility: hidden; }   /* 局の始めの演出(バトルスタート・積み直し)の間は、手牌と一緒に隠す */
+.center-panel.intro-hidden, .opp-plate.intro-hidden, .stage img.seat-heroine.intro-hidden { visibility: hidden; }   /* 局の始めの演出(バトルスタート・積み直し)の間は、手牌と一緒に隠す */
 .center-panel {
     position: absolute;
     left: 50cqw;
@@ -1109,7 +1109,7 @@ button.intro-bubble .replay { flex: none; font-size: 1.2rem; }
 .seat-list .seat-name { flex: 1; }
 .seat-list .tag { font-size: 0.75rem; padding: 2px 8px; border-radius: 999px; background: var(--accent); color: #222; }
 .seat-list .tag.off { background: #888; color: #fff; }
-.dialog .waiting { font-weight: bold; margin: 14px 0 4px; }
+.dialog .waiting { font-weight: bold; font-size: max(3.4cqh, 16px); margin: 14px 0 4px; }   /* 「ほかの人が「次へ」を押すのを待っています…」。見やすいよう大きく */
 
 /* 持ち時間の残り(鳴きのポップアップと、自分の番の右下に出す) */
 .countdown { position: relative; height: 3.2cqh; min-width: 30cqh; border-radius: 999px; background: rgba(0, 0, 0, 0.45); overflow: hidden; }
@@ -1467,7 +1467,7 @@ details.admin-help li { margin: 3px 0; }
 .detail-panel .owner-apply-note { width: 0; min-width: 100%; font-size: max(1.9cqh, 9px); line-height: 1.35; opacity: 0.85; }   /* 長い文でも左の列の幅を広げず折り返す */
 .detail-panel .detail-nav .owner-apply button.toggle { align-items: center; font-size: max(2.7cqh, 12px); font-weight: normal; padding: max(1.1cqh, 6px) 1.8cqh; }
 .detail-panel .owner-apply.pending .owner-apply-note { color: var(--accent); opacity: 1; font-weight: bold; }
-.detail-panel button.owner-run { font-size: 2.8cqh; padding: 1cqh 4.5cqh; }
+.detail-panel button.owner-run { font-size: max(4cqh, 18px); font-weight: bold; padding: max(2cqh, 11px) 3cqh; min-height: max(8cqh, 44px); border-radius: 1.4cqh; }   /* 押しやすいよう大きく(前は 2.8cqh) */
 .detail-panel .owner-apply button:disabled { opacity: 0.4; cursor: default; }
 .detail-label { min-width: 20cqh; display: flex; flex-direction: column; }
 .detail-label small { font-size: max(1.9cqh, 9px); opacity: 0.7; }
@@ -1750,7 +1750,7 @@ img.tile.wait-tile { width: 5cqh; }
 .final-buttons button { font-size: max(3.8cqh, 16px); padding: max(1.8cqh, 9px) max(5cqh, 22px); border-radius: 1.6cqh; font-weight: bold; }   /* 押しやすいよう大きめ */
 .final-buttons button.primary { background: linear-gradient(180deg, #ffe27a, #e0a823); color: #3a2600; box-shadow: 0 0.5cqh 0 #8a5a00; }
 .final-buttons button:not(.primary) { background: rgba(255, 255, 255, 0.15); color: #fff6dc; }
-.final-buttons .continue-note { flex-basis: 100%; width: 100%; margin: 0.6cqh 0 0; font-size: max(2.6cqh, 13px); color: #fff6dc; opacity: 0.9; text-align: center; }
+.final-buttons .continue-note { flex-basis: 100%; width: 100%; margin: 0.6cqh 0 0; font-size: max(3.8cqh, 17px); font-weight: bold; color: #fff6dc; text-align: center; }   /* 「次の対局を始めています…」。見やすいよう大きく(前は 2.6cqh) */
 .final-confetti { position: absolute; inset: 0; pointer-events: none; z-index: 1; }
 .final-confetti > i {
     position: absolute; top: -4cqh; width: 1.2cqh; height: 2cqh; border-radius: 0.3cqh; opacity: 0.9;
@@ -1905,3 +1905,54 @@ img.tile.wait-tile { width: 5cqh; }
 .dialog .icon-gift { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 6px; margin: 6px 0 0; padding: 4px 10px; border-radius: 10px; border: 2px dashed var(--heroine-color); color: var(--heroine-color); font-weight: bold; }
 .dialog .icon-gift img { width: 36px; height: 36px; border-radius: 50%; }
 .dialog .icon-gift small { flex-basis: 100%; text-align: center; font-weight: normal; color: #666; font-size: 0.75rem; }
+
+/* ───── おでかけモードのキャラクター選択画面の、管理者だけの歯車(ヒロインの設定) ───── */
+button.heroine-gear { position: fixed; display: flex; align-items: center; justify-content: center; top: calc(10px + env(safe-area-inset-top, 0px)); right: calc(12px + env(safe-area-inset-right, 0px)); z-index: 5; width: 48px; height: 48px; padding: 0; border-radius: 50%; font-size: 26px; line-height: 1; background: rgba(0, 0, 0, 0.55); color: #fff; border: 2px solid rgba(255, 215, 94, 0.85); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4); }
+button.heroine-gear.on { background: var(--accent); color: #3a2600; }
+.dialog.heroine-admin { width: min(900px, 100%); max-height: 92svh; text-align: left; padding: 14px 16px 0; }
+.dialog.heroine-admin h2 { font-size: 1.25rem; text-align: center; }
+.dialog.heroine-admin h2 small { font-size: 0.8rem; font-weight: normal; opacity: 0.7; margin-left: 6px; }
+.heroine-admin .ha-row, .heroine-admin .ha-heroine { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 8px 0; border-top: 1px solid #ddd5bd; }
+.heroine-admin .ha-heroine { border-left: 5px solid var(--heroine-color, #ccc); padding-left: 8px; }
+.heroine-admin .ha-heroine.hidden-heroine .ha-icon, .heroine-admin .ha-heroine.hidden-heroine .ha-name { opacity: 0.45; }
+.heroine-admin .ha-label, .heroine-admin .ha-name { display: flex; flex-direction: column; min-width: 7.5em; font-weight: bold; }
+.heroine-admin .ha-label small, .heroine-admin .ha-name small { font-size: 0.75rem; font-weight: normal; opacity: 0.7; }
+.heroine-admin .ha-icon { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; border: 2px solid var(--heroine-color, #ccc); background: #fff; }
+.heroine-admin .ha-seg { display: inline-flex; }
+.heroine-admin .ha-seg button { margin: 0; min-height: 40px; padding: 6px 12px; font-size: 0.95rem; border-radius: 0; border: 1px solid #c9c1a6; }
+.heroine-admin .ha-seg button:first-child { border-radius: 8px 0 0 8px; }
+.heroine-admin .ha-seg button:last-child { border-radius: 0 8px 8px 0; }
+.heroine-admin .ha-seg.hearts button { padding: 6px 8px; color: #c2185b; }
+.heroine-admin .ha-seg button.on { background: var(--accent); color: #3a2600; font-weight: bold; }
+.heroine-admin .ha-seg button:disabled { opacity: 0.45; cursor: default; }
+.heroine-admin .ha-now { flex-basis: 100%; font-size: 0.85rem; color: #555; }
+.heroine-admin .ha-apply { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; margin: 6px -16px 0; padding: 10px 16px 12px; background: #f1ead4; border-top: 1px solid #ddd5bd; }
+.heroine-admin .ha-apply button { margin: 0; min-height: 44px; padding: 8px 18px; font-size: 1rem; }
+.heroine-admin .ha-apply button.ha-run { font-size: 1.15rem; font-weight: bold; padding: 10px 30px; }
+.heroine-admin .ha-apply button:disabled { opacity: 0.45; cursor: default; }
+.heroine-admin .ha-note { margin-right: auto; font-size: 0.9rem; color: #666; }
+.heroine-admin .ha-apply.pending .ha-note { color: #b06a00; font-weight: bold; }
+
+/* ───── 対局中に自分のアイコンを押したときの選び直し ───── */
+.stage img.seat-heroine.mine { pointer-events: auto; cursor: pointer; }
+.icon-picker { position: absolute; z-index: 13; left: 3cqh; bottom: 40cqh; display: flex; flex-direction: column; align-items: flex-start; gap: 1.2cqh; padding: 1.6cqh 2cqh; border-radius: 2cqh; background: rgba(10, 20, 30, 0.92); border: 0.25cqh solid rgba(255, 255, 255, 0.35); color: #fff; }
+.icon-picker.with-heroine { left: 28.5cqh; }
+.icon-picker-title { font-size: max(2.6cqh, 12px); font-weight: bold; }
+.icon-picker-list { display: flex; flex-wrap: wrap; gap: 1.4cqh; max-width: 70cqh; }
+.icon-picker button.icon-pick { width: max(11cqh, 44px); height: max(11cqh, 44px); padding: 0; border-radius: 50%; overflow: hidden; background: #fff; border: 0.4cqh solid rgba(255, 255, 255, 0.5); box-shadow: 0 0 0 0.3cqh var(--heroine-color, transparent); }
+.icon-picker button.icon-pick img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.icon-picker button.icon-pick.on { border-color: var(--accent); box-shadow: 0 0 0 0.6cqh var(--accent); }
+.icon-picker button.icon-pick.none { background: rgba(255, 255, 255, 0.15); color: #fff; font-size: max(2.4cqh, 12px); font-weight: bold; }
+.icon-picker button.icon-picker-close { align-self: stretch; font-size: max(2.6cqh, 12px); padding: max(1cqh, 6px) 2cqh; }
+
+/* ───── 特別なオート(管理者が参加者をオートにした・時間切れが続いた)。その人の画面を暗くする ───── */
+.forced-auto-cover { position: fixed; inset: 0; z-index: 9; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, 0.62); padding: 16px; }   /* 局の結果(.overlay 10)・退局の確認より下 */
+.forced-auto-box { max-width: min(560px, 100%); padding: 18px 26px; border-radius: 16px; background: rgba(15, 25, 40, 0.92); border: 2px solid rgba(127, 233, 255, 0.7); color: #fff; text-align: center; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5); }
+.forced-auto-title { display: flex; align-items: center; justify-content: center; gap: 10px; font-size: clamp(22px, 5svh, 34px); font-weight: bold; color: #7fe9ff; letter-spacing: 0.08em; }
+.forced-auto-box p { margin: 10px 0 0; font-size: clamp(14px, 2.8svh, 18px); line-height: 1.5; }
+.forced-auto-box .forced-auto-note { opacity: 0.8; }
+.forced-auto-box button.forced-auto-release { margin-top: 14px; min-height: 48px; padding: 10px 28px; font-size: clamp(16px, 3.2svh, 20px); font-weight: bold; border-radius: 12px; }
+.detail-panel .forced-people button.forced-person { display: inline-flex; flex-direction: column; align-items: flex-start; font-size: max(2.8cqh, 13px); padding: max(1cqh, 6px) max(2cqh, 10px); }
+.detail-panel .forced-people button.forced-person small { font-size: max(1.8cqh, 9px); opacity: 0.8; font-weight: normal; }
+.detail-panel .forced-none { font-size: max(2.2cqh, 11px); opacity: 0.8; }
+.detail-panel .forced-help { font-size: max(2cqh, 10px); opacity: 0.8; margin: 0.6cqh 0 0; line-height: 1.4; }

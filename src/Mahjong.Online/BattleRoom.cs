@@ -100,6 +100,12 @@ public sealed class BattleMember(string playerId, string name, int seat)
     public long StampAt { get; set; }
 
     internal RemotePlayerAgent? Agent { get; set; }
+
+    /// <summary>特別なオート(AI が代わりに打つ)の設定。null なら自分で打つ。</summary>
+    public ForcedAuto? Forced { get; set; }
+
+    /// <summary>続けて時間切れでツモ切りになった回数(自分で操作したら 0 に戻す)。</summary>
+    public int TimeoutTurns { get; set; }
 }
 
 /// <summary>
@@ -300,7 +306,9 @@ public sealed class BattleRoom
                 {
                     member.IsReady = false;
                     member.BankMs = Timing.BankMs(Settings);
-                    member.Agent = new RemotePlayerAgent(this, member, _factory.Create(AiLevel.Efficiency));
+                    member.TimeoutTurns = 0;
+                    if (member.Forced is { ByTimeout: true }) member.Forced = null;   // 時間切れで切り替えた分は、次の対局では戻す(管理者が決めたものはそのまま)
+                    member.Agent = new RemotePlayerAgent(this, member, _factory.Create(AiLevel.Efficiency), level => _factory.Create(level));
                     agents[seat] = member.Agent;
                     _seatNames[seat] = member.Name;
                 }
@@ -380,6 +388,58 @@ public sealed class BattleRoom
         }
         BroadcastRoom();
         Broadcast();
+    }
+
+    /// <summary>
+    /// 特別なオートにする・やめる(管理者だけ。合言葉はハブで確かめてから呼ぶ)。<paramref name="seat"/> は部屋の席の番号。
+    /// null でやめる。入力待ちのところなら、すぐ AI が代わりに打つ。返り値はその席に人がいたか。
+    /// </summary>
+    public bool SetForcedAuto(int seat, ForcedAuto? forced)
+    {
+        RemotePlayerAgent? agent;
+        lock (_lock)
+        {
+            Touch();
+            var m = _members.FirstOrDefault(x => x.Seat == seat && !x.HasLeft);
+            if (m is null) return false;
+            m.Forced = forced is null ? null : forced.Normalize() with { ByTimeout = false };
+            m.TimeoutTurns = 0;
+            agent = m.Forced is not null ? m.Agent : null;
+        }
+        agent?.TakeOverByForced();
+        BroadcastRoom();
+        Broadcast();
+        OpenGateIfAllReady();
+        return true;
+    }
+
+    /// <summary>その人が自分で特別なオートを解除する(解除できる設定のときだけ)。返り値は解除したか。</summary>
+    public bool ReleaseForcedAuto(string playerId)
+    {
+        lock (_lock)
+        {
+            Touch();
+            var m = _members.FirstOrDefault(x => x.PlayerId == playerId);
+            if (m?.Forced is not { CanRelease: true }) return false;
+            m.Forced = null;
+            m.TimeoutTurns = 0;
+        }
+        BroadcastRoom();
+        Broadcast();
+        return true;
+    }
+
+    /// <summary>時間切れのツモ切りが続いたので、CPU に切り替える(その人は「自分で打つ」で戻れる)。</summary>
+    internal void ForceAutoByTimeout(BattleMember member)
+    {
+        lock (_lock)
+        {
+            if (member.Forced is not null || member.HasLeft) return;
+            member.Forced = new ForcedAuto(ForcedAuto.TimeoutLevel, CanRelease: true, ByTimeout: true);
+        }
+        BroadcastRoom();
+        Broadcast();
+        OpenGateIfAllReady();
     }
 
     public void SetStyle(string playerId, SeatStyle? style)
@@ -464,7 +524,7 @@ public sealed class BattleRoom
             var seats = Enumerable.Range(0, Settings.PlayerCount).Select(s =>
             {
                 var m = _members.FirstOrDefault(x => x.Seat == s && !x.HasLeft);
-                return new SeatInfo(s, m?.Name, m?.IsHost ?? false, m?.IsConnected ?? false, m?.AiSupport ?? false);
+                return new SeatInfo(s, m?.Name, m?.IsHost ?? false, m?.IsConnected ?? false, m?.AiSupport ?? false, m?.Forced);
             }).ToArray();
             return new RoomState(Code, seats, Settings, me.Seat, IsPlaying) { Version = ++_snapshotVersion };
         }
@@ -582,7 +642,8 @@ public sealed class BattleRoom
         lock (_lock)
         {
             if (_roundResult is null || !_resultReady) return;
-            if (!_members.Where(m => m.IsConnected && !m.HasLeft).All(m => m.IsReady)) return;
+            // 特別なオートの人は押したことにする(席を離れている人を待たない)
+            if (!_members.Where(m => m.IsConnected && !m.HasLeft && m.Forced is null).All(m => m.IsReady)) return;
         }
         NextRound();
     }
@@ -678,6 +739,7 @@ public sealed class BattleRoom
             BankMs = m.BankMs,
             BankSeconds = Timing.BankMs(Settings) > 0 ? Settings.BankSeconds : 0,
             AiSupport = m.AiSupport,
+            Forced = m.Forced,
             CurrentSeat = rot.Rel(_currentSeat),
             SeatNames = rot.List(_seatNames),
             SeatStyles = rot.List(SeatStylesLocked()),

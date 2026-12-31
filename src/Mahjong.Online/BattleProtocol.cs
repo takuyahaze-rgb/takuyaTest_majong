@@ -52,7 +52,27 @@ public sealed record BattleSettings(GameLength Length = GameLength.Tonpuu, int T
 /// <param name="IsHost">部屋を作った人か。</param>
 /// <param name="IsConnected">接続中か(切断中は CPU が代わりに打つ)。</param>
 /// <param name="AiSupport">AI サポート(おすすめの牌を枠で教える)を使うか。人ごとに待機画面で選び、ほかの人にも見える。</param>
-public sealed record SeatInfo(int Seat, string? Name, bool IsHost, bool IsConnected, bool AiSupport = false);
+/// <param name="Forced">特別なオート(管理者がオートにした・時間切れが続いた)で AI が代わりに打っていれば、その設定。</param>
+public sealed record SeatInfo(int Seat, string? Name, bool IsHost, bool IsConnected, bool AiSupport = false, ForcedAuto? Forced = null);
+
+/// <summary>
+/// 特別なオート: 対戦の管理者が参加者を選んで、その人の席を AI に打たせる(手が離せない用事が入ったときなどに一時的に使う)。
+/// 時間切れのツモ切りが続いたときも、これで CPU に切り替える(<paramref name="ByTimeout"/>)。AI はサーバーで打つので、その人の画面が閉じていても止まらない。
+/// </summary>
+/// <param name="Level">打つ AI の強さ(Lv1〜5。Mahjong.AI の AiLevel)。</param>
+/// <param name="CanRelease">その人が自分で解除できるか(true なら、その人の画面に「解除する」ボタンを出す)。</param>
+/// <param name="ByTimeout">時間切れが続いたので切り替えたものか(管理者が決めたものではない。いつでも解除できる)。</param>
+public sealed record ForcedAuto(int Level = 3, bool CanRelease = true, bool ByTimeout = false)
+{
+    /// <summary>時間切れのツモ切りがこの回数続いたら、CPU に切り替える。</summary>
+    public const int TimeoutTurnsToCpu = 2;
+
+    /// <summary>時間切れが続いたときに打つ CPU の強さ(切断したときと同じ Lv2)。</summary>
+    public const int TimeoutLevel = 2;
+
+    /// <summary>強さを Lv1〜5 に直す。</summary>
+    public ForcedAuto Normalize() => this with { Level = Math.Clamp(Level, 1, 5) };
+}
 
 /// <summary>待機画面に出す部屋の様子。</summary>
 /// <param name="Code">部屋番号(4 桁)。</param>
@@ -166,6 +186,9 @@ public sealed record BattleSnapshot
     /// <summary>自分が AI サポートを使うか。</summary>
     public bool AiSupport { get; init; }
 
+    /// <summary>自分の席が特別なオート(AI が代わりに打っている)なら、その設定(画面を暗くして「オート操作中」と出す)。</summary>
+    public ForcedAuto? Forced { get; init; }
+
     /// <summary>手番の席(席 0 が自分)。</summary>
     public int CurrentSeat { get; init; }
 
@@ -233,6 +256,8 @@ public static class BattleHubNames
     public const string SendStamp = nameof(SendStamp);
     public const string SetIcon = nameof(SetIcon);
     public const string SetCpuLevels = nameof(SetCpuLevels);
+    public const string SetForcedAuto = nameof(SetForcedAuto);
+    public const string ReleaseForcedAuto = nameof(ReleaseForcedAuto);
 
     // サーバー → ブラウザ
     public const string RoomUpdated = nameof(RoomUpdated);

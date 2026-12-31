@@ -238,7 +238,21 @@ public class BattleServerTests : IClassFixture<BattleServerTests.Server>
         Assert.True(await client.SaveOwnerKeyAsync(Server.OwnerKeyForTest, url));
         Assert.Equal(Server.OwnerKeyForTest, await storage.GetAsync(BattleClient.OwnerKeyName));
         Assert.False(client.IsOwner);   // 部屋の管理者になるのは、部屋に入って確かめたとき
+        Assert.True(client.IsLocalOwner);   // 通常・ヒロインモードでは、すぐ管理者になる
+        await client.EndOwnerSessionAsync();   // 終局しても、保存した合言葉の分はそのまま
+        Assert.True(client.IsLocalOwner);
         Assert.True(await client.VerifySavedOwnerKeyAsync(url));
+
+        // 開き直した端末(合言葉は保存してある): モードの画面を開いたときに確かめて管理者になる
+        var reopened = new BattleClient(storage) { CreateHttp = () => _server.CreateClient() };
+        Assert.False(reopened.IsLocalOwner);
+        await reopened.CheckSavedOwnerAsync(url);
+        Assert.True(reopened.IsLocalOwner);
+        Assert.False(await reopened.SaveOwnerKeyAsync(null));   // 消すと管理者でなくなる
+        Assert.False(reopened.IsLocalOwner);
+        await reopened.CheckSavedOwnerAsync(url);
+        Assert.False(reopened.IsLocalOwner);
+        Assert.True(await client.SaveOwnerKeyAsync(Server.OwnerKeyForTest, url));
         client.CreateHttp = null;
         Assert.Null(await client.VerifySavedOwnerKeyAsync("http://localhost:1"));   // つながらなければ確かめられない
         Assert.Null(await client.SaveOwnerKeyAsync("べつの合言葉"));                 // URL が無ければ、保存だけして確かめない

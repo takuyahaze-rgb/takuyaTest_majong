@@ -166,6 +166,73 @@ public class BattleRoomTests
     }
 
     [Fact]
+    public async Task 管理者が特別なオートにした人はAIが代わりに打ち_解除できない設定なら本人は解除できない()
+    {
+        var (room, sender) = NewRoom();
+        sender.AutoPlay.Add("a");
+        room.Join("a", "A");
+        room.Join("b", "B");   // 何も操作しない(制限時間なしなので、オートにしないと止まる)
+        room.UpdateSettings("a", new BattleSettings(GameLength.Tonpuu, 0));
+        Assert.False(room.SetForcedAuto(2, new ForcedAuto(5)));   // 人のいない席は選べない
+        Assert.True(room.Start("a", seed: 11));
+        await WaitUntilAsync(() => sender.Snapshots.TryGetValue("b", out var s) && (s.Turn is not null || s.Call is not null));
+
+        Assert.True(room.SetForcedAuto(1, new ForcedAuto(9, CanRelease: false, ByTimeout: true)));   // 強さは Lv1〜5 に直し、時間切れの印は付けない
+        Assert.Equal(new ForcedAuto(5, false), sender.Rooms["a"].Seats[1].Forced);
+        Assert.Equal(new ForcedAuto(5, false), sender.Snapshots["b"].Forced);
+        Assert.Null(sender.Rooms["a"].Seats[0].Forced);
+        Assert.False(room.ReleaseForcedAuto("b"));   // 本人は解除できない
+        await WaitUntilAsync(() => !room.IsPlaying);   // 「次へ」を押さなくても、オートの人は押したことにして最後まで進む
+        Assert.Null(sender.Snapshots["b"].Error);
+        Assert.NotNull(sender.Snapshots["b"].FinalResult);
+
+        Assert.True(room.SetForcedAuto(1, new ForcedAuto(3, CanRelease: true)));
+        Assert.True(room.ReleaseForcedAuto("b"));   // 解除できる設定なら本人が解除できる
+        Assert.Null(sender.Rooms["a"].Seats[1].Forced);
+        Assert.True(room.SetForcedAuto(1, new ForcedAuto(3)));
+        Assert.True(room.SetForcedAuto(1, null));   // 管理者がやめる
+        Assert.Null(sender.Snapshots["b"].Forced);
+    }
+
+    [Fact]
+    public async Task 時間切れのツモ切りが2回続くとCPUに切り替わり_自分で打つに戻せて_次の対局では戻っている()
+    {
+        var (room, sender) = NewRoom(new BattleTiming
+        {
+            CpuDelayMs = 0, AutoDiscardDelayMs = 0, StartEffectMs = 0, ResultDelayMs = 0, WinResultDelayMs = 0, RoundIntroMs = 0, ReadyTimeoutMs = 1, TimeLimitGraceMs = 0,
+            TimeLimitMsOverride = 5, BankMsOverride = 0,
+        });
+        room.Join("a", "A");   // 何も操作しない
+        Assert.True(room.Start("a", seed: 7));
+        await WaitUntilAsync(() => sender.Rooms["a"].Seats[0].Forced is not null);
+        Assert.Equal(new ForcedAuto(ForcedAuto.TimeoutLevel, CanRelease: true, ByTimeout: true), sender.Rooms["a"].Seats[0].Forced);
+        Assert.True(room.ReleaseForcedAuto("a"));   // 「解除して自分で打つ」
+        Assert.Null(sender.Rooms["a"].Seats[0].Forced);
+        await WaitUntilAsync(() => !room.IsPlaying);   // また時間切れが続けば CPU に切り替わり、最後まで進む
+        Assert.NotNull(sender.Snapshots["a"].FinalResult);
+
+        Assert.True(sender.Rooms["a"].Seats[0].Forced is { ByTimeout: true });   // 解除したあとも時間切れが続いたので、また CPU に切り替わっている
+        Assert.True(room.Start("a", seed: 7));   // 次の対局では、時間切れで切り替えた分は戻す
+        Assert.Null(sender.Rooms["a"].Seats[0].Forced);
+        room.Close();
+    }
+
+    [Fact]
+    public async Task 自分で打てば時間切れの数えは0に戻る()
+    {
+        var (room, sender) = NewRoom(new BattleTiming
+        {
+            CpuDelayMs = 0, AutoDiscardDelayMs = 0, StartEffectMs = 0, ResultDelayMs = 0, WinResultDelayMs = 0, RoundIntroMs = 0, ReadyTimeoutMs = 1, TimeLimitGraceMs = 0,
+            TimeLimitMsOverride = 2000, BankMsOverride = 0,
+        });
+        sender.AutoPlay.Add("a");   // すぐ打つ
+        room.Join("a", "A");
+        Assert.True(room.Start("a", seed: 7));
+        await WaitUntilAsync(() => !room.IsPlaying);
+        Assert.Null(sender.Rooms["a"].Seats[0].Forced);   // 時間切れにならないので、CPU には切り替わらない
+    }
+
+    [Fact]
     public void 部屋を作った人が出たら次の人に任せる()
     {
         var (room, _) = NewRoom();

@@ -36,7 +36,7 @@
                 @if (ownerKeyResult == "✓")
                 {
                     @* 合言葉が合っていても、この画面では何も変わらないので、設定の場所を教える(合言葉を入れた人にしか見えない) *@
-                    <p class="owner-key-hint">対戦モードの対局中に、右上の「詳細設定」を開くと、アイコン・掛け声・役の声・スタンプの解放を変えられます。</p>
+                    <p class="owner-key-hint">この端末では、どのモードでも管理者になります。対局中に右上の「詳細設定」を開くと、オート・アイコン・掛け声・役の声・スタンプ・CPU の強さなどを変えられます。おでかけモードのキャラクター選択画面では、右上の ⚙ でヒロインの設定を変えられます。</p>
                     @* 管理者画面へ飛ぶ(いまの URL を覚えておき、管理者画面・URL管理画面で「この URL から来た」と分かるようにする。URL を無効にしやすいように) *@
                     <button type="button" class="primary owner-admin" @onclick="GoAdminAsync">管理者画面へ</button>
                 }
@@ -76,9 +76,9 @@
         if (!secretTaps.Tap(DateTime.UtcNow)) return;
         hasOwnerKey = await Battle.HasOwnerKeyAsync();
         ownerKeyInput = "";
-        ownerKeyResult = hasOwnerKey ? (Battle.IsOwner ? "✓" : "…") : null;
+        ownerKeyResult = hasOwnerKey ? (Battle.IsOwner || Battle.IsLocalOwner ? "✓" : "…") : null;
         ownerKeyOpen = true;
-        if (hasOwnerKey && !Battle.IsOwner && ServerUrl.Length > 0)
+        if (hasOwnerKey && !Battle.IsOwner && !Battle.IsLocalOwner && ServerUrl.Length > 0)
         {
             // 対戦サーバーにつながっていない画面でも、保存した合言葉を確かめるだけの URL で確かめる(合っていれば「管理者画面へ」を出す)
             savingKey = true;
