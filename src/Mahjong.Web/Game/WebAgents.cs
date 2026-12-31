@@ -106,11 +106,14 @@ public sealed class WebHumanAgent(Gate gate, Func<int>? autoDiscardDelayMs = nul
 /// </summary>
 public sealed class CpuAgent(IPlayerAgent inner, Gate gate, Func<int> delayMs, CancellationToken token) : IPlayerAgent
 {
+    /// <summary>考える AI(管理者が対局中に CPU の強さを変えたら入れ替える。AI は場面ごとに考えるので途中で替えてよい)。</summary>
+    public IPlayerAgent Inner { get; set; } = inner;
+
     public async Task<TurnAction> ChooseTurnActionAsync(PlayerView view, TurnOptions options)
     {
         await gate.WaitAsync();
         await Task.Delay(delayMs(), token);   // 対局をやめたら TaskCanceledException で止まる
-        return await inner.ChooseTurnActionAsync(view, options);
+        return await Inner.ChooseTurnActionAsync(view, options);
     }
 
     public async Task<CallDecision> ChooseCallAsync(PlayerView view, CallOptions options)
@@ -118,7 +121,7 @@ public sealed class CpuAgent(IPlayerAgent inner, Gate gate, Func<int> delayMs, C
         await gate.WaitAsync();
         token.ThrowIfCancellationRequested();
         await Task.Yield();
-        var decision = await inner.ChooseCallAsync(view, options);
+        var decision = await Inner.ChooseCallAsync(view, options);
         // ポン・チー・カン・ロンをするときは 1 秒待ってから(パスはすぐ。待つと鳴けることが分かってしまい、対局も遅くなる)
         if (decision.Type != CallType.Pass) await Task.Delay(delayMs(), token);
         return decision;

@@ -22,6 +22,24 @@ public class OwnerStyleTests
     }
 
     [Fact]
+    public void AIサポートは自分の画面と参加者の画面で別々_決めていなければいつもどおり()
+    {
+        var style = Both(new OwnerSide(AiSupport: true), new OwnerSide(AiSupport: false));
+        Assert.Equal(style, OwnerStyle.Parse(style.Format()));
+        Assert.Contains("m.ai=on", style.Format());
+        Assert.True(style.Style!.AiSupport);
+        Assert.False(style.Shared!.AiSupport);
+        Assert.Null(OwnerStyle.None.Shared);
+        // 自分の席が先、無ければほかの席、どれも決めていなければいつもどおり
+        Assert.False(OwnerStyles.AiSupportOn(true, [null, style.Shared]));
+        Assert.True(OwnerStyles.AiSupportOn(false, [style.Style, style.Shared]));
+        Assert.True(OwnerStyles.AiSupportOn(true, [null, null]));
+        Assert.False(OwnerStyles.AiSupportOn(false, [null, null]));
+        // AI サポートだけ決めても送る(null にしない)
+        Assert.Equal(new SeatStyle(AiSupport: false), new SeatStyle(AiSupport: false).Normalize());
+    }
+
+    [Fact]
     public void 前の形は_みんなにもを両方の画面に_自分のみは参加者の画面を使えないにする()
     {
         // 前の形(vs=;v=;…): みんなにも = 両方、自分のみ = 自分の画面だけ(参加者は使えない・声は変えない)

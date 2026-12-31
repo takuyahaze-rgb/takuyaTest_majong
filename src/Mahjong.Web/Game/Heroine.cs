@@ -144,6 +144,14 @@ public sealed record Heroine
         ? $"images/heroine/confession/{Id}_{nums[Math.Clamp(scene, 0, nums.Count - 1)]}.jpg"
         : ConfessionImage;
 
+
+    /// <summary>
+    /// 告白されると、どのモードの対局でも使えるようになるキャラクタースタンプの ID(Stamps の ID。無い子は空)。
+    /// URL の stamps= で使えなくても使える(管理者が詳細設定で選んだときは、そちらが代わりになる)。
+    /// </summary>
+    public IReadOnlyList<string> RewardStamps { get; init; } = [];
+
+
     /// <summary>告白の場面で使う挿絵(重なりなし)。</summary>
     public IReadOnlyList<string> ConfessionPictures =>
         Enumerable.Range(0, ConfessionSceneCount).Select(ConfessionPicture).Distinct().ToArray();
@@ -212,6 +220,7 @@ public static class HeroineCatalog
             ConfessionSceneNumbers = [14, 8, 15, 16, 17, 18],
             // 8〜18 は「rena、六つの表情」「renaの告白コラージュ」から切り出した絵(アルバム用は吹き出し入り)
             SpecialNumbers = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18],
+            RewardStamps = ["rena_1", "rena_2"],
         },
         new()
         {
@@ -409,10 +418,15 @@ public static class HeroineCatalog
             ConfessionSceneNumbers = [1, 1, 1, 2, 2, 3, 3, 4, 5],
             // 特別な画像: 3〜7 は相棒認定の場面の絵 1〜5、1 はソフトクリーム・2 はピースの立ち絵(stamp/Zundamon/元画像 から)
             SpecialNumbers = [3, 4, 5, 6, 7, 1, 2],
+            RewardStamps = ["zundamon_1", "zundamon_2"],
         },
     ];
 
     public static Heroine? Find(string? id) => All.FirstOrDefault(h => h.Id == id);
+
+    /// <summary>告白された子(<paramref name="isConfessed"/>)からもらえるキャラクタースタンプの ID。</summary>
+    public static IReadOnlySet<string> RewardStamps(Func<string, bool> isConfessed) =>
+        All.Where(h => isConfessed(h.Id)).SelectMany(h => h.RewardStamps).ToHashSet();
 
     /// <summary>管理者画面・URL 管理画面に並べる順(ゲストのずんだもんをいちばん先に、そのあとは紹介の順)。</summary>
     public static IReadOnlyList<Heroine> AdminOrder { get; } = [.. All.Where(h => h.IsGuest), .. All.Where(h => !h.IsGuest)];

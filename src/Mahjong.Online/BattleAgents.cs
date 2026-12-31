@@ -31,19 +31,22 @@ public sealed class RoomGate
 /// <summary>サーバーの CPU。打牌の前に少し間をあけ、打牌の流れが目で追えるようにする。</summary>
 internal sealed class RoomCpuAgent(IPlayerAgent inner, BattleRoom room) : IPlayerAgent
 {
+    /// <summary>考える AI(管理者が対局中に CPU の強さを変えたら、次の問い合わせから入れ替えた AI が考える。AI は場面ごとに考えるので途中で替えてよい)。</summary>
+    public IPlayerAgent Inner { get; set; } = inner;
+
     public async Task<TurnAction> ChooseTurnActionAsync(PlayerView view, TurnOptions options)
     {
         await room.Gate.WaitAsync();
         room.CaptureViews();
         await Task.Delay(room.Timing.CpuDelayMs, room.Token);
-        return await inner.ChooseTurnActionAsync(view, options);
+        return await Inner.ChooseTurnActionAsync(view, options);
     }
 
     public async Task<CallDecision> ChooseCallAsync(PlayerView view, CallOptions options)
     {
         await room.Gate.WaitAsync();
         room.Token.ThrowIfCancellationRequested();
-        var decision = await inner.ChooseCallAsync(view, options);
+        var decision = await Inner.ChooseCallAsync(view, options);
         // ポン・チー・カン・ロンをするときは間をあけてから(パスはすぐ)
         if (decision.Type != CallType.Pass) await Task.Delay(room.Timing.CpuDelayMs, room.Token);
         return decision;

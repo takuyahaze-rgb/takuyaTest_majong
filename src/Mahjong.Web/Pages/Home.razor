@@ -268,11 +268,11 @@ else
                                 <button class="toggle @(DetailPage == 3 ? "on" : "")" @onclick="() => detailPage = 3">参加者の画面<small>あなた以外</small></button>
                             }
                             @* 管理者の設定は、選んでから「実行」で反映する(「元に戻す」で、いま反映しているものに戻す)。どのページからも押せるよう、左の列の下に置く *@
-                            @{ bool pending = OwnerPreview.HasChanges(ownerDraft, Battle.OwnerStyle); }
+                            @{ bool pending = OwnerPending; }
                             <div class="owner-apply @(pending ? "pending" : "")">
                                 <span class="owner-apply-note">@(pending ? "まだ反映していない変更があります" : ownerApplied ? "反映しました ✓" : "選んでから「実行」で反映します")</span>
                                 <button class="primary owner-run" disabled="@(!pending)" @onclick="ApplyOwnerDraftAsync">実行</button>
-                                <button class="toggle" disabled="@(!pending)" @onclick="() => ownerDraft = null">元に戻す</button>
+                                <button class="toggle" disabled="@(!pending)" @onclick="RevertOwnerDraft">元に戻す</button>
                                 <button class="detail-close" @onclick="() => detailOpen = false">閉じる</button>
                             </div>
                         </nav>
@@ -319,6 +319,26 @@ else
                                         }
                                     </div>
                                 </div>
+                            }
+                            @if (OwnerActive && CpuRows.Count > 0)
+                            {
+                                @* 管理者だけ: CPU の強さ(対局中でも変えられる。ほかの設定と同じく「実行」で反映する) *@
+                                <div class="detail-section">CPU の強さ(管理者だけ)</div>
+                                @foreach (var (index, name) in CpuRows)
+                                {
+                                    var ci = index;
+                                    <div class="detail-row owner-row">
+                                        <span class="detail-label">@name</span>
+                                        <div class="seg">
+                                            @foreach (var lv in CpuSettings.Levels)
+                                            {
+                                                var level = lv;
+                                                <button class="toggle @(CpuDraftLevel(ci) == level ? "on" : "")" title="@CpuSettings.ShortName(level)" @onclick="() => SetCpuDraft(ci, level)">Lv@((int)level)</button>
+                                            }
+                                        </div>
+                                        @Result("いま", Text(CpuSettings.ShortName(CpuLevelNow(ci)) + (CpuDraftLevel(ci) != CpuLevelNow(ci) ? $" → 実行で {CpuSettings.ShortName(CpuDraftLevel(ci))}" : "")))
+                                    </div>
+                                }
                             }
                         }
                         @if (OwnerActive && DetailPage >= 2)
@@ -546,7 +566,7 @@ else
 
             @* ───── 手番の残り時間・AI サポート(右下)。ツモ切りは、ツモった牌をタップする ───── *@
             <div class="actions">
-                @if (Play.CanUseAiSupport && !autoPlay)
+                @if (CanUseAiSupportNow && !autoPlay)
                 {
                     @* AI サポート: 最強の AI(Lv5)のおすすめを枠で教える *@
                     <button class="assist-btn @(AiSupportOn ? "on" : "")" @onclick="ToggleAiSupport">AI サポート @(AiSupportOn ? "ON" : "OFF")</button>
@@ -779,7 +799,7 @@ else
     }
     </div>
 }
-@if (linkChecked && linkError is null && !Play.HasGame && !choosingMode && Credits.For(mode, voice, yakuVoice, heroineVoices, heroines, allowedStamps) is { Count: > 0 } credits)
+@if (linkChecked && linkError is null && !Play.HasGame && !choosingMode && Credits.For(mode, voice, yakuVoice, heroineVoices, heroines, MyStamps) is { Count: > 0 } credits)
 {
     @* 音声ソフトのクレジット(VOICEVOX の利用規約で表記が要る)。開始画面・待機画面の右下の小さなボタンから一覧を開く。
        いまのモードで使う声のものだけを出し(表記の要る声が無ければボタンも出さない)、対局中・モード選択画面では出さない *@
@@ -826,6 +846,12 @@ else
     private DateTime localStampUntil;   // 自分のスタンプを出しておく時刻(過ぎたら出さない。次の対局の画面で前のスタンプが浮かび直さないように)
     private DateTime stampReadyAt;                // 次にスタンプを出せる時刻(連打で画面を埋めないように)
     private IReadOnlySet<string> allowedStamps = new HashSet<string>();   // この URL で使えるキャラクタースタンプ(URL の stamps=)
+
+    /// <summary>
+    /// この端末で使えるキャラクタースタンプ(URL の stamps= と、おでかけモードで告白された子からもらったもの)。
+    /// 管理者が詳細設定で選んだときは、そちらが代わりになる。参加者の画面の見本は、もらったものを入れず URL の分だけで見る。
+    /// </summary>
+    private IReadOnlySet<string> MyStamps => allowedStamps.Union(HeroineCatalog.RewardStamps(Affection.IsConfessed)).ToHashSet();
     private bool textStampsByUrl = true;          // この URL で吹き出しのスタンプ(文字のスタンプ)を使えるか(URL の tstamp=0 で使えない)
     private IReadOnlyList<string> iconsByUrl = [];   // この URL で選べるアイコン(URL の icons=)
 
@@ -847,7 +873,7 @@ else
     private bool TextStampsOn => OwnerStyles.TextStampsOn(textStampsByUrl, SeatStylesNow);
 
     /// <summary>キャラクタースタンプの一覧に並べるもの(管理者画面で使えるようにしたものと、管理者が解放したもの)。</summary>
-    private IReadOnlyList<Stamp> CharacterStampPalette => Stamps.Palette(OwnerStyles.CharacterStampsOn(allowedStamps, SeatStylesNow)).Where(s => s.IsCharacter).ToArray();
+    private IReadOnlyList<Stamp> CharacterStampPalette => Stamps.Palette(OwnerStyles.CharacterStampsOn(MyStamps, SeatStylesNow)).Where(s => s.IsCharacter).ToArray();
 
     /// <summary>スタンプの一覧を開く・閉じる(開くときは吹き出しのページから。吹き出しを使えなければキャラクタースタンプ)。</summary>
     private void ToggleStampPanel() => stampPanel = stampPanel is not null ? null : TextStampsOn ? "text" : "chara";
@@ -920,13 +946,77 @@ else
         ownerApplied = false;
     }
 
+    /// <summary>実行していない管理者の選択があるか(画面の設定と CPU の強さ)。</summary>
+    private bool OwnerPending => OwnerPreview.HasChanges(ownerDraft, Battle.OwnerStyle) || CpuDraftChanged;
+
     /// <summary>選んだ管理者の設定を反映する(対戦では部屋のみんなにも送る)。</summary>
     private async Task ApplyOwnerDraftAsync()
     {
-        if (ownerDraft is not { } draft) return;
-        await Battle.SetOwnerStyleAsync(draft);
+        if (ownerDraft is null && !CpuDraftChanged) return;
+        if (ownerDraft is { } draft) await Battle.SetOwnerStyleAsync(draft);
+        if (CpuDraftChanged && cpuDraft is { } levels)
+        {
+            if (mode == GameMode.Battle) await Battle.SetCpuLevelsAsync(levels);
+            else
+            {
+                cpuLevels = levels;   // 名札の強さと、続けて対局するときもこの強さ
+                Session.SetCpuLevels(levels);
+            }
+        }
         ownerDraft = null;
+        cpuDraft = null;
         ownerApplied = true;
+    }
+
+    /// <summary>実行していない選択を捨てて、いま反映しているものに戻す。</summary>
+    private void RevertOwnerDraft()
+    {
+        ownerDraft = null;
+        cpuDraft = null;
+    }
+
+    // ───── 管理者の CPU の強さ(対局中に変える) ─────
+
+    private AiLevel[]? cpuDraft;   // 選んだが、まだ実行していない CPU の強さ(対戦は席 0〜3、ほかのモードは CPU1〜CPU3 の順。null はいまのまま)
+
+    /// <summary>いまの CPU の強さ(対戦は部屋の設定の席 0〜3、ほかのモードは URL の設定の CPU1〜CPU3)。</summary>
+    private IReadOnlyList<AiLevel> CpuLevelsNow => mode == GameMode.Battle
+        ? Battle.Room?.Settings.CpuLevels ?? Mahjong.Online.BattleSettings.DefaultCpuLevels
+        : cpuLevels;
+
+    private AiLevel CpuLevelNow(int index) => index < CpuLevelsNow.Count ? CpuLevelsNow[index] : AiLevel.Efficiency;
+
+    private AiLevel CpuDraftLevel(int index) => cpuDraft is { } d && index < d.Length ? d[index] : CpuLevelNow(index);
+
+    private bool CpuDraftChanged => cpuDraft is { } d && !d.SequenceEqual(CpuLevelsNow);
+
+    private void SetCpuDraft(int index, AiLevel level)
+    {
+        var d = cpuDraft ?? CpuLevelsNow.ToArray();
+        if (index >= d.Length) return;
+        d[index] = level;
+        cpuDraft = d;
+        ownerApplied = false;
+    }
+
+    /// <summary>
+    /// 詳細設定に並べる CPU(番号と名前)。番号は対戦なら席(0〜3)、ほかのモードは CPU1〜CPU3 の 0〜2。
+    /// 対戦は、人が座っていない席が CPU(名前は自分の画面の席の名前)。
+    /// </summary>
+    private IReadOnlyList<(int Index, string Name)> CpuRows
+    {
+        get
+        {
+            var names = Play.SeatNames;
+            int n = names.Count;
+            if (!Play.HasGame || n == 0) return [];
+            if (mode != GameMode.Battle) return Enumerable.Range(0, n - 1).Select(i => (i, names[i + 1])).ToArray();
+            if (Battle.Room is not { } room) return [];
+            return Enumerable.Range(0, n)
+                .Where(s => room.Seats.FirstOrDefault(x => x.Seat == s)?.Name is null)
+                .Select(s => (s, names[((s - room.YourSeat) % n + n) % n]))
+                .ToArray();
+        }
     }
 
     /// <summary>詳細設定のいまのページ(1: 基本 2: 自分の画面 3: 参加者の画面。管理者でなければ基本だけ、ひとりで遊ぶモードは参加者の画面なし)。</summary>
@@ -951,7 +1041,7 @@ else
         </div>
         <div class="detail-row owner-row">
             <span class="detail-label">キャラクタースタンプ<small>タップで選ぶ</small></span>
-            @DefaultOrChoose(side.Stamps is not null, c => SetOwnerSide(others, side.ChooseStamps(c, allowedStamps)))
+            @DefaultOrChoose(side.Stamps is not null, c => SetOwnerSide(others, side.ChooseStamps(c, others ? allowedStamps : MyStamps)))
             @if (side.Stamps is not null)
             {
                 <div class="detail-choices">
@@ -962,7 +1052,22 @@ else
                     }
                 </div>
             }
-            @Result(screen, PreviewStamps(OwnerPreview.CharacterStamps(side, allowedStamps)))
+            @Result(screen, PreviewStamps(OwnerPreview.CharacterStamps(side, others ? allowedStamps : MyStamps)))
+        </div>
+        <div class="detail-row owner-row">
+            <span class="detail-label">AI サポート<small>@(others ? "参加者のボタン" : "あなたのボタン")</small></span>
+            <div class="detail-share seg">
+                <button class="toggle @(side.AiSupport is null ? "on" : "")" title="いつもどおり(対戦では、それぞれが待機画面で選んだとおり)" @onclick="() => SetOwnerSide(others, side with { AiSupport = null })">初期設定</button>
+                <button class="toggle @(side.AiSupport == true ? "on" : "")" title="AI サポートのボタンを出す(待機画面で選んでいなくても使える)" @onclick="() => SetOwnerSide(others, side with { AiSupport = true })">使える</button>
+                <button class="toggle @(side.AiSupport == false ? "on" : "")" title="AI サポートのボタンを消し、おすすめも出さない" @onclick="() => SetOwnerSide(others, side with { AiSupport = false })">使えない</button>
+            </div>
+            @Result(screen, Text(side.AiSupport switch
+            {
+                true => "ボタンあり",
+                false => "ボタンなし(おすすめも出さない)",
+                null when others => "それぞれが待機画面で選んだとおり",
+                null => Play.CanUseAiSupport ? "ボタンあり" : "ボタンなし",
+            }))
         </div>
         <div class="detail-section">アイコン・声</div>
         <div class="detail-row owner-row">
@@ -1260,9 +1365,10 @@ else
             roomParam = query["room"];
         }
 
+        // 告白でもらったスタンプはどのモードでも使えるので、好感度はどのモードでも読む(2 回目からは何もしない)
+        await Affection.LoadAsync();
         if (mode == GameMode.Heroine)
         {
-            await Affection.LoadAsync();
             // 管理者が URL の設定で決めた好感度を入れる(値が変わったときだけ。そのあとは遊んだ分増える)
             await Affection.ApplyUrlHeartsAsync(query["t"] ?? "", GameModes.ParseHearts(query["hearts"]));
             // 前回選んだ子を選んでおく(&heroine=ID でも指定できる)
@@ -1383,7 +1489,10 @@ else
     }
 
     /// <summary>おすすめを出すか(対戦モードでは、待機画面で AI サポートを選んだ人だけ)。オート中は出さない。</summary>
-    private bool ShowAdvice => AiSupportOn && Play.CanUseAiSupport && !autoPlay;
+    private bool ShowAdvice => AiSupportOn && CanUseAiSupportNow && !autoPlay;
+
+    /// <summary>AI サポートのボタンを使えるか(管理者が決めていればそれ、無ければ対戦では待機画面で選んだ人だけ)。</summary>
+    private bool CanUseAiSupportNow => OwnerStyles.AiSupportOn(Play.CanUseAiSupport, SeatStylesNow);
 
     /// <summary>問い合わせが変わったら、最強の AI にこの場面のおすすめを考えさせる。</summary>
     private void EnsureAdvice(PlayerView view, TurnOptions? turn, CallOptions? call)
@@ -1454,7 +1563,7 @@ else
     // ───── オート(AI が代わりに打つ) ─────
 
     private bool autoPlay;                            // オート中か
-    private AiLevel autoLevel = AiLevel.Strongest;    // オートの強さ(URL の ?autolv=…)
+    private AiLevel autoLevel = GameModes.DefaultAutoLevel;    // オートの強さ(URL の ?autolv=…。無ければ Lv3)
     private IPlayerAgent? autoAgent;
     private AiLevel autoAgentLevel;                   // autoAgent の強さ(管理者が強さを変えたら作り直す)
     private int detailPage = 1;                       // 詳細設定で選んだページ(管理者だけ。1: 基本 2: 自分の画面 3: 参加者の画面)
@@ -1821,7 +1930,7 @@ else
         // 対戦の部屋にいるときは、いま出すアイコンをサーバーに送る(変わったときだけ)
         if (mode == GameMode.Battle) _ = Battle.SyncIconAsync(MyIcon?.Id);
         // 管理者でなくなったら(終局したなど)、実行していない選択は捨てる
-        if (!OwnerActive && (ownerDraft is not null || ownerApplied)) { ownerDraft = null; ownerApplied = false; }
+        if (!OwnerActive && (ownerDraft is not null || cpuDraft is not null || ownerApplied)) { ownerDraft = null; cpuDraft = null; ownerApplied = false; }
         // 管理者がオートを「無くす」にしたら、オート中でもやめる(ボタンはもう出ていない)
         if (autoPlay && !AutoOn)
         {

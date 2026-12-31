@@ -133,6 +133,7 @@ public sealed class BattleRoom
     private readonly List<string> _log = new();
     private string[]? _endOfRoundLog;   // 局が終わった時点の出来事(結果を出している間に見せる)
     private int _seed;
+    private readonly Dictionary<int, RoomCpuAgent> _cpuAgents = new();   // いまの対局の CPU(席ごと。管理者が強さを変えたら AI を入れ替える)
     private int? _hostSeed;   // 部屋主が対局を始めたときに送ったシード(管理者が URL で決めたもの。null はランダム)
     private string? _error;
 
@@ -291,6 +292,7 @@ public sealed class BattleRoom
             _scoresBeforeRound = new int[n];
             int cpuNumber = 0;
             var agents = new IPlayerAgent[n];
+            _cpuAgents.Clear();
             for (int seat = 0; seat < n; seat++)
             {
                 var member = _members.FirstOrDefault(m => m.Seat == seat);
@@ -304,7 +306,9 @@ public sealed class BattleRoom
                 }
                 else
                 {
-                    agents[seat] = new RoomCpuAgent(_factory.Create(Settings.CpuLevelOf(seat), _seed + seat), this);
+                    var cpu = new RoomCpuAgent(_factory.Create(Settings.CpuLevelOf(seat), _seed + seat), this);
+                    _cpuAgents[seat] = cpu;
+                    agents[seat] = cpu;
                     string cpuName;
                     do cpuName = $"CPU{++cpuNumber}";
                     while (_members.Any(m => m.Name == cpuName));   // 「CPU1」という名前の人がいても見分けられるように
@@ -359,6 +363,25 @@ public sealed class BattleRoom
     /// <summary>
     /// 席の見た目と声を決める(管理者だけ。合言葉はハブで確かめてから呼ぶ)。null で取り消す。対局中でも変えられ、全員の画面に送る。
     /// </summary>
+    /// <summary>
+    /// CPU の強さを変える(管理者だけ。合言葉はハブで確かめてから呼ぶ。<paramref name="levels"/> は席 0〜3 の順)。
+    /// 対局中でも変えられ、いまの対局の CPU は次の問い合わせから新しい強さで打つ。待機画面の設定にも入る。
+    /// </summary>
+    public void SetCpuLevels(IReadOnlyList<AiLevel> levels)
+    {
+        lock (_lock)
+        {
+            Touch();
+            var next = (Settings with { CpuLevels = Enumerable.Range(0, 4).Select(s => s < levels.Count ? levels[s] : Settings.CpuLevelOf(s)).ToArray() }).Normalize();
+            Settings = next;
+            if (IsPlaying)
+                foreach (var (seat, cpu) in _cpuAgents)
+                    cpu.Inner = _factory.Create(next.CpuLevelOf(seat), _seed + seat);
+        }
+        BroadcastRoom();
+        Broadcast();
+    }
+
     public void SetStyle(string playerId, SeatStyle? style)
     {
         lock (_lock)

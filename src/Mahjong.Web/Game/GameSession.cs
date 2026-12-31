@@ -94,6 +94,17 @@ public sealed class GameSession(AgentFactory factory, ScoreCalculator calculator
 
     private PlayerView? _endOfRoundView;
 
+    private CpuAgent[] _cpus = [];   // いまの対局の CPU(席 1 から)
+
+    /// <summary>
+    /// 対局中に CPU の強さを変える(管理者だけ。<paramref name="levels"/> は CPU1〜CPU3(席 1〜3)の順)。次の問い合わせから新しい強さで打つ。
+    /// </summary>
+    public void SetCpuLevels(IReadOnlyList<AiLevel> levels)
+    {
+        for (int i = 0; i < _cpus.Length && i < levels.Count; i++)
+            _cpus[i].Inner = factory.Create(levels[i], Seed + i + 1);
+    }
+
     /// <summary>全員同じ強さの CPU で対局を始める。</summary>
     public Task StartAsync(GameLength length, AiLevel cpuLevel, int? seed, int playerCount = 4) =>
         StartAsync(length, [cpuLevel, cpuLevel, cpuLevel], seed, playerCount);
@@ -116,12 +127,9 @@ public sealed class GameSession(AgentFactory factory, ScoreCalculator calculator
 
         Human = new WebHumanAgent(_gate, () => AutoDiscardDelayMs, _cts.Token);
         Human.Changed += Notify;
-        IPlayerAgent[] agents =
-        [
-            Human,
-            .. Enumerable.Range(1, playerCount - 1).Select(i => (IPlayerAgent)new CpuAgent(
-                factory.Create(cpuLevels[i - 1], Seed + i), _gate, () => CpuDelayMs, _cts.Token)),
-        ];
+        _cpus = Enumerable.Range(1, playerCount - 1)
+            .Select(i => new CpuAgent(factory.Create(cpuLevels[i - 1], Seed + i), _gate, () => CpuDelayMs, _cts.Token)).ToArray();
+        IPlayerAgent[] agents = [Human, .. _cpus];
 
         var rules = (playerCount == 3 ? RuleSet.Sanma : RuleSet.Default) with { Length = length };
         Engine = new GameEngine(agents, Seed, rules, calculator);

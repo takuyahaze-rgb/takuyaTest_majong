@@ -22,6 +22,17 @@
 
         @if (IsUnlocked(current))
         {
+            @if (current.RewardStamps.Count > 0)
+            {
+                @* 告白でもらった、対局で使えるキャラクタースタンプ *@
+                <div class="album-stamps">
+                    <span>🎁 対局で使えるスタンプ</span>
+                    @foreach (var st in Stamps.All.Where(s => current.RewardStamps.Contains(s.Id)))
+                    {
+                        <img src="@st.Image" alt="@st.Text" title="@st.Text" draggable="false" />
+                    }
+                </div>
+            }
             <div class="album-grid">
                 @for (int i = 0; i < current.Specials.Count; i++)
                 {
@@ -35,7 +46,7 @@
         {
             <div class="album-locked">
                 <div class="lock">🔒</div>
-                <p>@(current.Name)にハートを5個貯めて@(current.IsGuest ? "相棒に認定" : "告白")されると、特別な画像が@(current.SpecialCount)枚見られるようになります。</p>
+                <p>@(current.Name)にハートを5個貯めて@(current.IsGuest ? "相棒に認定" : "告白")されると、特別な画像が@(current.SpecialCount)枚見られるようになります。@(current.RewardStamps.Count > 0 ? "対局で使えるスタンプももらえます。" : "")</p>
             </div>
         }
         <button class="primary" @onclick="OnClose">閉じる</button>

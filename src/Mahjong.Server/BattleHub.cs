@@ -65,6 +65,18 @@ public sealed class BattleHub(RoomRegistry rooms, OwnerKey ownerKey) : Hub
         return true;
     }
 
+    /// <summary>
+    /// 管理者の合言葉を確かめ、合っていれば部屋の CPU の強さ(席 0〜3 の順に Lv1〜5)を変える。対局中でも変えられる。返り値は合言葉が合っていたか。
+    /// </summary>
+    public bool SetCpuLevels(string key, int[]? levels)
+    {
+        if (!ownerKey.Matches(key)) return false;
+        if (levels is null || levels.Length > 4) return true;
+        if (rooms.Current(Context.ConnectionId) is var (room, _))
+            room.SetCpuLevels(levels.Select(l => (Mahjong.AI.AiLevel)l).ToArray());
+        return true;
+    }
+
     /// <summary>自分の席の近くに出すアイコンを選ぶ(誰でも。null で外す)。</summary>
     public void SetIcon(string? iconId)
     {

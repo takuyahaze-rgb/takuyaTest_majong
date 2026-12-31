@@ -379,7 +379,7 @@
     private readonly Mahjong.AI.AiLevel[] cpuLevels = CpuSettings.Default.ToArray();
 
     private TableStyle table = TableSettings.Default;   // 雀卓(最初は既定値)
-    private Mahjong.AI.AiLevel autoLevel = GameModes.DefaultAutoLevel;   // オート(AI が代わりに打つ)の強さ(最初は Lv5)
+    private Mahjong.AI.AiLevel autoLevel = GameModes.DefaultAutoLevel;   // オート(AI が代わりに打つ)の強さ(最初は Lv3)
     private string seedText = "";   // シード(空欄ならランダム)
 
     private int? Seed => int.TryParse(seedText, out int s) ? s : null;

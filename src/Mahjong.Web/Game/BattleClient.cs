@@ -310,6 +310,15 @@ public sealed class BattleClient(IKeyValueStorage storage) : IGameSession, IAsyn
             await TrySendAsync(h => h.InvokeAsync<bool>(BattleHubNames.SetSeatStyle, key, style.Shared));
     }
 
+    /// <summary>
+    /// 部屋の CPU の強さを変える(管理者だけ。<paramref name="levels"/> は席 0〜3 の順。対局中でも変えられ、待機画面の設定にも入る)。
+    /// </summary>
+    public async Task SetCpuLevelsAsync(IReadOnlyList<Mahjong.AI.AiLevel> levels)
+    {
+        if (IsOwner && Room is not null && await OwnerKeyAsync() is { } key)
+            await TrySendAsync(h => h.InvokeAsync<bool>(BattleHubNames.SetCpuLevels, key, levels.Select(l => (int)l).ToArray()));
+    }
+
     // ───── 対局中に一回だけ入れる合言葉(保存しない) ─────
 
     private string? _sessionKey;   // 対局中に入れた合言葉(この対局が終わるまでメモリーにだけ置く)

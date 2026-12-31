@@ -43,7 +43,7 @@ public static class GameModes
 
     public static string Description(GameMode mode) => mode switch
     {
-        GameMode.Heroine => "専用の牌で遊ぶ。対局前に一緒におでかけに行く子を選び、和了するたびに好感度(ハート最大5個)が1つ増える。ハートが5個貯まると告白され、特別な画像が手に入る。",
+        GameMode.Heroine => "専用の牌で遊ぶ。対局前に一緒におでかけに行く子を選び、和了するたびに好感度(ハート最大5個)が1つ増える。ハートが5個貯まると告白され、特別な画像が手に入り、その子のキャラクタースタンプ(ある子だけ)をどのモードの対局でも使えるようになる。",
         GameMode.Battle => "ほかの人と最大4人で対局する(通常の牌)。部屋を作って番号か招待 URL を送り、そろったら開始。足りない席は CPU が入る。制限時間と CPU の強さは部屋を作った人が待機画面で選ぶ。対戦サーバーにつなぐのはこのモードだけ。",
         _ => "標準のリーチ麻雀。",
     };
@@ -51,7 +51,7 @@ public static class GameModes
     /// <summary>モード選択画面で、遊ぶ人に見せる説明。</summary>
     public static string PlayerDescription(GameMode mode) => mode switch
     {
-        GameMode.Heroine => "和了するたびに好感度が上がり、ハートが5個貯まると……?",
+        GameMode.Heroine => "和了するたびに好感度が上がり、ハートが5個貯まると……? 好感度を上げると、対局で使えるスタンプも手に入ります。",
         GameMode.Battle => "ほかの人と最大4人でオンライン対局。部屋を作って友だちを招待しよう。足りない席は CPU が入ります。",
         _ => "CPU 3人と打つ、標準のリーチ麻雀。",
     };
@@ -223,10 +223,10 @@ public static class GameModes
         return result;
     }
 
-    /// <summary>オート(AI が代わりに打つ)の強さの既定値。</summary>
-    public const Mahjong.AI.AiLevel DefaultAutoLevel = Mahjong.AI.AiLevel.Strongest;
+    /// <summary>オート(AI が代わりに打つ)の強さの既定値(Lv3 押し引き。前は Lv5)。</summary>
+    public const Mahjong.AI.AiLevel DefaultAutoLevel = Mahjong.AI.AiLevel.Defensive;
 
-    /// <summary>URL の autolv= の値からオートの強さを決める。1〜5 でなければ既定値(Lv5)。</summary>
+    /// <summary>URL の autolv= の値からオートの強さを決める。1〜5 でなければ既定値(Lv3)。</summary>
     public static Mahjong.AI.AiLevel ParseAutoLevel(string? value) =>
         int.TryParse(value, out int lv) && CpuSettings.Levels.Contains((Mahjong.AI.AiLevel)lv) ? (Mahjong.AI.AiLevel)lv : DefaultAutoLevel;
 }

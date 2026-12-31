@@ -34,9 +34,10 @@ public enum OwnerAuto
 /// <param name="Icons">選べるアイコンの ID(空は 1 つも選べない。参加者の側でも、管理者が選んだアイコンは参加者の画面に出る)。</param>
 /// <param name="Auto">オートのボタンの出し方(初期設定・出す・無くす)。</param>
 /// <param name="AutoLevel">オートを出すときの強さ(初期設定に戻しても覚えておく)。</param>
+/// <param name="AiSupport">AI サポートのボタンを使えるか(true 使える・false 使えない)。</param>
 public sealed record OwnerSide(string? Voice = null, string? YakuVoice = null, bool? TextStamps = null,
     IReadOnlyList<string>? Stamps = null, IReadOnlyList<string>? Icons = null,
-    OwnerAuto Auto = OwnerAuto.Default, Mahjong.AI.AiLevel? AutoLevel = null)
+    OwnerAuto Auto = OwnerAuto.Default, Mahjong.AI.AiLevel? AutoLevel = null, bool? AiSupport = null)
 {
     /// <summary>オートのボタンの出し方を変える(強さをまだ選んでいなければ <paramref name="usual"/>(URL の設定の強さ)を選んでおく)。</summary>
     public OwnerSide WithAuto(OwnerAuto auto, Mahjong.AI.AiLevel usual) => this with { Auto = auto, AutoLevel = AutoLevel ?? usual };
@@ -76,11 +77,12 @@ public sealed record OwnerSide(string? Voice = null, string? YakuVoice = null, b
     /// <summary>中身で比べる(スタンプ・アイコンの ID は並びも含めて比べる。null(初期設定)と空は別)。</summary>
     public bool Equals(OwnerSide? other) =>
         other is not null && Voice == other.Voice && YakuVoice == other.YakuVoice && TextStamps == other.TextStamps
-        && SameIds(Stamps, other.Stamps) && SameIds(Icons, other.Icons) && Auto == other.Auto && AutoLevel == other.AutoLevel;
+        && SameIds(Stamps, other.Stamps) && SameIds(Icons, other.Icons) && Auto == other.Auto && AutoLevel == other.AutoLevel
+        && AiSupport == other.AiSupport;
 
     internal static bool SameIds(IReadOnlyList<string>? a, IReadOnlyList<string>? b) => (a is null) == (b is null) && (a ?? []).SequenceEqual(b ?? []);
 
-    public override int GetHashCode() => HashCode.Combine(Voice, YakuVoice, TextStamps, OwnerStyle.Ids(Stamps), OwnerStyle.Ids(Icons), Auto, AutoLevel);
+    public override int GetHashCode() => HashCode.Combine(Voice, YakuVoice, TextStamps, OwnerStyle.Ids(Stamps), OwnerStyle.Ids(Icons), Auto, HashCode.Combine(AutoLevel, AiSupport));
 }
 
 /// <summary>
@@ -109,17 +111,21 @@ public sealed record OwnerStyle(OwnerSide Mine, OwnerSide Others)
     /// <summary>その画面の設定を、席の設定にする(オートは、出すときだけ強さも入れる)。</summary>
     private static SeatStyle? ToSeat(OwnerSide s) => new SeatStyle(s.Voice, s.YakuVoice, s.TextStamps, s.Stamps, s.Icons,
         s.Auto switch { OwnerAuto.Show => true, OwnerAuto.Hide => false, _ => null },
-        s.Auto == OwnerAuto.Show && s.AutoLevel is { } lv ? (int)lv : null).Normalize();
+        s.Auto == OwnerAuto.Show && s.AutoLevel is { } lv ? (int)lv : null, s.AiSupport).Normalize();
 
     /// <summary>
-    /// 端末に保存する形(m.v=zundamon;m.y=;m.t=on;m.c=zundamon_1;m.i=;m.a=s;m.al=5;o.v=;o.y=;o.t=off;o.c=-;o.i=;o.a=h;o.al=)。m. が自分の画面、o. が参加者の画面。
-    /// どれも空は初期設定。t= は on・off、c=・i= は - が 1 つも選ばない。a= はオートで s(出す)・h(無くす)、al= はオートの強さ(Lv1〜5)。
+    /// 端末に保存する形(m.v=zundamon;m.y=;m.t=on;m.c=zundamon_1;m.i=;m.a=s;m.al=5;m.ai=on;o.v=;o.y=;o.t=off;o.c=-;o.i=;o.a=h;o.al=;o.ai=off)。m. が自分の画面、o. が参加者の画面。
+    /// どれも空は初期設定。t= は on・off、c=・i= は - が 1 つも選ばない。a= はオートで s(出す)・h(無くす)、al= はオートの強さ(Lv1〜5)、
+    /// ai= は AI サポートで on(使える)・off(使えない)。
     /// </summary>
     public string Format() => $"{FormatSide("m", Mine)};{FormatSide("o", Others)}";
 
     private static string FormatSide(string p, OwnerSide s) =>
         $"{p}.v={s.Voice};{p}.y={s.YakuVoice};{p}.t={s.TextStamps switch { true => "on", false => "off", null => "" }};{p}.c={Ids(s.Stamps)};{p}.i={Ids(s.Icons)};" +
-        $"{p}.a={s.Auto switch { OwnerAuto.Show => "s", OwnerAuto.Hide => "h", _ => "" }};{p}.al={(s.AutoLevel is { } lv ? ((int)lv).ToString() : "")}";
+        $"{p}.a={s.Auto switch { OwnerAuto.Show => "s", OwnerAuto.Hide => "h", _ => "" }};{p}.al={(s.AutoLevel is { } lv ? ((int)lv).ToString() : "")};" +
+        $"{p}.ai={OnOff(s.AiSupport)}";
+
+    private static string OnOff(bool? on) => on switch { true => "on", false => "off", null => "" };
 
     private const string NoIds = "-";
 
@@ -158,7 +164,8 @@ public sealed record OwnerStyle(OwnerSide Mine, OwnerSide Others)
                 Get($"{p}.t") switch { "on" => true, "off" => false, _ => null },
                 StampList($"{p}.c"), List($"{p}.i", OwnerIcons.KnownIds),
                 values.ContainsKey($"{p}.a") ? AutoOf(Get($"{p}.a")) : auto,
-                values.ContainsKey($"{p}.al") ? LevelOf($"{p}.al") : autoLevel);
+                values.ContainsKey($"{p}.al") ? LevelOf($"{p}.al") : autoLevel,
+                Get($"{p}.ai") switch { "on" => true, "off" => false, _ => null });
             return new OwnerStyle(ReadSide("m"), ReadSide("o"));
         }
 
@@ -227,6 +234,10 @@ public static class OwnerStyles
 
     /// <summary>オートのボタンを出すか(席のどれか(自分の席が先)が決めていればそれ、無ければ出す)。</summary>
     public static bool AutoOn(IEnumerable<SeatStyle?> seats) => seats.Select(s => s?.Auto).FirstOrDefault(a => a is not null) ?? true;
+
+    /// <summary>AI サポートのボタンを使えるか(席のどれか(自分の席が先)が決めていればそれ、無ければ <paramref name="usual"/>)。</summary>
+    public static bool AiSupportOn(bool usual, IEnumerable<SeatStyle?> seats) =>
+        seats.Select(s => s?.AiSupport).FirstOrDefault(a => a is not null) ?? usual;
 
     /// <summary>オートの強さ(オートを出すと決めた席の強さ、無ければ <paramref name="usual"/> = URL の設定)。</summary>
     public static Mahjong.AI.AiLevel AutoLevelOf(IEnumerable<SeatStyle?> seats, Mahjong.AI.AiLevel usual) =>

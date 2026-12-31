@@ -80,9 +80,10 @@ public sealed record RoomState(string Code, IReadOnlyList<SeatInfo> Seats, Battl
 /// <param name="Icons">選べるアイコンの ID(URL の設定の代わりに、これだけを選べる。空は 1 つも選べない。null は初期設定)。</param>
 /// <param name="Auto">オートのボタンを出すか(true 部屋の全員に出す・false 全員のオートを止めてボタンを消す・null 初期設定=出す)。</param>
 /// <param name="AutoLevel">オートの強さ(Lv1〜5。<paramref name="Auto"/> が true のときだけ)。</param>
+/// <param name="AiSupport">AI サポートのボタンを使えるか(true 使える(待機画面で選んでいなくても)・false 使えない(ボタンを消す)・null 初期設定)。</param>
 public sealed record SeatStyle(string? Voice = null, string? YakuVoice = null,
     bool? TextStamps = null, IReadOnlyList<string>? Stamps = null, IReadOnlyList<string>? Icons = null,
-    bool? Auto = null, int? AutoLevel = null)
+    bool? Auto = null, int? AutoLevel = null, bool? AiSupport = null)
 {
     /// <summary>キャラクタースタンプ・アイコンの数の上限(送られてくる量を抑える)。</summary>
     public const int MaxStamps = 32;
@@ -99,19 +100,20 @@ public sealed record SeatStyle(string? Voice = null, string? YakuVoice = null,
         static string[]? Ids(IReadOnlyList<string>? ids) => ids?.Where(SeatStamp.IsValidId).Distinct().Take(MaxStamps).ToArray();
         // オートの強さ(Lv1〜5)は、オートを出すときだけ持つ
         int? level = Auto == true && AutoLevel is >= MinAutoLevel and <= MaxAutoLevel ? AutoLevel : null;
-        var n = new SeatStyle(Id(Voice), Id(YakuVoice), TextStamps, Ids(Stamps), Ids(Icons), Auto, level);
-        return n.Voice is null && n.YakuVoice is null && n.TextStamps is null && n.Stamps is null && n.Icons is null && n.Auto is null ? null : n;
+        var n = new SeatStyle(Id(Voice), Id(YakuVoice), TextStamps, Ids(Stamps), Ids(Icons), Auto, level, AiSupport);
+        return n.Voice is null && n.YakuVoice is null && n.TextStamps is null && n.Stamps is null && n.Icons is null && n.Auto is null && n.AiSupport is null ? null : n;
     }
 
     /// <summary>中身で比べる(スタンプ・アイコンの ID は並びも含めて比べる。null(初期設定)と空(1 つも使えない)は別)。</summary>
     public bool Equals(SeatStyle? other) =>
         other is not null && Voice == other.Voice && YakuVoice == other.YakuVoice && TextStamps == other.TextStamps
-        && SameIds(Stamps, other.Stamps) && SameIds(Icons, other.Icons) && Auto == other.Auto && AutoLevel == other.AutoLevel;
+        && SameIds(Stamps, other.Stamps) && SameIds(Icons, other.Icons) && Auto == other.Auto && AutoLevel == other.AutoLevel
+        && AiSupport == other.AiSupport;
 
     private static bool SameIds(IReadOnlyList<string>? a, IReadOnlyList<string>? b) => (a is null) == (b is null) && (a ?? []).SequenceEqual(b ?? []);
 
     public override int GetHashCode() =>
-        HashCode.Combine(Voice, YakuVoice, TextStamps, Stamps is null ? null : string.Join(",", Stamps), Icons is null ? null : string.Join(",", Icons), Auto, AutoLevel);
+        HashCode.Combine(Voice, YakuVoice, TextStamps, Stamps is null ? null : string.Join(",", Stamps), Icons is null ? null : string.Join(",", Icons), Auto, HashCode.Combine(AutoLevel, AiSupport));
 }
 
 /// <summary>
@@ -230,6 +232,7 @@ public static class BattleHubNames
     public const string SetSeatStyle = nameof(SetSeatStyle);
     public const string SendStamp = nameof(SendStamp);
     public const string SetIcon = nameof(SetIcon);
+    public const string SetCpuLevels = nameof(SetCpuLevels);
 
     // サーバー → ブラウザ
     public const string RoomUpdated = nameof(RoomUpdated);

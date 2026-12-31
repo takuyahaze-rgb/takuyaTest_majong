@@ -149,6 +149,23 @@ public class BattleRoomTests
     }
 
     [Fact]
+    public async Task 管理者は対局中でもCPUの強さを変えられ_待機画面の設定にも入る()
+    {
+        var (room, sender) = NewRoom();
+        sender.AutoPlay.Add("a");
+        room.Join("a", "A");
+        room.UpdateSettings("a", new BattleSettings(GameLength.Tonpuu, 0));
+        room.SetCpuLevels([AiLevel.Random, AiLevel.Strongest]);   // 対局の前(足りない分はそのまま)
+        Assert.Equal([AiLevel.Random, AiLevel.Strongest, AiLevel.Efficiency, AiLevel.Efficiency], room.Settings.CpuLevels);
+        Assert.True(room.Start("a", seed: 5));
+        room.SetCpuLevels([AiLevel.Random, AiLevel.Defensive, (AiLevel)99, AiLevel.Balanced]);   // 対局中。知らない値は Lv2 に直す
+        Assert.Equal([AiLevel.Random, AiLevel.Defensive, AiLevel.Efficiency, AiLevel.Balanced], sender.Rooms["a"].Settings.CpuLevels);
+        await WaitUntilAsync(() => !room.IsPlaying);   // 入れ替えた AI で最後まで打てる
+        Assert.Null(sender.Snapshots["a"].Error);
+        Assert.NotNull(sender.Snapshots["a"].FinalResult);
+    }
+
+    [Fact]
     public void 部屋を作った人が出たら次の人に任せる()
     {
         var (room, _) = NewRoom();

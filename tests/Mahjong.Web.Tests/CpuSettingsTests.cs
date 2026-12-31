@@ -56,21 +56,22 @@ public class CpuSettingsTests
 public class AutoLevelTests
 {
     [Theory]
-    [InlineData(null, AiLevel.Strongest)]
-    [InlineData("", AiLevel.Strongest)]
-    [InlineData("9", AiLevel.Strongest)]
-    [InlineData("x", AiLevel.Strongest)]
+    [InlineData(null, AiLevel.Defensive)]
+    [InlineData("", AiLevel.Defensive)]
+    [InlineData("9", AiLevel.Defensive)]
+    [InlineData("x", AiLevel.Defensive)]
+    [InlineData("5", AiLevel.Strongest)]
     [InlineData("1", AiLevel.Random)]
     [InlineData("4", AiLevel.Balanced)]
     public void URLのautolvからオートの強さを決める(string? value, AiLevel expected) =>
         Assert.Equal(expected, GameModes.ParseAutoLevel(value));
 
     [Fact]
-    public void 既定のLv5ならURLに付けずそれ以外は付ける()
+    public void 既定のLv3ならURLに付けずそれ以外は付ける()
     {
         const string baseUri = "https://example.github.io/repo/";
-        Assert.Equal(baseUri, GameModes.PlayUrl(baseUri, GameMode.Normal, autoLevel: AiLevel.Strongest));
-        Assert.Equal(baseUri + "?mode=battle&autolv=3", GameModes.PlayUrl(baseUri, GameMode.Battle, autoLevel: AiLevel.Defensive));
+        Assert.Equal(baseUri, GameModes.PlayUrl(baseUri, GameMode.Normal, autoLevel: AiLevel.Defensive));
+        Assert.Equal(baseUri + "?mode=battle&autolv=5", GameModes.PlayUrl(baseUri, GameMode.Battle, autoLevel: AiLevel.Strongest));
     }
 }
 

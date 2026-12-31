@@ -55,13 +55,25 @@
         <div class="confession-reward" @onclick:stopPropagation="true">
             <h2>💌 特別な画像を手に入れた!</h2>
             <p>@Heroine.Name との思い出が @Heroine.Specials.Count 枚、アルバムに追加されました。</p>
+            @if (Heroine.RewardStamps.Count > 0)
+            {
+                @* どのモードの対局でも使えるようになるキャラクタースタンプ(画像が多くてもスクロールしないで見えるよう、画像より先に出す) *@
+                <div class="reward-stamps">
+                    <span class="reward-stamps-title">🎁 対局で使えるスタンプを手に入れた!</span>
+                    @foreach (var st in Stamps.All.Where(s => Heroine.RewardStamps.Contains(s.Id)))
+                    {
+                        <img src="@st.Image" alt="@st.Text" title="@st.Text" draggable="false" />
+                    }
+                </div>
+            }
             <div class="reward-thumbs @(Heroine.Specials.Count > 8 ? "many" : "")">
                 @foreach (var src in Heroine.Specials)
                 {
                     <img src="@src" alt="" draggable="false" />
                 }
             </div>
-            <button class="primary" @onclick="Finish">@FinishLabel</button>
+            @* 画像が多くて下にスクロールするときも押せるよう、下に固定する *@
+            <div class="reward-finish"><button class="primary" @onclick="Finish">@FinishLabel</button></div>
         </div>
     }
 </div>

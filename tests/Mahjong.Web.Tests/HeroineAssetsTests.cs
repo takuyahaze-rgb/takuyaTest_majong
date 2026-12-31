@@ -141,6 +141,20 @@ public class HeroineRewardPickTests
     }
 
     [Fact]
+    public void 告白されるとスタンプのある子は対局で使えるスタンプがもらえる()
+    {
+        var rena = HeroineCatalog.Find("rena")!;
+        var zundamon = HeroineCatalog.Find("zundamon")!;
+        // スタンプの絵がある子だけ(ID は一覧にあるキャラクタースタンプ)
+        Assert.Equal(["rena_1", "rena_2"], rena.RewardStamps);
+        Assert.Equal(["zundamon_1", "zundamon_2"], zundamon.RewardStamps);
+        Assert.Empty(HeroineCatalog.Find("miu")!.RewardStamps);
+        Assert.All(HeroineCatalog.All.SelectMany(h => h.RewardStamps), id => Assert.Contains(Stamps.CharacterStamps, s => s.Id == id));
+        Assert.Equal(new HashSet<string> { "rena_1", "rena_2" }, HeroineCatalog.RewardStamps(id => id is "rena" or "miu"));
+        Assert.Empty(HeroineCatalog.RewardStamps(_ => false));
+    }
+
+    [Fact]
     public void 管理者画面ではずんだもんをいちばん先に並べ_最初から解放しておく()
     {
         Assert.Equal("zundamon", HeroineCatalog.AdminOrder[0].Id);

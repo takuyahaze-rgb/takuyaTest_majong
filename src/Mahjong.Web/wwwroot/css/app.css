@@ -876,6 +876,13 @@ button.heroine-card { position: relative; }
 .reward-thumbs img { height: 110px; border-radius: 8px; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3); }
 .reward-thumbs.many img { height: min(64px, 14cqh); }   /* 枚数が多いときは小さく。低い画面ではさらに小さく */
 .confession-reward button.primary { margin-top: 12px; background: var(--heroine-color); color: #fff; }
+/* 告白で手に入る、対局で使えるキャラクタースタンプ(ご褒美の画面・アルバム) */
+.reward-stamps { display: flex; align-items: center; gap: 8px; justify-content: center; flex-wrap: wrap; margin: 0 0 10px; padding: 6px 10px; border-radius: 10px; background: rgba(255, 255, 255, 0.8); border: 2px dashed var(--heroine-color); }
+.reward-stamps .reward-stamps-title { font-weight: bold; color: var(--heroine-color); }
+.reward-stamps img { height: min(72px, 15cqh); border-radius: 8px; background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3); }
+.confession-reward .reward-finish { position: sticky; bottom: -16px; margin: 0 -16px -16px; padding: 4px 16px 12px; background: linear-gradient(rgba(255, 248, 252, 0), rgba(255, 248, 252, 0.96) 30%); }
+.album-stamps { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: center; margin: 0 0 10px; padding: 6px 10px; background: #f1ece0; border-radius: 10px; color: #555; font-size: 0.85rem; font-weight: bold; }
+.album-stamps img { height: 64px; border-radius: 8px; background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3); }
 
 /* アルバム(ヒロインごとのタブ + 一覧) */
 .album-overlay { z-index: 15; }
