@@ -2016,3 +2016,6 @@ button.heroine-gear.on { background: var(--accent); color: #3a2600; }
 /* おでかけモードの対局中、左の女の子の顔は押すと選んだときのセリフが流れる */
 .heroine-panel img.heroine-voice { cursor: pointer; pointer-events: auto; transition: transform 0.12s; }
 .heroine-panel img.heroine-voice:active { transform: scale(0.94); }
+
+/* 設定の見出しは 4 文字分を最低にして、「AI サポート」など長い見出しは折り返さずに伸ばす(スマホで「AI サポー/ト」と折れていた) */
+.setting .label { width: auto; min-width: 4em; white-space: nowrap; }
