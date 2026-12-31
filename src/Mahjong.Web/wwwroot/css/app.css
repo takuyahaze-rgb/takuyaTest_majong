@@ -372,7 +372,7 @@ img.tile.hand-tile.idle { cursor: default; }
     gap: 1cqh;
 }
 /* 鳴いた牌は手牌の 55%(鳴いた分だけ手牌が減るので、同じ列に並べても幅に収まる) */
-img.tile.my-meld-tile { width: calc(var(--hand-w) * 0.55); }
+img.tile.my-meld-tile { width: calc(var(--hand-w) * 0.5); }   /* 鳴いた牌は小さめでよい(横に倒した牌の分の幅が増えても、自分の手牌の大きさは変えない) */
 
 /* リーチ・ツモ切り(右下、手牌の上) */
 .actions {
@@ -1515,12 +1515,12 @@ details.admin-help li { margin: 3px 0; }
    抜いた北はポンなどと違い 1 枚ずつ並べて間をあける(1 枚あたり、手牌の 55% の幅 + 間 1cqh + 0.4cqh)ので、その分も引く。左右には少し(合わせて 3cqh)ゆとりを残す。
    北を抜いても手牌の枚数は減らない(嶺上牌を取る)ので、そのままだと一番左の牌が画面の外に出て押せなくなる。
    4 人打ち・北を抜いていないときは上の大きさのまま。全画面表示のときは左右の余白(10cqw)も引く */
-.my-area.kita-row { --hand-w: min(15cqh, calc((100cqw - 16cqh - 1.4cqh * var(--kita)) / (14 + 0.55 * var(--kita)))); }
+.my-area.kita-row { --hand-w: min(15cqh, calc((100cqw - 16cqh - 1.4cqh * var(--kita)) / (14 + 0.5 * var(--kita)))); }
 @media (display-mode: fullscreen), (display-mode: standalone) {
-    .my-area.kita-row { --hand-w: min(15cqh, calc((100cqw - 16cqh - 1.4cqh * var(--kita) - 10cqw) / (14 + 0.55 * var(--kita)))); }
+    .my-area.kita-row { --hand-w: min(15cqh, calc((100cqw - 16cqh - 1.4cqh * var(--kita) - 10cqw) / (14 + 0.5 * var(--kita)))); }
 }
-:root:fullscreen .my-area.kita-row { --hand-w: min(15cqh, calc((100cqw - 16cqh - 1.4cqh * var(--kita) - 10cqw) / (14 + 0.55 * var(--kita)))); }
-:root:-webkit-full-screen .my-area.kita-row { --hand-w: min(15cqh, calc((100cqw - 16cqh - 1.4cqh * var(--kita) - 10cqw) / (14 + 0.55 * var(--kita)))); }
+:root:fullscreen .my-area.kita-row { --hand-w: min(15cqh, calc((100cqw - 16cqh - 1.4cqh * var(--kita) - 10cqw) / (14 + 0.5 * var(--kita)))); }
+:root:-webkit-full-screen .my-area.kita-row { --hand-w: min(15cqh, calc((100cqw - 16cqh - 1.4cqh * var(--kita) - 10cqw) / (14 + 0.5 * var(--kita)))); }
 
 /* 対戦で通信が切れたときの案内(対局画面の上に出す) */
 .notice.connection-notice {
@@ -1958,7 +1958,7 @@ button.heroine-gear.on { background: var(--accent); color: #3a2600; }
 .detail-panel .forced-help { font-size: max(2cqh, 10px); opacity: 0.8; margin: 0.6cqh 0 0; line-height: 1.4; }
 
 /* ───── 鳴いて取った牌は横に倒す(--mt は鳴いた牌の幅。倒した牌は幅が牌の高さ、高さが牌の幅の枠に入れる) ───── */
-.my-melds { --mt: calc(var(--hand-w) * 0.55); }
+.my-melds { --mt: calc(var(--hand-w) * 0.5); }
 .opp-hand { --mt: 3.4cqh; }
 .meld { align-items: flex-end; }
 .meld-side { position: relative; flex: none; width: calc(var(--mt) * 420 / 300); height: var(--mt); }
