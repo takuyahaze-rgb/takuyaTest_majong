@@ -31,7 +31,7 @@ public class BattleClientSnapshotTests
     public void 部屋の様子も古いものが後から届いたら使わない()
     {
         var client = InRoom();
-        // 対局が終わった様子(3)のあとに、対局中の様子(2)が遅れて届いた。使うと「対局中です…」のままになる
+        // 対局が終わった様子(3)のあとに、対局中の様子(2)が遅れて届いた。使うと「対局を始めています…」のままになる
         client.OnRoom(Room("1234", playing: false, version: 3));
         client.OnRoom(Room("1234", playing: true, version: 2));
         Assert.False(client.Room!.IsPlaying);

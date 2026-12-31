@@ -24,7 +24,7 @@
     }
     else if (Client.Connection is BattleConnection.None or BattleConnection.Connecting)
     {
-        <p class="lobby-wait">サーバーにつないでいます…</p>
+        <p class="lobby-wait"><span class="spinner"></span>サーバーにつないでいます…</p>
         <p class="help">しばらく誰も遊んでいないとサーバーが眠っているため、起きるまで 1 分ほどかかることがあります。</p>
     }
     else if (Client.Connection == BattleConnection.Failed)
@@ -46,13 +46,13 @@
             <section class="lobby-card">
                 <h2>部屋を作る</h2>
                 <p>部屋番号が発行されます。番号か招待 URL を友だちに送ってください。</p>
-                <button class="primary big" disabled="@busy" @onclick="CreateAsync">部屋を作る</button>
+                <button class="primary big" disabled="@busy" @onclick="CreateAsync">@if (busyAction == "create") { <span class="spinner"></span><text>部屋を作っています…</text> } else { <text>部屋を作る</text> }</button>
             </section>
             <section class="lobby-card">
                 <h2>部屋に入る</h2>
                 <p>教えてもらった 4 けたの部屋番号を入れてください。</p>
                 <input class="room-code" inputmode="numeric" maxlength="4" placeholder="1234" @bind="code" />
-                <button class="primary big" disabled="@(busy || string.IsNullOrWhiteSpace(code))" @onclick="JoinAsync">入る</button>
+                <button class="primary big" disabled="@(busy || string.IsNullOrWhiteSpace(code))" @onclick="JoinAsync">@if (busyAction == "join") { <span class="spinner"></span><text>入っています…</text> } else { <text>入る</text> }</button>
             </section>
         </div>
         @if (Client.Message is not null)
@@ -67,7 +67,7 @@
         bool host = room.IsHost;
         @if (Client.Connection == BattleConnection.Reconnecting)
         {
-            <p class="lobby-error">つなぎ直しています…</p>
+            <p class="lobby-error"><span class="spinner"></span>つなぎ直しています…</p>
         }
         <div class="room-head">
             <span>部屋番号</span>
@@ -155,15 +155,16 @@
 
         @if (room.IsPlaying)
         {
-            <p class="lobby-wait">対局中です…</p>
+            <p class="lobby-wait"><span class="spinner"></span>対局を始めています…</p>
         }
         else if (host)
         {
-            <button class="primary big" disabled="@busy" @onclick="StartAsync">対局開始(@(room.HumanCount)人 + CPU @(settings.PlayerCount - room.HumanCount)人)</button>
+            @* 押してから対局画面に切り替わるまでは、ぐるぐるを出して準備中だと分かるようにする *@
+            <button class="primary big" disabled="@(busy || starting)" @onclick="StartAsync">@if (busy || starting) { <span class="spinner"></span><text>対局を準備しています…</text> } else { <text>対局開始(@(room.HumanCount)人 + CPU @(settings.PlayerCount - room.HumanCount)人)</text> }</button>
         }
         else
         {
-            <p class="lobby-wait">部屋主が対局を始めるのを待っています…</p>
+            <p class="lobby-wait"><span class="spinner"></span>部屋主が対局を始めるのを待っています…</p>
             <p class="help">対局が始まったら「全画面」ボタンで横画面いっぱいにできます。</p>
         }
         @* 部屋を出る: ほかのボタンと見分けやすいよう、赤い枠の大きめのボタンにする(押すと部屋から出て、部屋を作る・入る画面に戻る) *@
@@ -213,15 +214,20 @@
 
     private async Task ConnectAsync() => await Client.ReconnectAsync(ServerUrl);   // 部屋にいたなら入り直す
 
-    private Task CreateAsync() => RunAsync(Client.CreateRoomAsync);
+    private string? busyAction;   // 返事を待っているボタン(create・join・start)。そのボタンにぐるぐるを出す
+    private bool starting;        // 対局開始を受け付けてもらい、対局画面に切り替わるのを待っているところ
 
-    private Task JoinAsync() => RunAsync(() => Client.JoinAsync(code));
+    private Task CreateAsync() => RunAsync(Client.CreateRoomAsync, "create");
+
+    private Task JoinAsync() => RunAsync(() => Client.JoinAsync(code), "join");
 
     private Task StartAsync() => RunAsync(async () =>
     {
         await OnStarting.InvokeAsync();
-        return await Client.StartGameAsync(Seed);
-    });
+        bool ok = await Client.StartGameAsync(Seed);
+        starting = ok;   // 受け付けられたら、待機画面が消えるまでぐるぐるを出しておく
+        return ok;
+    }, "start");
 
     private async Task UpdateAsync(BattleSettings settings) => await Client.UpdateSettingsAsync(settings);
 
@@ -232,12 +238,13 @@
     }
 
     /// <summary>ボタンを押してから返事が来るまで、ボタンを押せなくする。</summary>
-    private async Task RunAsync(Func<Task<bool>> action)
+    private async Task RunAsync(Func<Task<bool>> action, string name)
     {
         busy = true;
+        busyAction = name;
         try { await action(); }
-        catch (Exception ex) { Client.BackToLobby(); await ShowErrorAsync(ex); }
-        finally { busy = false; }
+        catch (Exception ex) { starting = false; Client.BackToLobby(); await ShowErrorAsync(ex); }
+        finally { busy = false; busyAction = null; }
     }
 
     private Task ShowErrorAsync(Exception ex)
@@ -271,7 +278,11 @@
 
     private static string SeatWind(int seat) => TileKinds.ToDisplay((int)TileKind.East + seat);
 
-    private void OnChanged() => InvokeAsync(StateHasChanged);
+    private void OnChanged()
+    {
+        if (Client.Room is not { IsPlaying: false }) starting = false;   // 対局が始まった・部屋を出たら、次に待機画面に戻ったときは普通のボタンに戻す
+        InvokeAsync(StateHasChanged);
+    }
 
     public void Dispose() => Client.Changed -= OnChanged;
 }

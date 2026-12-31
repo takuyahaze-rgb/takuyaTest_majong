@@ -232,11 +232,11 @@ else
                     <HeartMeter Hearts="Affection.GetHearts(heroine.Id)" />
                 </div>
             }
-            @* 右上のボタン: 退局する(その下に音楽)・詳細設定・オート(その下にオート中の印)。よく押す詳細設定とオートは上の段に並べ、
-               音楽を退局するの下に置いて段を短くする(正面の人の捨て牌が隠れないように) *@
+            @* 右上のボタン: 退局(その下に音楽)・詳細設定・オート(その下にオート中の印)。よく押す詳細設定とオートは上の段に並べ、
+               音楽を退局の下に置いて段を短くする(正面の人の捨て牌が隠れないように。退局は 2 文字にして段の幅も詰める) *@
             <div class="top-buttons">
                 <div class="top-col">
-                    <button class="quit leave" @onclick="QuitPressed">🚪 退局する</button>
+                    <button class="quit leave" @onclick="QuitPressed">🚪 退局</button>
                     @* 音楽: 効果音(掛け声・牌の音)と BGM をまとめて ON/OFF。くわしくは「詳細設定」で 1 つずつ切り替える *@
                     <button class="quit music @(MusicOn ? "" : "off")" title="効果音と BGM をまとめて流す・止める" @onclick="ToggleMusicAsync">@(MusicOn ? "音楽 ON" : "音楽 OFF")</button>
                 </div>
@@ -432,7 +432,7 @@ else
                 <div class="stamp-palette">
                     @if (TextStampsOn && CharacterStampPalette.Count > 0)
                     {
-                        @* ページの切り替え(左に縦に並べる。一覧の高さを増やさず、鳴き・リーチのボタンに重ならないように) *@
+                        @* ページの切り替え(一覧の上に横に並べる。一覧の下端は鳴き・リーチのボタンに重ならない高さにする) *@
                         <div class="stamp-tabs">
                             <button class="@(panel == "text" ? "on" : "")" @onclick='() => stampPanel = "text"'>吹き出し</button>
                             <button class="@(panel == "chara" ? "on" : "")" @onclick='() => stampPanel = "chara"'>キャラ</button>
@@ -734,12 +734,13 @@ else
                 @if (mode == GameMode.Battle && Battle.NextGameStarting)
                 {
                     @* 次の対局が始まり、最初の配牌が届くのを待っている(待機画面には戻らず、届いたら対局画面に切り替わる) *@
-                    <p class="continue-note">次の対局を始めています…</p>
+                    <p class="continue-note"><span class="spinner"></span>次の対局を始めています…</p>
                 }
                 else if (mode == GameMode.Battle)
                 {
                     @* 部屋の誰でも、同じ部屋・同じ設定で続けて次の対局を始められる(ほかの人の画面も、始まると対局画面に切り替わる) *@
-                    <button class="primary" disabled="@continuingBattle" @onclick="ContinueBattleAsync">続けて対局する</button>
+                    @* 送っている間は、ぐるぐるを出して裏で進んでいることを見せる *@
+                    <button class="primary" disabled="@continuingBattle" @onclick="ContinueBattleAsync">@if (continuingBattle) { <span class="spinner"></span><text>準備しています…</text> } else { <text>続けて対局する</text> }</button>
                     <button @onclick="Battle.BackToLobby">待機画面へ</button>
                     @if (continueError is not null)
                     {

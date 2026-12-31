@@ -1729,10 +1729,10 @@ img.tile.wait-tile { width: 5cqh; }
 .final-score small { font-size: 0.6em; margin-left: 0.2em; color: #e8d9a8; }
 .final-row.rank-1 .final-score { color: #ffe27a; text-shadow: 0 0 1cqh rgba(255, 220, 100, 0.8); }
 .final-dialog .seed { color: #a99b78; font-size: 2.2cqh; margin: 1.4cqh 0 0; }
-.final-buttons button { font-size: 3cqh; padding: 1.2cqh 3.6cqh; border-radius: 1.4cqh; font-weight: bold; }
+.final-buttons button { font-size: max(3.8cqh, 16px); padding: max(1.8cqh, 9px) max(5cqh, 22px); border-radius: 1.6cqh; font-weight: bold; }   /* 押しやすいよう大きめ */
 .final-buttons button.primary { background: linear-gradient(180deg, #ffe27a, #e0a823); color: #3a2600; box-shadow: 0 0.5cqh 0 #8a5a00; }
 .final-buttons button:not(.primary) { background: rgba(255, 255, 255, 0.15); color: #fff6dc; }
-.final-buttons .continue-note { flex-basis: 100%; width: 100%; margin: 0.6cqh 0 0; font-size: 2.2cqh; color: #fff6dc; opacity: 0.85; text-align: center; }
+.final-buttons .continue-note { flex-basis: 100%; width: 100%; margin: 0.6cqh 0 0; font-size: max(2.6cqh, 13px); color: #fff6dc; opacity: 0.9; text-align: center; }
 .final-confetti { position: absolute; inset: 0; pointer-events: none; z-index: 1; }
 .final-confetti > i {
     position: absolute; top: -4cqh; width: 1.2cqh; height: 2cqh; border-radius: 0.3cqh; opacity: 0.9;
@@ -1813,21 +1813,21 @@ img.tile.wait-tile { width: 5cqh; }
 .stage audio.stamp-preload { display: none; }
 .stage .stamp-btn.on { background: #00a8c6; border-color: #fff; }
 .stage .stamp-btn:disabled { opacity: 0.4; cursor: default; }
-/* 一覧はボタンの左に開く。下端は 44cqh より上(鳴き・リーチのポップアップは上端が約 46〜50cqh なので重ならない) */
+/* 一覧はボタンの左に開く。上に切り替えを並べるので、上端は右上のボタンの段のすぐ下にし、下端は 46cqh より上(鳴き・リーチのポップアップは上端が約 46〜50cqh なので重ならない) */
 .stage .stamp-palette {
-    position: absolute; right: max(22cqh, 2cqh + 98px); top: 12cqh; z-index: 30;   /* 右上の音楽のボタン(スマホでは幅 90px ほど)にかからないように */
-    display: flex; gap: 1.2cqh; padding: 1.2cqh;
+    position: absolute; right: max(22cqh, 2cqh + 98px); top: max(9cqh, 46px); z-index: 30;   /* 右上の音楽のボタン(スマホでは幅 90px ほど)にかからないように */
+    display: flex; flex-direction: column; gap: 0.8cqh; padding: 1cqh 1.2cqh 1.2cqh;
     border-radius: 1.6cqh; background: rgba(0, 0, 0, 0.9); border: 0.25cqh solid rgba(255, 255, 255, 0.35);   /* 後ろの卓が透けて読みにくくならないよう濃いめ */
 }
 .stage .stamp-grid { display: grid; gap: 1cqh; align-content: start; }
-.stage .stamp-grid.text { grid-template-columns: repeat(4, 14cqh); }    /* 吹き出し 8 個: 4 列 × 2 段 */
+.stage .stamp-grid.text { grid-template-columns: repeat(4, 12cqh); }    /* 吹き出し 8 個: 4 列 × 2 段(上の切り替えの分だけ小さめ) */
 .stage .stamp-grid.chara { grid-template-columns: repeat(var(--stamp-cols, 4), 21cqh); }   /* キャラクタースタンプ: 使えるものだけを詰めて 1 段(4 個まで。絵が 370×320 なので横長の枠。下端 約 33cqh) */
-.stage .stamp-pick { width: 14cqh; height: 14cqh; padding: 0.4cqh; border-radius: 1.2cqh; background: rgba(255, 255, 255, 0.08); }
+.stage .stamp-pick { width: 12cqh; height: 12cqh; padding: 0.4cqh; border-radius: 1.2cqh; background: rgba(255, 255, 255, 0.08); }
 .stage .stamp-pick img { width: 100%; height: 100%; object-fit: contain; display: block; pointer-events: none; }
 .stage .stamp-grid.chara .stamp-pick { width: 21cqh; height: 18.2cqh; background: rgba(255, 255, 255, 0.18); }
-/* 一覧のページの切り替え(吹き出し・キャラ)。左に縦に並べ、一覧の高さを増やさない */
-.stage .stamp-tabs { display: flex; flex-direction: column; gap: 1cqh; }
-.stage .stamp-tabs button { flex: 1; justify-content: center; font-size: 2.2cqh; font-weight: bold; padding: 0.8cqh 1.4cqh; background: rgba(255, 255, 255, 0.12); color: #fff; border: 0.15cqh solid rgba(255, 255, 255, 0.35); border-radius: 1cqh; }
+/* 一覧のページの切り替え(吹き出し・キャラ)。一覧の上に横に並べる(低めにして、一覧の下端を鳴き・リーチのボタンより上に保つ) */
+.stage .stamp-tabs { display: flex; gap: 0.8cqh; }
+.stage .stamp-tabs button { flex: 1; justify-content: center; font-size: 2.2cqh; font-weight: bold; padding: 0.35cqh 1.4cqh; background: rgba(255, 255, 255, 0.12); color: #fff; border: 0.15cqh solid rgba(255, 255, 255, 0.35); border-radius: 1cqh; }
 .stage .stamp-tabs button.on { background: #00a8c6; border-color: #fff; }
 .stage img.seat-stamp {
     position: absolute; z-index: 9; width: 14cqh; height: 14cqh; object-fit: contain; pointer-events: none;   /* 正方形でない絵のスタンプも縦横の比を保つ */
@@ -1863,3 +1863,7 @@ img.tile.wait-tile { width: 5cqh; }
 .stamp-option.on { border: 2px solid #00c8e8; background: rgba(0, 168, 198, 0.18); color: #7fe9ff; opacity: 1; }
 .stamp-option.on img { filter: none; }
 .dialog.credits .owner-key-hint { margin: 4px 0 0; font-size: 0.8rem; opacity: 0.8; }
+/* ぐるぐる(押したあと裏で進んでいるところ: 部屋を作る・入る・対局開始・続けて対局する・サーバーにつなぐ など)。文字の大きさと色に合わせる */
+.spinner { display: inline-block; flex: none; width: 1em; height: 1em; margin-right: 0.5em; vertical-align: -0.15em; box-sizing: border-box; border: 0.16em solid currentColor; border-right-color: transparent; border-radius: 50%; animation: spinner-turn 0.8s linear infinite; }
+@keyframes spinner-turn { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 2.4s; } }
