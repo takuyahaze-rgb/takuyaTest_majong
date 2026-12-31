@@ -1749,9 +1749,13 @@ img.tile.wait-tile { width: 5cqh; }
 
 /* ───── 管理者だけの設定(詳細設定の中)と、席の近くのアイコン ───── */
 /* 管理者の行: 名前 | 選ぶボタン(入りきらなければ折り返す) | 自分だけ・みんなにも(対戦のときだけ) */
-/* 管理者のページの切り替え(よく使う・アイコン・声) */
-.detail-tabs { display: flex; gap: 1cqh; padding-bottom: 1.2cqh; border-bottom: 0.2cqh solid rgba(255, 210, 90, 0.45); }
-.detail-panel .detail-tabs button.toggle { flex: 1; font-size: 2.8cqh; font-weight: bold; padding: 1cqh 2cqh; }
+/* 管理者の詳細設定: 左にページ(基本・自分の画面・参加者の画面)を縦に並べ、右にその設定を出す(右だけをスクロールする) */
+.detail-panel.split { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 2cqh; overflow: hidden; width: min(124cqh, calc(100cqw - 4cqh)); }   /* ページを切り替えても幅が変わらないようにする */
+.detail-panel .detail-body { display: flex; flex-direction: column; gap: 1.4cqh; min-width: 0; }
+.detail-panel.split .detail-body { overflow-y: auto; max-height: calc(88cqh - 3.6cqh); padding-right: 0.6cqh; }
+.detail-nav { display: flex; flex-direction: column; gap: 1cqh; padding-right: 2cqh; border-right: 0.2cqh solid rgba(255, 210, 90, 0.45); }
+.detail-panel .detail-nav button.toggle { flex-direction: column; align-items: flex-start; gap: 0.3cqh; font-size: 2.6cqh; font-weight: bold; padding: 1.2cqh 2cqh; white-space: nowrap; }
+.detail-nav small { font-size: 1.8cqh; font-weight: normal; opacity: 0.8; }
 .detail-choices { display: flex; flex-wrap: wrap; align-items: center; gap: 0.8cqh; }
 .detail-panel button.toggle.owner-icon { padding: 0.35cqh; border-radius: 50%; line-height: 0; }
 .detail-panel button.toggle.owner-icon img { width: 6.4cqh; height: 6.4cqh; border-radius: 50%; display: block; }

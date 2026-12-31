@@ -1,67 +1,33 @@
 namespace Mahjong.Web.Game;
 
 /// <summary>
-/// 管理者の設定(実行する前のもの)が、自分の画面と参加者の画面にそれぞれ何を出すかを求める。
-/// 詳細設定で、選んだものを実行する前に「自分の画面」「参加者の画面」として見せるために使う。
-/// 参加者の分は、参加者が同じ URL の設定で入っているものとして求める(初期設定のときは、それぞれの URL の設定のまま)。
+/// 管理者の設定(実行する前のもの)の片側が、その画面(自分の画面・参加者の画面)に実際に何を出すかを求める。
+/// 初期設定(null)は URL の設定に置き換える。参加者の分は、参加者が同じ URL の設定で入っているものとして求める。
+/// 詳細設定で、選んだものを実行する前に見せるために使う。
 /// </summary>
 public static class OwnerPreview
 {
-    /// <summary>吹き出しのスタンプを使えるか(自分・参加者)。</summary>
-    public static (bool Mine, bool Others) TextStamps(OwnerStyle style, bool byUrl) => style.TextStampScope switch
-    {
-        OwnerScope.Everyone => (true, true),
-        OwnerScope.OnlyMe => (true, false),
-        _ => (byUrl, byUrl),
-    };
+    /// <summary>吹き出しのスタンプを使えるか。</summary>
+    public static bool TextStamps(OwnerSide side, bool byUrl) => side.TextStamps ?? byUrl;
 
-    /// <summary>使えるキャラクタースタンプの ID(自分・参加者。並びは Stamps.All の順)。</summary>
-    public static (IReadOnlyList<string> Mine, IReadOnlyList<string> Others) CharacterStamps(OwnerStyle style, IEnumerable<string> byUrl)
-    {
-        var usual = Stamps.KnownCharacterIds(byUrl);
-        var chosen = style.Stamps is { } s ? Stamps.KnownCharacterIds(s) : usual;
-        return style.StampScope switch
-        {
-            OwnerScope.Everyone => (chosen, chosen),
-            OwnerScope.OnlyMe => (chosen, []),
-            _ => (usual, usual),
-        };
-    }
+    /// <summary>使えるキャラクタースタンプの ID(並びは Stamps.All の順)。</summary>
+    public static IReadOnlyList<string> CharacterStamps(OwnerSide side, IEnumerable<string> byUrl) =>
+        Stamps.KnownCharacterIds(side.Stamps ?? byUrl);
 
-    /// <summary>選べるアイコンの ID(自分・参加者。並びは OwnerIcons.All の順)。「自分のみ」でも、管理者が選んだアイコンは参加者の画面に出る。</summary>
-    public static (IReadOnlyList<string> Mine, IReadOnlyList<string> Others) Icons(OwnerStyle style, IEnumerable<string> byUrl)
-    {
-        var usual = OwnerIcons.KnownIds(byUrl);
-        var chosen = style.Icons is { } i ? OwnerIcons.KnownIds(i) : usual;
-        return style.IconScope switch
-        {
-            OwnerScope.Everyone => (chosen, chosen),
-            OwnerScope.OnlyMe => (chosen, []),
-            _ => (usual, usual),
-        };
-    }
+    /// <summary>選べるアイコンの ID(並びは OwnerIcons.All の順)。</summary>
+    public static IReadOnlyList<string> Icons(OwnerSide side, IEnumerable<string> byUrl) =>
+        OwnerIcons.KnownIds(side.Icons ?? byUrl);
 
     /// <summary>
-    /// 管理者のポン・ロンなどの掛け声が、自分の画面と参加者の画面でどの声になるか。
-    /// 参加者が null のときは、参加者それぞれの URL の設定の声のまま(管理者は変えない)。
+    /// 管理者のポン・ロンなどの掛け声が、その画面でどの声になるか。自分の画面は決めていなければ <paramref name="usual"/>(URL の設定の声)。
+    /// 参加者の画面(<paramref name="others"/>)は、決めていなければ null(参加者それぞれの URL の設定の声のまま)。
     /// </summary>
-    public static (VoiceStyle Mine, VoiceStyle? Others) Voice(OwnerStyle style, VoiceStyle usual) =>
-        VoiceOf(style.VoiceScope, style.Voice, usual);
+    public static VoiceStyle? Voice(OwnerSide side, VoiceStyle usual, bool others) => Find(side.Voice) ?? (others ? null : usual);
 
-    /// <summary>管理者が和了したときの役の読み上げの声(参加者が null のときは、それぞれの URL の設定の声のまま)。</summary>
-    public static (VoiceStyle Mine, VoiceStyle? Others) YakuVoice(OwnerStyle style, VoiceStyle usual) =>
-        VoiceOf(style.YakuVoiceScope, style.YakuVoice, usual);
+    /// <summary>管理者が和了したときの役の読み上げの声(<see cref="Voice"/> と同じ決め方)。</summary>
+    public static VoiceStyle? YakuVoice(OwnerSide side, VoiceStyle usual, bool others) => Find(side.YakuVoice) ?? (others ? null : usual);
 
-    private static (VoiceStyle Mine, VoiceStyle? Others) VoiceOf(OwnerScope scope, string? id, VoiceStyle usual)
-    {
-        var chosen = VoiceSettings.All.FirstOrDefault(v => v.Id == id) ?? usual;
-        return scope switch
-        {
-            OwnerScope.Everyone => (chosen, chosen),
-            OwnerScope.OnlyMe => (chosen, null),
-            _ => (usual, null),
-        };
-    }
+    private static VoiceStyle? Find(string? id) => id is null ? null : VoiceSettings.All.FirstOrDefault(v => v.Id == id);
 
     /// <summary>オートのボタンを出すかと、その強さ(自分も参加者も同じ)。</summary>
     public static (bool Shown, Mahjong.AI.AiLevel Level) Auto(OwnerStyle style, Mahjong.AI.AiLevel usual) => style.Auto switch

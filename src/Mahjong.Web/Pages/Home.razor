@@ -255,172 +255,87 @@ else
             </div>
             @if (detailOpen)
             {
-                <div class="detail-panel">
+                @* 詳細設定。管理者は左に「基本」「自分の画面」「参加者の画面」(対戦のときだけ)を並べて切り替え、右にその設定を出す。
+                   管理者の設定は、自分の画面と参加者の画面を別々に選び(参加者のスタンプを減らしても自分は使えるなど)、下の「実行」で反映する *@
+                <div class="detail-panel @(OwnerActive ? "split" : "")">
                     @if (OwnerActive)
                     {
-                        @* 管理者は 2 ページに分ける: 1 ページ目はよく使うもの(音・スタンプ・オート)、2 ページ目はアイコンと声 *@
-                        <div class="detail-tabs">
-                            <button class="toggle @(detailPage == 1 ? "on" : "")" @onclick="() => detailPage = 1">よく使う</button>
-                            <button class="toggle @(detailPage == 2 ? "on" : "")" @onclick="() => detailPage = 2">アイコン・声</button>
-                        </div>
+                        <nav class="detail-nav">
+                            <button class="toggle @(DetailPage == 1 ? "on" : "")" @onclick="() => detailPage = 1">基本</button>
+                            <button class="toggle @(DetailPage == 2 ? "on" : "")" @onclick="() => detailPage = 2">自分の画面<small>あなただけ</small></button>
+                            @if (mode == GameMode.Battle)
+                            {
+                                <button class="toggle @(DetailPage == 3 ? "on" : "")" @onclick="() => detailPage = 3">参加者の画面<small>あなた以外</small></button>
+                            }
+                        </nav>
                     }
-                    @if (!OwnerActive || detailPage == 1)
-                    {
-                        <div class="detail-section">音・画面</div>
-                        <div class="detail-row">
-                            <span class="detail-label">効果音<small>掛け声・牌の音</small></span>
-                            <div class="seg">
-                                <button class="toggle @(Play.SoundOn ? "on" : "")" @onclick="() => Play.SoundOn = true">ON</button>
-                                <button class="toggle @(!Play.SoundOn ? "on" : "")" @onclick="() => Play.SoundOn = false">OFF</button>
-                            </div>
-                        </div>
-                        @if (HasGameBgm)
+                    <div class="detail-body">
+                        @if (DetailPage == 1)
                         {
+                            <div class="detail-section">音・画面</div>
                             <div class="detail-row">
-                                <span class="detail-label">BGM</span>
+                                <span class="detail-label">効果音<small>掛け声・牌の音</small></span>
                                 <div class="seg">
-                                    <button class="toggle @(bgmOn ? "on" : "")" @onclick="() => SetBgmOnAsync(true)">ON</button>
-                                    <button class="toggle @(!bgmOn ? "on" : "")" @onclick="() => SetBgmOnAsync(false)">OFF</button>
+                                    <button class="toggle @(Play.SoundOn ? "on" : "")" @onclick="() => Play.SoundOn = true">ON</button>
+                                    <button class="toggle @(!Play.SoundOn ? "on" : "")" @onclick="() => Play.SoundOn = false">OFF</button>
                                 </div>
+                            </div>
+                            @if (HasGameBgm)
+                            {
+                                <div class="detail-row">
+                                    <span class="detail-label">BGM</span>
+                                    <div class="seg">
+                                        <button class="toggle @(bgmOn ? "on" : "")" @onclick="() => SetBgmOnAsync(true)">ON</button>
+                                        <button class="toggle @(!bgmOn ? "on" : "")" @onclick="() => SetBgmOnAsync(false)">OFF</button>
+                                    </div>
+                                </div>
+                            }
+                            <div class="detail-row">
+                                <span class="detail-label">全画面表示</span>
+                                <div class="seg">
+                                    <button class="toggle @(fullscreenOn ? "on" : "")" @onclick="() => SetFullscreenAsync(true)">ON</button>
+                                    <button class="toggle @(!fullscreenOn ? "on" : "")" @onclick="() => SetFullscreenAsync(false)">OFF</button>
+                                </div>
+                            </div>
+                            @if (AvailableIcons.Count > 0)
+                            {
+                                @* アイコン(誰でも。選べるアイコンは管理者画面の URL の設定か、管理者の設定で決まる)。選ぶと自分の手牌の左上と、ほかの人の画面の名札の近くに出る *@
+                                <div class="detail-row icon-row">
+                                    <span class="detail-label">アイコン<small>自分の席の近く</small></span>
+                                    <div class="detail-choices">
+                                        <button class="toggle @(MyIcon is null ? "on" : "")" @onclick="() => Battle.SetPlayerIconAsync(null)">なし</button>
+                                        @foreach (var ic in AvailableIcons)
+                                        {
+                                            var icon = ic;   // ラムダ式で使うため写しておく
+                                            <button class="toggle owner-icon @(MyIcon?.Id == icon.Id ? "on" : "")" title="@icon.Name" @onclick="() => Battle.SetPlayerIconAsync(icon.Id)"><img src="@icon.Icon" alt="@icon.Name" draggable="false" /></button>
+                                        }
+                                    </div>
+                                </div>
+                            }
+                        }
+                        @if (OwnerActive && DetailPage >= 2)
+                        {
+                            bool others = DetailPage == 3;
+                            <div class="detail-section">@(others ? "参加者の画面に出すもの(あなた以外の人)" : "自分の画面に出すもの(あなただけ)")</div>
+                            @SideRows(others)
+                            @* オートは全員に同じものを効かせる(対戦では参加者の画面のページ、ひとりで遊ぶモードは自分の画面のページに出す) *@
+                            @if (others || mode != GameMode.Battle)
+                            {
+                                @AutoRow()
+                            }
+                        }
+                        @if (OwnerActive && DetailPage >= 2)
+                        {
+                            @* 管理者の設定は、選んでから「実行」で反映する(「元に戻す」で、いま反映しているものに戻す) *@
+                            bool pending = OwnerPreview.HasChanges(ownerDraft, Battle.OwnerStyle);
+                            <div class="owner-apply @(pending ? "pending" : "")">
+                                <span class="owner-apply-note">@(pending ? "まだ反映していない変更があります" : ownerApplied ? "反映しました ✓" : "選んでから「実行」で反映します")</span>
+                                <button class="toggle" disabled="@(!pending)" @onclick="() => ownerDraft = null">元に戻す</button>
+                                <button class="primary owner-run" disabled="@(!pending)" @onclick="ApplyOwnerDraftAsync">実行</button>
                             </div>
                         }
-                        <div class="detail-row">
-                            <span class="detail-label">全画面表示</span>
-                            <div class="seg">
-                                <button class="toggle @(fullscreenOn ? "on" : "")" @onclick="() => SetFullscreenAsync(true)">ON</button>
-                                <button class="toggle @(!fullscreenOn ? "on" : "")" @onclick="() => SetFullscreenAsync(false)">OFF</button>
-                            </div>
-                        </div>
-                    }
-                    @if ((!OwnerActive || detailPage == 2) && AvailableIcons.Count > 0)
-                    {
-                        @* アイコン(誰でも。選べるアイコンは管理者画面の URL の設定か、管理者の設定で決まる)。選ぶと自分の手牌の左上と、ほかの人の画面の名札の近くに出る *@
-                        <div class="detail-row icon-row">
-                            <span class="detail-label">アイコン<small>自分の席の近く</small></span>
-                            <div class="detail-choices">
-                                <button class="toggle @(MyIcon is null ? "on" : "")" @onclick="() => Battle.SetPlayerIconAsync(null)">なし</button>
-                                @foreach (var ic in AvailableIcons)
-                                {
-                                    var icon = ic;   // ラムダ式で使うため写しておく
-                                    <button class="toggle owner-icon @(MyIcon?.Id == icon.Id ? "on" : "")" title="@icon.Name" @onclick="() => Battle.SetPlayerIconAsync(icon.Id)"><img src="@icon.Icon" alt="@icon.Name" draggable="false" /></button>
-                                }
-                            </div>
-                        </div>
-                    }
-                    @if (OwnerActive && detailPage == 1)
-                    {
-                        @* 管理者だけ(合言葉を確かめた人)。項目ごとに「初期設定(管理者画面の設定)・みんなにも・自分のみ」を選ぶ。
-                           選んだだけでは変わらず、下の「実行」を押すと反映する。行の下に、自分の画面と参加者の画面に出るものを見せる *@
-                        var os = OwnerDraft;
-                        <div class="detail-section">管理者の設定</div>
-                        <div class="detail-row owner-row">
-                            <span class="detail-label">吹き出しのスタンプ<small>よろしく！など</small></span>
-                            @ScopeButtons(os.TextStampScope, s => os with { TextStampScope = s })
-                            @{ var tp = OwnerPreview.TextStamps(os, textStampsByUrl); }
-                            @PreviewLine(@<text>@(tp.Mine ? "使える" : "使えない")</text>, @<text>@(tp.Others ? "使える" : "使えない")</text>)
-                        </div>
-                        <div class="detail-row owner-row">
-                            <span class="detail-label">キャラクタースタンプ<small>タップで選ぶ</small></span>
-                            @ScopeButtons(os.StampScope, s => os.WithStampScope(s, allowedStamps))
-                            @if (os.StampScope != OwnerScope.Default)
-                            {
-                                <div class="detail-choices">
-                                    @foreach (var s in Stamps.CharacterStamps)
-                                    {
-                                        var ss = s;
-                                        <button class="toggle owner-stamp @(os.Unlocks(ss.Id, allowedStamps) ? "on" : "")" title="@ss.Text" @onclick="() => SetOwnerDraft(os.ToggleStamp(ss.Id, allowedStamps))"><img src="@ss.Image" alt="@ss.Text" draggable="false" /></button>
-                                    }
-                                </div>
-                            }
-                            @{ var cp = OwnerPreview.CharacterStamps(os, allowedStamps); }
-                            @PreviewLine(PreviewStamps(cp.Mine), PreviewStamps(cp.Others))
-                        </div>
-                        @* オート: 部屋の全員に同じものを効かせる(自分だけはない)。無くすと、オート中の人もやめてボタンが消える。出してもオートは始めない *@
-                        <div class="detail-row owner-row">
-                            <span class="detail-label">オート<small>みんな同じ</small></span>
-                            <div class="detail-share seg">
-                                <button class="toggle @(os.Auto == OwnerAuto.Default ? "on" : "")" title="管理者画面で決めた URL の設定のまま" @onclick="() => SetOwnerDraft(os.WithAuto(OwnerAuto.Default, autoLevel))">初期設定</button>
-                                <button class="toggle @(os.Auto == OwnerAuto.Show ? "on" : "")" title="オートのボタンを出す(強さを選べる)" @onclick="() => SetOwnerDraft(os.WithAuto(OwnerAuto.Show, autoLevel))">@(mode == GameMode.Battle ? "みんなに出す" : "出す")</button>
-                                <button class="toggle @(os.Auto == OwnerAuto.Hide ? "on" : "")" title="オートをやめさせて、ボタンを消す" @onclick="() => SetOwnerDraft(os.WithAuto(OwnerAuto.Hide, autoLevel))">無くす</button>
-                            </div>
-                            @if (os.Auto == OwnerAuto.Show)
-                            {
-                                <div class="detail-choices">
-                                    @foreach (var lv in CpuSettings.Levels)
-                                    {
-                                        var level = lv;
-                                        <button class="toggle @(os.AutoLevel == level ? "on" : "")" @onclick="() => SetOwnerDraft(os with { AutoLevel = level })">@CpuSettings.ShortName(level)</button>
-                                    }
-                                </div>
-                            }
-                            @{ var ap = OwnerPreview.Auto(os, autoLevel); string autoText = ap.Shown ? $"ボタンあり({CpuSettings.ShortName(ap.Level)})" : "ボタンなし(オート中ならやめる)"; }
-                            @PreviewLine(@<text>@autoText</text>, @<text>@autoText</text>)
-                        </div>
-                    }
-                    @if (OwnerActive && detailPage == 2)
-                    {
-                        var os = OwnerDraft;
-                        <div class="detail-section">管理者の設定</div>
-                        <div class="detail-row owner-row">
-                            <span class="detail-label">選べるアイコン<small>タップで選ぶ</small></span>
-                            @ScopeButtons(os.IconScope, s => os.WithIconScope(s, iconsByUrl))
-                            @if (os.IconScope != OwnerScope.Default)
-                            {
-                                <div class="detail-choices">
-                                    @foreach (var ic in OwnerIcons.All)
-                                    {
-                                        var icon = ic;
-                                        <button class="toggle owner-icon @(os.HasIcon(icon.Id, iconsByUrl) ? "on" : "")" title="@icon.Name" @onclick="() => SetOwnerDraft(os.ToggleIcon(icon.Id, iconsByUrl))"><img src="@icon.Icon" alt="@icon.Name" draggable="false" /></button>
-                                    }
-                                </div>
-                            }
-                            @{ var ip = OwnerPreview.Icons(os, iconsByUrl); }
-                            @PreviewLine(PreviewIcons(ip.Mine), PreviewIcons(ip.Others, os.IconScope == OwnerScope.OnlyMe ? "(あなたのアイコンは見える)" : null))
-                        </div>
-                        <div class="detail-row owner-row">
-                            <span class="detail-label">掛け声<small>自分のポン・ロンなど</small></span>
-                            @ScopeButtons(os.VoiceScope, s => os.WithVoiceScope(s, voice.Id))
-                            @if (os.VoiceScope != OwnerScope.Default)
-                            {
-                                <div class="detail-choices">
-                                    @foreach (var v in VoiceSettings.All)
-                                    {
-                                        var vv = v;
-                                        <button class="toggle @(os.Voice == vv.Id ? "on" : "")" @onclick="() => SetOwnerDraft(os with { Voice = vv.Id })">@vv.Name</button>
-                                    }
-                                </div>
-                            }
-                            @{ var vp = OwnerPreview.Voice(os, voice); }
-                            @PreviewLine(@<text>@vp.Mine.Name</text>, @<text>@(vp.Others is { } vo ? vo.Name : "それぞれの設定の声(変えない)")</text>)
-                        </div>
-                        <div class="detail-row owner-row">
-                            <span class="detail-label">役の声<small>自分が和了したとき</small></span>
-                            @ScopeButtons(os.YakuVoiceScope, s => os.WithYakuVoiceScope(s, yakuVoice.Id))
-                            @if (os.YakuVoiceScope != OwnerScope.Default)
-                            {
-                                <div class="detail-choices">
-                                    @foreach (var v in VoiceSettings.All)
-                                    {
-                                        var vv = v;
-                                        <button class="toggle @(os.YakuVoice == vv.Id ? "on" : "")" @onclick="() => SetOwnerDraft(os with { YakuVoice = vv.Id })">@vv.Name</button>
-                                    }
-                                </div>
-                            }
-                            @{ var yp = OwnerPreview.YakuVoice(os, yakuVoice); }
-                            @PreviewLine(@<text>@yp.Mine.Name</text>, @<text>@(yp.Others is { } yo ? yo.Name : "それぞれの設定の声(変えない)")</text>)
-                        </div>
-                    }
-                    @if (OwnerActive)
-                    {
-                        @* 管理者の設定は、選んでから「実行」で反映する(「元に戻す」で、いま反映しているものに戻す) *@
-                        bool pending = OwnerPreview.HasChanges(ownerDraft, Battle.OwnerStyle);
-                        <div class="owner-apply @(pending ? "pending" : "")">
-                            <span class="owner-apply-note">@(pending ? "まだ反映していない変更があります" : ownerApplied ? "反映しました ✓" : "選んでから「実行」で反映します")</span>
-                            <button class="toggle" disabled="@(!pending)" @onclick="() => ownerDraft = null">元に戻す</button>
-                            <button class="primary owner-run" disabled="@(!pending)" @onclick="ApplyOwnerDraftAsync">実行</button>
-                        </div>
-                    }
-                    <button class="detail-close" @onclick="() => detailOpen = false">閉じる</button>
+                        <button class="detail-close" @onclick="() => detailOpen = false">閉じる</button>
+                    </div>
                 </div>
             }
             @if (ownerKeyOpen)
@@ -978,10 +893,6 @@ else
     /// <summary>管理者の設定を出すか(対戦はサーバーが合言葉を確かめた人、ほかのモードは対局中に合言葉を入れた人)。</summary>
     private bool OwnerActive => mode == GameMode.Battle ? Battle.IsOwner : Battle.IsLocalOwner;
 
-    /// <summary>
-    /// 管理者の行の「初期設定・みんなにも・自分のみ」。初期設定は管理者画面で決めた URL の設定のまま。
-    /// 「みんなにも」は対戦のときだけ出す(通常・ヒロインモードはほかに遊ぶ人がいないので、「自分のみ」と同じ)。
-    /// </summary>
     // ───── 管理者の設定の、実行する前の選択 ─────
 
     private OwnerStyle? ownerDraft;   // 選んだが、まだ実行していない管理者の設定(null は、いま反映しているもののまま)
@@ -1006,17 +917,130 @@ else
         ownerApplied = true;
     }
 
-    /// <summary>管理者の設定の行の下に出す、自分の画面と参加者の画面に出るもの(参加者は対戦のときだけ)。</summary>
-    private RenderFragment PreviewLine(RenderFragment mine, RenderFragment others) => __builder =>
+    /// <summary>詳細設定のいまのページ(1: 基本 2: 自分の画面 3: 参加者の画面。管理者でなければ基本だけ、ひとりで遊ぶモードは参加者の画面なし)。</summary>
+    private int DetailPage => !OwnerActive ? 1 : detailPage == 3 && mode != GameMode.Battle ? 2 : detailPage;
+
+    /// <summary>管理者の設定の片側(<paramref name="others"/> が true なら参加者の画面)を選ぶ(まだ反映しない)。</summary>
+    private void SetOwnerSide(bool others, OwnerSide side) => SetOwnerDraft(OwnerDraft.WithSide(others, side));
+
+    /// <summary>管理者の設定の片側の行(吹き出しのスタンプ・キャラクタースタンプ・選べるアイコン・掛け声・役の声)。各行の下に、その画面に実際に出るものを見せる。</summary>
+    private RenderFragment SideRows(bool others) => __builder =>
     {
-        <div class="owner-preview">
-            <span class="pv"><b>自分の画面</b>@mine</span>
-            @if (mode == GameMode.Battle)
+        var side = OwnerDraft.Side(others);
+        string screen = others ? "参加者の画面" : "自分の画面";
+        <div class="detail-row owner-row">
+            <span class="detail-label">吹き出しのスタンプ<small>よろしく！など</small></span>
+            <div class="detail-share seg">
+                <button class="toggle @(side.TextStamps is null ? "on" : "")" title="管理者画面で決めた URL の設定のまま" @onclick="() => SetOwnerSide(others, side with { TextStamps = null })">初期設定</button>
+                <button class="toggle @(side.TextStamps == true ? "on" : "")" @onclick="() => SetOwnerSide(others, side with { TextStamps = true })">使える</button>
+                <button class="toggle @(side.TextStamps == false ? "on" : "")" @onclick="() => SetOwnerSide(others, side with { TextStamps = false })">使えない</button>
+            </div>
+            @Result(screen, Text(OwnerPreview.TextStamps(side, textStampsByUrl) ? "使える" : "使えない"))
+        </div>
+        <div class="detail-row owner-row">
+            <span class="detail-label">キャラクタースタンプ<small>タップで選ぶ</small></span>
+            @DefaultOrChoose(side.Stamps is not null, c => SetOwnerSide(others, side.ChooseStamps(c, allowedStamps)))
+            @if (side.Stamps is not null)
             {
-                <span class="pv"><b>参加者の画面</b>@others</span>
+                <div class="detail-choices">
+                    @foreach (var s in Stamps.CharacterStamps)
+                    {
+                        var ss = s;
+                        <button class="toggle owner-stamp @(side.Unlocks(ss.Id) ? "on" : "")" title="@ss.Text" @onclick="() => SetOwnerSide(others, side.ToggleStamp(ss.Id))"><img src="@ss.Image" alt="@ss.Text" draggable="false" /></button>
+                    }
+                </div>
             }
+            @Result(screen, PreviewStamps(OwnerPreview.CharacterStamps(side, allowedStamps)))
+        </div>
+        <div class="detail-row owner-row">
+            <span class="detail-label">選べるアイコン<small>タップで選ぶ</small></span>
+            @DefaultOrChoose(side.Icons is not null, c => SetOwnerSide(others, side.ChooseIcons(c, iconsByUrl)))
+            @if (side.Icons is not null)
+            {
+                <div class="detail-choices">
+                    @foreach (var ic in OwnerIcons.All)
+                    {
+                        var icon = ic;
+                        <button class="toggle owner-icon @(side.HasIcon(icon.Id) ? "on" : "")" title="@icon.Name" @onclick="() => SetOwnerSide(others, side.ToggleIcon(icon.Id))"><img src="@icon.Icon" alt="@icon.Name" draggable="false" /></button>
+                    }
+                </div>
+            }
+            @Result(screen, PreviewIcons(OwnerPreview.Icons(side, iconsByUrl), others ? "(あなたが選んだアイコンは、参加者の画面にも出ます)" : null))
+        </div>
+        <div class="detail-row owner-row">
+            <span class="detail-label">掛け声<small>あなたのポン・ロンなど</small></span>
+            @DefaultOrChoose(side.Voice is not null, c => SetOwnerSide(others, side with { Voice = c ? side.Voice ?? voice.Id : null }))
+            @if (side.Voice is not null)
+            {
+                <div class="detail-choices">
+                    @foreach (var v in VoiceSettings.All)
+                    {
+                        var vv = v;
+                        <button class="toggle @(side.Voice == vv.Id ? "on" : "")" @onclick="() => SetOwnerSide(others, side with { Voice = vv.Id })">@vv.Name</button>
+                    }
+                </div>
+            }
+            @Result(screen, Text(OwnerPreview.Voice(side, voice, others)?.Name ?? "それぞれの設定の声(変えない)"))
+        </div>
+        <div class="detail-row owner-row">
+            <span class="detail-label">役の声<small>あなたが和了したとき</small></span>
+            @DefaultOrChoose(side.YakuVoice is not null, c => SetOwnerSide(others, side with { YakuVoice = c ? side.YakuVoice ?? yakuVoice.Id : null }))
+            @if (side.YakuVoice is not null)
+            {
+                <div class="detail-choices">
+                    @foreach (var v in VoiceSettings.All)
+                    {
+                        var vv = v;
+                        <button class="toggle @(side.YakuVoice == vv.Id ? "on" : "")" @onclick="() => SetOwnerSide(others, side with { YakuVoice = vv.Id })">@vv.Name</button>
+                    }
+                </div>
+            }
+            @Result(screen, Text(OwnerPreview.YakuVoice(side, yakuVoice, others)?.Name ?? "それぞれの設定の声(変えない)"))
         </div>
     };
+
+    /// <summary>オートの行(部屋の全員に同じものを効かせる。無くすと、オート中の人もやめてボタンが消える。出してもオートは始めない)。</summary>
+    private RenderFragment AutoRow() => __builder =>
+    {
+        var os = OwnerDraft;
+        <div class="detail-row owner-row">
+            <span class="detail-label">オート<small>あなたも参加者も同じ</small></span>
+            <div class="detail-share seg">
+                <button class="toggle @(os.Auto == OwnerAuto.Default ? "on" : "")" title="管理者画面で決めた URL の設定のまま" @onclick="() => SetOwnerDraft(os.WithAuto(OwnerAuto.Default, autoLevel))">初期設定</button>
+                <button class="toggle @(os.Auto == OwnerAuto.Show ? "on" : "")" title="オートのボタンを出す(強さを選べる)" @onclick="() => SetOwnerDraft(os.WithAuto(OwnerAuto.Show, autoLevel))">出す</button>
+                <button class="toggle @(os.Auto == OwnerAuto.Hide ? "on" : "")" title="オートをやめさせて、ボタンを消す" @onclick="() => SetOwnerDraft(os.WithAuto(OwnerAuto.Hide, autoLevel))">無くす</button>
+            </div>
+            @if (os.Auto == OwnerAuto.Show)
+            {
+                <div class="detail-choices">
+                    @foreach (var lv in CpuSettings.Levels)
+                    {
+                        var level = lv;
+                        <button class="toggle @(os.AutoLevel == level ? "on" : "")" @onclick="() => SetOwnerDraft(os with { AutoLevel = level })">@CpuSettings.ShortName(level)</button>
+                    }
+                </div>
+            }
+            @{ var ap = OwnerPreview.Auto(os, autoLevel); }
+            @Result(mode == GameMode.Battle ? "みんなの画面" : "自分の画面", Text(ap.Shown ? $"ボタンあり({CpuSettings.ShortName(ap.Level)})" : "ボタンなし(オート中ならやめる)"))
+        </div>
+    };
+
+    /// <summary>「初期設定・選ぶ」のつながったボタン。</summary>
+    private RenderFragment DefaultOrChoose(bool chosen, Action<bool> set) => __builder =>
+    {
+        <div class="detail-share seg">
+            <button class="toggle @(!chosen ? "on" : "")" title="管理者画面で決めた URL の設定のまま" @onclick="() => set(false)">初期設定</button>
+            <button class="toggle @(chosen ? "on" : "")" @onclick="() => set(true)">選ぶ</button>
+        </div>
+    };
+
+    /// <summary>行の下に出す、その画面に実際に出るもの(初期設定は URL の設定に置き換えたもの)。</summary>
+    private static RenderFragment Result(string screen, RenderFragment content) => __builder =>
+    {
+        <div class="owner-preview"><span class="pv"><b>@screen</b>@content</span></div>
+    };
+
+    private static RenderFragment Text(string text) => __builder => { <text>@text</text> };
 
     /// <summary>使えるキャラクタースタンプを小さな絵で見せる(1 つも無ければ「なし」)。</summary>
     private static RenderFragment PreviewStamps(IReadOnlyList<string> ids) => __builder =>
@@ -1052,20 +1076,6 @@ else
         {
             <small>@note</small>
         }
-    };
-
-    private RenderFragment ScopeButtons(OwnerScope scope, Func<OwnerScope, OwnerStyle> change) => __builder =>
-    {
-        bool battle = mode == GameMode.Battle;
-        bool mine = scope == OwnerScope.OnlyMe || (!battle && scope == OwnerScope.Everyone);
-        <div class="detail-share seg">
-            <button class="toggle @(scope == OwnerScope.Default ? "on" : "")" title="管理者画面で決めた URL の設定のまま" @onclick="() => SetOwnerDraft(change(OwnerScope.Default))">初期設定</button>
-            @if (battle)
-            {
-                <button class="toggle @(scope == OwnerScope.Everyone ? "on" : "")" title="部屋のみんなの端末にも" @onclick="() => SetOwnerDraft(change(OwnerScope.Everyone))">みんなにも</button>
-            }
-            <button class="toggle @(mine ? "on" : "")" title="自分の端末だけ(ほかの人は、初期設定で使えても使えない)" @onclick="() => SetOwnerDraft(change(OwnerScope.OnlyMe))">自分のみ</button>
-        </div>
     };
 
     private readonly SecretTaps doraTaps = new();   // ドラの枠のいちばん右の牌のタップ(7 回で合言葉の欄を出す)
@@ -1412,7 +1422,7 @@ else
     private AiLevel autoLevel = AiLevel.Strongest;    // オートの強さ(URL の ?autolv=…)
     private IPlayerAgent? autoAgent;
     private AiLevel autoAgentLevel;                   // autoAgent の強さ(管理者が強さを変えたら作り直す)
-    private int detailPage = 1;                       // 詳細設定のページ(管理者だけ 2 ページ。1: よく使う 2: アイコン・声)
+    private int detailPage = 1;                       // 詳細設定で選んだページ(管理者だけ。1: 基本 2: 自分の画面 3: 参加者の画面)
 
     /// <summary>オートのボタンを出すか(管理者が「無くす」にしていなければ出す)。</summary>
     private bool AutoOn => OwnerStyles.AutoOn(SeatStylesNow);

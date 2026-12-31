@@ -150,15 +150,15 @@ public class BattleServerTests : IClassFixture<BattleServerTests.Server>
         Assert.Equal("ちがう合言葉", await guestStorage.GetAsync(BattleClient.OwnerKeyName));
         Assert.True(await a.SaveOwnerKeyAsync(Server.OwnerKeyForTest));
 
-        await a.SetOwnerStyleAsync(new OwnerStyle(OwnerScope.Everyone, "standard", StampScope: OwnerScope.Everyone, Stamps: ["zundamon_1"]));
-        await b.SetOwnerStyleAsync(new OwnerStyle(OwnerScope.Everyone, "standard", StampScope: OwnerScope.Everyone));   // 管理者でない人は送っても届かない
+        await a.SetOwnerStyleAsync(new OwnerStyle(new OwnerSide("metan", Stamps: ["rena_1"]), new OwnerSide("standard", Stamps: ["zundamon_1"])));
+        await b.SetOwnerStyleAsync(new OwnerStyle(OwnerSide.None, new OwnerSide("standard", Stamps: [])));   // 管理者でない人は送っても届かない
         await a.SetPlayerIconAsync("rena");   // アイコンは誰でも選べる
         await b.SetPlayerIconAsync("miu");
         AutoPlay(a);
         AutoPlay(b);
         Assert.True(await a.StartGameAsync(seed: 5));
 
-        // B の画面では A は席 3(左)。A の決めた声とスタンプの設定が届き、B の席には何も無い
+        // B の画面では A は席 3(左)。A の決めた声とスタンプの設定が届き(参加者の画面の分だけ。自分の画面の分は届かない)、B の席には何も無い
         await WaitUntilAsync(() => b.SeatStyles.Count == 4 && b.SeatStyles[3] is not null, 20_000);
         Assert.Equal(new SeatStyle("standard", Stamps: ["zundamon_1"]), b.SeatStyles[3]);   // 選んだキャラクタースタンプも届く
         // アイコンは送った人の席に届く(画面が描き直すたびに送るので、ここでは手で送る)
@@ -169,7 +169,7 @@ public class BattleServerTests : IClassFixture<BattleServerTests.Server>
         Assert.Null(a.SeatStyles[1]);
 
         // 初期設定に戻すと、相手の画面からは消える
-        await a.SetOwnerStyleAsync(a.OwnerStyle with { VoiceScope = OwnerScope.Default, StampScope = OwnerScope.Default });
+        await a.SetOwnerStyleAsync(a.OwnerStyle with { Others = OwnerSide.None });
         await WaitUntilAsync(() => b.SeatStyles.Count == 4 && b.SeatStyles[3] is null, 20_000);
 
         await a.LeaveRoomAsync();
@@ -185,7 +185,7 @@ public class BattleServerTests : IClassFixture<BattleServerTests.Server>
         Assert.True(await a.CreateRoomAsync());
         Assert.True(await b.JoinAsync(a.Room!.Code));
         Assert.False(a.IsOwner);
-        await a.SetOwnerStyleAsync(new OwnerStyle(OwnerScope.Everyone, "zundamon"));
+        await a.SetOwnerStyleAsync(new OwnerStyle(new OwnerSide("zundamon"), new OwnerSide("zundamon")));
 
         Assert.False(await a.TryOwnerKeyOnceAsync("まちがい", battle: true, ""));
         Assert.True(await a.TryOwnerKeyOnceAsync(Server.OwnerKeyForTest, battle: true, ""));
