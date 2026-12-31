@@ -303,9 +303,9 @@ img.tile.dora-tile { width: 5.4cqh; }
 .stage .top-col { display: flex; flex-direction: column; align-items: stretch; gap: 1cqh; }
 .stage .top-col:has(.autoplay) { align-items: center; }
 .stage .top-buttons button.quit { position: static; }
-.stage button.quit { background: rgba(0, 0, 0, 0.35); color: var(--text); box-shadow: none; font-size: max(2.8cqh, 14px); padding: max(1.3cqh, 9px) max(1.8cqh, 12px); border-radius: max(1.2cqh, 8px); }
+.stage button.quit { background: rgba(0, 0, 0, 0.35); color: var(--text); box-shadow: none; font-size: max(2.5cqh, 13px); padding: max(1.1cqh, 8px) max(1.6cqh, 11px); border-radius: max(1.2cqh, 8px); }   /* 少し小さく(前は 2.8cqh・14px、余白 9px 12px) */
 /* 退局する(どのモードも同じ): ほかのボタンと見分けやすいよう、赤い枠の太字にする */
-.stage button.quit.leave { background: rgba(170, 30, 40, 0.88); color: #fff; font-weight: bold; font-size: max(2.8cqh, 14px); padding: max(1cqh, 7px) max(1.6cqh, 11px); border: 0.3cqh solid rgba(255, 200, 200, 0.85); box-shadow: 0 0.4cqh 0 rgba(0, 0, 0, 0.4); }
+.stage button.quit.leave { background: rgba(170, 30, 40, 0.88); color: #fff; font-weight: bold; font-size: max(2.5cqh, 13px); padding: max(0.85cqh, 6px) max(1.4cqh, 10px); border: 0.3cqh solid rgba(255, 200, 200, 0.85); box-shadow: 0 0.4cqh 0 rgba(0, 0, 0, 0.4); }
 .stage button.quit.leave:hover { background: rgba(200, 40, 50, 0.95); }
 .stage button.music.off { opacity: 0.75; }
 .stage button.detail.on { background: rgba(255, 210, 90, 0.85); color: #222; }
@@ -1420,14 +1420,14 @@ details.admin-help li { margin: 3px 0; }
 .detail-panel {
     position: absolute;
     right: 2cqh;
-    top: max(10.5cqh, 2cqh + 46px);   /* 右上のボタンの下 */
+    top: max(9.5cqh, 2cqh + 40px);   /* 右上のボタンの下 */
     z-index: 12;   /* スタンプのボタン(9)より上 */
     padding: 1.8cqh 2.4cqh;
     max-height: 88cqh;   /* 管理者の行が増えても卓からはみ出さないよう、入りきらなければ中をスクロールする */
     max-width: 150cqh;
     overflow-y: auto;
     box-sizing: border-box;
-    background: rgba(0, 0, 0, 0.85);
+    background: rgba(0, 0, 0, 0.92);
     border: 0.2cqh solid rgba(255, 210, 90, 0.6);
     border-radius: 1.4cqh;
     display: flex;
@@ -1435,10 +1435,19 @@ details.admin-help li { margin: 3px 0; }
     gap: 1.4cqh;
     font-size: 2.8cqh;
 }
-.detail-row { display: flex; align-items: center; gap: 1.2cqh; }
+.detail-row { display: grid; grid-template-columns: 28cqh 1fr; align-items: center; gap: 1cqh 1.6cqh; }
+.detail-row > .detail-choices { grid-column: 2; }   /* 選ぶもの(アイコン・声・スタンプ・強さ)は、ボタンの下の段に並べる */
+.detail-section { font-size: 2.2cqh; font-weight: bold; color: var(--accent); letter-spacing: 0.1em; margin-top: 0.6cqh; padding-bottom: 0.5cqh; border-bottom: 0.15cqh solid rgba(255, 210, 90, 0.35); }
 .detail-label { min-width: 20cqh; display: flex; flex-direction: column; }
 .detail-label small { font-size: 1.9cqh; opacity: 0.7; }
-.detail-panel button.toggle { font-size: 2.6cqh; padding: 0.8cqh 2.2cqh; }
+.detail-panel button.toggle { font-size: 2.5cqh; padding: 0.8cqh 2cqh; background: rgba(255, 255, 255, 0.1); color: var(--text); border: 0.15cqh solid rgba(255, 255, 255, 0.3); border-radius: 1cqh; justify-content: center; }
+.detail-panel button.toggle.on { background: var(--accent); color: #1d1d1d; border-color: var(--accent); font-weight: bold; }
+/* つながったボタン(ON・OFF / 初期設定・みんなにも・自分のみ など、どれか 1 つを選ぶもの) */
+.detail-panel .seg { display: inline-flex; justify-self: start; }
+.detail-panel .seg button.toggle { border-radius: 0; padding: 0.8cqh 1.8cqh; }
+.detail-panel .seg button.toggle + button.toggle { border-left: none; }
+.detail-panel .seg button.toggle:first-child { border-radius: 1cqh 0 0 1cqh; }
+.detail-panel .seg button.toggle:last-child { border-radius: 0 1cqh 1cqh 0; }
 /* 閉じる: 押しやすいよう大きく、はっきりした色にする */
 .detail-panel button.detail-close { align-self: flex-end; font-size: 3cqh; font-weight: bold; padding: 1.2cqh 6cqh; margin-top: 0.4cqh; background: rgba(255, 255, 255, 0.22); color: var(--text); border: 0.25cqh solid rgba(255, 255, 255, 0.55); box-shadow: none; }
 
@@ -1727,15 +1736,10 @@ img.tile.wait-tile { width: 5cqh; }
 
 /* ───── 管理者だけの設定(詳細設定の中)と、席の近くのアイコン ───── */
 /* 管理者の行: 名前 | 選ぶボタン(入りきらなければ折り返す) | 自分だけ・みんなにも(対戦のときだけ) */
-.detail-panel .owner-row { display: grid; grid-template-columns: 28cqh 1fr; align-items: center; gap: 1cqh 1.2cqh; padding-top: 1.2cqh; border-top: 0.15cqh solid rgba(255, 255, 255, 0.15); }
-.detail-panel .owner-row .detail-choices { grid-column: 2; }   /* 選ぶもの(アイコン・声・スタンプ・強さ)は、初期設定などのボタンの下の段に並べる */
 /* 管理者のページの切り替え(よく使う・アイコン・声) */
 .detail-tabs { display: flex; gap: 1cqh; padding-bottom: 1.2cqh; border-bottom: 0.2cqh solid rgba(255, 210, 90, 0.45); }
 .detail-panel .detail-tabs button.toggle { flex: 1; font-size: 2.8cqh; font-weight: bold; padding: 1cqh 2cqh; }
 .detail-choices { display: flex; flex-wrap: wrap; align-items: center; gap: 0.8cqh; }
-.detail-share { display: flex; flex-wrap: wrap; gap: 0.6cqh; }
-.detail-panel .detail-share button.toggle { font-size: 2.2cqh; padding: 0.7cqh 1.6cqh; }
-.detail-panel .detail-share.three button.toggle { padding: 0.7cqh 1.1cqh; }   /* 掛け声・役の声は「自分だけ・みんなにも・全員の声」の 3 つ */
 .detail-panel button.toggle.owner-icon { padding: 0.35cqh; border-radius: 50%; line-height: 0; }
 .detail-panel button.toggle.owner-icon img { width: 6.4cqh; height: 6.4cqh; border-radius: 50%; display: block; }
 .detail-panel button.toggle.owner-stamp { padding: 0.35cqh; border-radius: 1cqh; line-height: 0; background: #fff; opacity: 0.55; }
@@ -1780,37 +1784,34 @@ img.tile.wait-tile { width: 5cqh; }
 
 /* ───── 対局中のスタンプ(Home.razor・Stamps.cs)。右上のボタンでパレットを開き、選ぶと出した人の席の近くに 3 秒出る ───── */
 /* スタンプのボタンは、右上の退局する・音楽の列の下に出す(--stamp-top。スマホでも重ならないよう、ボタンの高さ(px の下限)を見込む) */
-.stage { --stamp-top: max(16cqh, 3cqh + 84px); }
+.stage { --stamp-top: max(15cqh, 3cqh + 76px); }
 .stage .stamp-btn {
     position: absolute; right: 3cqh; top: var(--stamp-top); z-index: 9;
     width: 16.5cqh; height: 16.5cqh; padding: 0; border-radius: 50%;   /* 押しやすいよう大きめ(前の 1.5 倍) */
-    font-size: 9cqh; line-height: 1; background: rgba(0, 0, 0, 0.55); color: #fff;
+    display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, 0.55); color: #fff;
     border: 0.4cqh solid rgba(255, 255, 255, 0.6);
     box-shadow: 0 0.5cqh 1cqh rgba(0, 0, 0, 0.4);
 }
-.stage .stamp-btn.chara { top: calc(var(--stamp-top) + 18.5cqh); overflow: hidden; background: #fff; }   /* キャラクタースタンプ: 吹き出しのボタンの下 */
-.stage .stamp-btn.chara.alone { top: var(--stamp-top); }   /* 吹き出しのスタンプが使えないときは、吹き出しのボタンの場所に出す */
-.stage .stamp-btn.chara img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; display: block; pointer-events: none; }
+.stage .stamp-btn .stamp-icon { width: 56%; height: 56%; display: block; fill: #fff; pointer-events: none; }   /* 吹き出しの絵(SVG。絵文字のように端末で位置がずれない) */
 .stage audio.stamp-preload { display: none; }
 .stage .stamp-btn.on { background: #00a8c6; border-color: #fff; }
 .stage .stamp-btn:disabled { opacity: 0.4; cursor: default; }
 /* 一覧はボタンの左に開く。下端は 44cqh より上(鳴き・リーチのポップアップは上端が約 46〜50cqh なので重ならない) */
 .stage .stamp-palette {
-    position: absolute; right: 22cqh; top: 12cqh; z-index: 30;
-    display: grid; gap: 1cqh; padding: 1.2cqh;
-    border-radius: 1.6cqh; background: rgba(0, 0, 0, 0.75); border: 0.25cqh solid rgba(255, 255, 255, 0.35);
+    position: absolute; right: max(22cqh, 2cqh + 98px); top: 12cqh; z-index: 30;   /* 右上の音楽のボタン(スマホでは幅 90px ほど)にかからないように */
+    display: flex; gap: 1.2cqh; padding: 1.2cqh;
+    border-radius: 1.6cqh; background: rgba(0, 0, 0, 0.9); border: 0.25cqh solid rgba(255, 255, 255, 0.35);   /* 後ろの卓が透けて読みにくくならないよう濃いめ */
 }
-.stage .stamp-palette.text { grid-template-columns: repeat(4, 14cqh); }    /* 吹き出し 8 個: 4 列 × 2 段 */
-.stage .stamp-palette.chara { grid-template-columns: repeat(var(--stamp-cols, 4), 21cqh); }   /* キャラクタースタンプ: 使えるものだけを詰めて 1 段(4 個まで。絵が 370×320 なので横長の枠。下端 約 33cqh) */
+.stage .stamp-grid { display: grid; gap: 1cqh; align-content: start; }
+.stage .stamp-grid.text { grid-template-columns: repeat(4, 14cqh); }    /* 吹き出し 8 個: 4 列 × 2 段 */
+.stage .stamp-grid.chara { grid-template-columns: repeat(var(--stamp-cols, 4), 21cqh); }   /* キャラクタースタンプ: 使えるものだけを詰めて 1 段(4 個まで。絵が 370×320 なので横長の枠。下端 約 33cqh) */
 .stage .stamp-pick { width: 14cqh; height: 14cqh; padding: 0.4cqh; border-radius: 1.2cqh; background: rgba(255, 255, 255, 0.08); }
 .stage .stamp-pick img { width: 100%; height: 100%; object-fit: contain; display: block; pointer-events: none; }
-.stage .stamp-palette.chara .stamp-pick { width: 21cqh; height: 18.2cqh; background: rgba(255, 255, 255, 0.18); }
-/* 背の低い卓(スマホの横向きなど)では、スタンプのボタンを縦でなく横に並べる(右上の列の下に下げた分、縦に並べると右下のリーチ・ツモのボタンに近づくため)。
-   一覧はボタンの左に開く */
-@container (max-height: 640px) {
-    .stage .stamp-btn.chara:not(.alone) { top: var(--stamp-top); right: 21cqh; }
-    .stage .stamp-palette { right: 39cqh; }
-}
+.stage .stamp-grid.chara .stamp-pick { width: 21cqh; height: 18.2cqh; background: rgba(255, 255, 255, 0.18); }
+/* 一覧のページの切り替え(吹き出し・キャラ)。左に縦に並べ、一覧の高さを増やさない */
+.stage .stamp-tabs { display: flex; flex-direction: column; gap: 1cqh; }
+.stage .stamp-tabs button { flex: 1; justify-content: center; font-size: 2.2cqh; font-weight: bold; padding: 0.8cqh 1.4cqh; background: rgba(255, 255, 255, 0.12); color: #fff; border: 0.15cqh solid rgba(255, 255, 255, 0.35); border-radius: 1cqh; }
+.stage .stamp-tabs button.on { background: #00a8c6; border-color: #fff; }
 .stage img.seat-stamp {
     position: absolute; z-index: 9; width: 14cqh; height: 14cqh; object-fit: contain; pointer-events: none;   /* 正方形でない絵のスタンプも縦横の比を保つ */
     filter: drop-shadow(0 0.6cqh 1cqh rgba(0, 0, 0, 0.5));
