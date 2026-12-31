@@ -179,6 +179,12 @@
       "createdAt": "2026-12-31T15:05:12.295+09:00",
       "enabled": true,
       "query": "modes=normal,heroine,battle&heroines=zundamon&stamps=zundamon_1,zundamon_2&icons=zundamon"
+    },
+    {
+      "id": "e3qwjusqcm",
+      "createdAt": "2026-12-31T15:43:01.363+09:00",
+      "enabled": true,
+      "query": "modes=normal,heroine,battle&heroines=zundamon&stamps=zundamon_1,zundamon_2&icons=zundamon"
     }
   ]
 }
