@@ -78,11 +78,17 @@ public sealed record RoomState(string Code, IReadOnlyList<SeatInfo> Seats, Battl
 /// <param name="TextStamps">吹き出しのスタンプ(文字のスタンプ)を使えるか(true 使える・false 使えない・null 初期設定=URL の設定のまま)。</param>
 /// <param name="Stamps">使えるキャラクタースタンプの ID(URL の設定の代わりに、これだけを使える。空は 1 つも使えない。null は初期設定)。</param>
 /// <param name="Icons">選べるアイコンの ID(URL の設定の代わりに、これだけを選べる。空は 1 つも選べない。null は初期設定)。</param>
+/// <param name="Auto">オートのボタンを出すか(true 部屋の全員に出す・false 全員のオートを止めてボタンを消す・null 初期設定=出す)。</param>
+/// <param name="AutoLevel">オートの強さ(Lv1〜5。<paramref name="Auto"/> が true のときだけ。全員が同じ強さ)。</param>
 public sealed record SeatStyle(string? Voice = null, string? YakuVoice = null,
-    bool? TextStamps = null, IReadOnlyList<string>? Stamps = null, IReadOnlyList<string>? Icons = null)
+    bool? TextStamps = null, IReadOnlyList<string>? Stamps = null, IReadOnlyList<string>? Icons = null,
+    bool? Auto = null, int? AutoLevel = null)
 {
     /// <summary>キャラクタースタンプ・アイコンの数の上限(送られてくる量を抑える)。</summary>
     public const int MaxStamps = 32;
+
+    /// <summary>オートの強さの範囲(Mahjong.AI の AiLevel の Lv1〜5)。</summary>
+    public const int MinAutoLevel = 1, MaxAutoLevel = 5;
 
     /// <summary>
     /// ID に使える文字(英小文字・数字・_、24 文字まで)だけを残す(スタンプ・アイコンは重なりを除き、多すぎたら切る)。何も決めていなければ null。
@@ -91,19 +97,21 @@ public sealed record SeatStyle(string? Voice = null, string? YakuVoice = null,
     {
         static string? Id(string? s) => SeatStamp.IsValidId(s) ? s : null;
         static string[]? Ids(IReadOnlyList<string>? ids) => ids?.Where(SeatStamp.IsValidId).Distinct().Take(MaxStamps).ToArray();
-        var n = new SeatStyle(Id(Voice), Id(YakuVoice), TextStamps, Ids(Stamps), Ids(Icons));
-        return n.Voice is null && n.YakuVoice is null && n.TextStamps is null && n.Stamps is null && n.Icons is null ? null : n;
+        // オートの強さ(Lv1〜5)は、オートを出すときだけ持つ
+        int? level = Auto == true && AutoLevel is >= MinAutoLevel and <= MaxAutoLevel ? AutoLevel : null;
+        var n = new SeatStyle(Id(Voice), Id(YakuVoice), TextStamps, Ids(Stamps), Ids(Icons), Auto, level);
+        return n.Voice is null && n.YakuVoice is null && n.TextStamps is null && n.Stamps is null && n.Icons is null && n.Auto is null ? null : n;
     }
 
     /// <summary>中身で比べる(スタンプ・アイコンの ID は並びも含めて比べる。null(初期設定)と空(1 つも使えない)は別)。</summary>
     public bool Equals(SeatStyle? other) =>
         other is not null && Voice == other.Voice && YakuVoice == other.YakuVoice && TextStamps == other.TextStamps
-        && SameIds(Stamps, other.Stamps) && SameIds(Icons, other.Icons);
+        && SameIds(Stamps, other.Stamps) && SameIds(Icons, other.Icons) && Auto == other.Auto && AutoLevel == other.AutoLevel;
 
     private static bool SameIds(IReadOnlyList<string>? a, IReadOnlyList<string>? b) => (a is null) == (b is null) && (a ?? []).SequenceEqual(b ?? []);
 
     public override int GetHashCode() =>
-        HashCode.Combine(Voice, YakuVoice, TextStamps, Stamps is null ? null : string.Join(",", Stamps), Icons is null ? null : string.Join(",", Icons));
+        HashCode.Combine(Voice, YakuVoice, TextStamps, Stamps is null ? null : string.Join(",", Stamps), Icons is null ? null : string.Join(",", Icons), Auto, AutoLevel);
 }
 
 /// <summary>

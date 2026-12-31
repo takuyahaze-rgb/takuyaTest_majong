@@ -28,6 +28,11 @@ public class SeatStyleTests
         Assert.Equal(SeatStyle.MaxStamps, new SeatStyle(Stamps: many).Normalize()!.Stamps!.Count);
         Assert.NotEqual(new SeatStyle(Stamps: ["a", "b"]), new SeatStyle(Stamps: ["b", "a"]));
         Assert.Equal(new SeatStyle(Stamps: ["a"], Icons: ["b"]).GetHashCode(), new SeatStyle(Stamps: ["a"], Icons: ["b"]).GetHashCode());
+        // オート: 強さは出すときだけ・Lv1〜5 だけ持つ
+        Assert.Equal(new SeatStyle(Auto: false), new SeatStyle(Auto: false, AutoLevel: 3).Normalize());
+        Assert.Equal(new SeatStyle(Auto: true), new SeatStyle(Auto: true, AutoLevel: 9).Normalize());
+        Assert.Equal(new SeatStyle(Auto: true, AutoLevel: 3), new SeatStyle(Auto: true, AutoLevel: 3).Normalize());
+        Assert.NotEqual(new SeatStyle(Auto: true, AutoLevel: 3), new SeatStyle(Auto: true, AutoLevel: 4));
     }
 
     private static BattleRoom NewRoom(FakeSender sender)

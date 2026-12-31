@@ -13,6 +13,17 @@ public enum OwnerScope
     OnlyMe,
 }
 
+/// <summary>管理者の設定の、オートのボタンの出し方(部屋の全員が同じ。自分だけに効かせることはしない)。</summary>
+public enum OwnerAuto
+{
+    /// <summary>初期設定(いつもどおりボタンを出し、強さは URL の設定)。</summary>
+    Default,
+    /// <summary>みんなに出す(強さは管理者が選んだもの)。オートを始めさせはしない。</summary>
+    Show,
+    /// <summary>無くす(オート中の人もやめさせてから、ボタンを消す)。</summary>
+    Hide,
+}
+
 /// <summary>
 /// 合言葉を入れた管理者だけが決められる設定(管理者の端末に保存する)。項目ごとに「初期設定・みんなにも・自分のみ」を選ぶ。
 /// - アイコン・キャラクタースタンプ: 選べる(使える)ものをタップで選ぶ。「みんなにも」なら部屋の全員がそれを使え、「自分のみ」なら管理者だけが使える。
@@ -29,7 +40,8 @@ public sealed record OwnerStyle(
     OwnerScope YakuVoiceScope = OwnerScope.Default, string? YakuVoice = null,
     OwnerScope TextStampScope = OwnerScope.Default,
     OwnerScope StampScope = OwnerScope.Default, IReadOnlyList<string>? Stamps = null,
-    OwnerScope IconScope = OwnerScope.Default, IReadOnlyList<string>? Icons = null)
+    OwnerScope IconScope = OwnerScope.Default, IReadOnlyList<string>? Icons = null,
+    OwnerAuto Auto = OwnerAuto.Default, Mahjong.AI.AiLevel? AutoLevel = null)
 {
     /// <summary>何も変えない設定。</summary>
     public static readonly OwnerStyle None = new();
@@ -47,6 +59,15 @@ public sealed record OwnerStyle(
     /// <summary>アイコンの効かせ方を変えた設定(まだ選んでいなければ <paramref name="usual"/>(URL の設定で選べるもの)を選んでおく)。</summary>
     public OwnerStyle WithIconScope(OwnerScope scope, IEnumerable<string>? usual) =>
         this with { IconScope = scope, Icons = Icons ?? OwnerIcons.KnownIds(usual) };
+
+    /// <summary>オートのボタンの出し方を変えた設定(強さをまだ選んでいなければ <paramref name="usual"/>(URL の設定の強さ)を選んでおく)。</summary>
+    public OwnerStyle WithAuto(OwnerAuto auto, Mahjong.AI.AiLevel usual) => this with { Auto = auto, AutoLevel = AutoLevel ?? usual };
+
+    /// <summary>オートを出すとき、全員に送る強さ(出さない・初期設定のときは null)。</summary>
+    private int? SharedAutoLevel => Auto == OwnerAuto.Show && AutoLevel is { } lv ? (int)lv : null;
+
+    /// <summary>オートのボタンを出すか(初期設定は null)。</summary>
+    private bool? SharedAuto => Auto switch { OwnerAuto.Show => true, OwnerAuto.Hide => false, _ => null };
 
     /// <summary>そのキャラクタースタンプを選んでいるか(まだ選んでいなければ <paramref name="usual"/> = URL の設定で使えるもの)。</summary>
     public bool Unlocks(string stampId, IEnumerable<string>? usual = null) => (Stamps ?? usual ?? []).Contains(stampId);
@@ -75,7 +96,8 @@ public sealed record OwnerStyle(
         YakuVoiceScope != OwnerScope.Default ? YakuVoice : null,
         TextStampScope != OwnerScope.Default ? true : null,
         StampScope != OwnerScope.Default ? Stamps ?? [] : null,
-        IconScope != OwnerScope.Default ? Icons ?? [] : null).Normalize();
+        IconScope != OwnerScope.Default ? Icons ?? [] : null,
+        SharedAuto, SharedAutoLevel).Normalize();
 
     /// <summary>
     /// サーバーに預けて、ほかの人の端末に効かせるもの。声は「みんなにも」のときだけ。スタンプ・アイコンは「みんなにも」なら選んだもの、
@@ -86,15 +108,17 @@ public sealed record OwnerStyle(
         YakuVoiceScope == OwnerScope.Everyone ? YakuVoice : null,
         TextStampScope switch { OwnerScope.Everyone => true, OwnerScope.OnlyMe => false, _ => null },
         StampScope switch { OwnerScope.Everyone => Stamps ?? [], OwnerScope.OnlyMe => [], _ => null },
-        IconScope switch { OwnerScope.Everyone => Icons ?? [], OwnerScope.OnlyMe => [], _ => null }).Normalize();
+        IconScope switch { OwnerScope.Everyone => Icons ?? [], OwnerScope.OnlyMe => [], _ => null },
+        SharedAuto, SharedAutoLevel).Normalize();
 
     /// <summary>
-    /// 端末に保存する形(vs=e;v=zundamon;ys=;y=;ts=m;cs=e;c=zundamon_1;is=m;i=rena)。
-    /// 効かせ方は 空(初期設定)・e(みんなにも)・m(自分のみ)。c= と i= は空がまだ選んでいない、- が 1 つも選ばない。
+    /// 端末に保存する形(vs=e;v=zundamon;ys=;y=;ts=m;cs=e;c=zundamon_1;is=m;i=rena;as=s;al=5)。
+    /// 効かせ方は 空(初期設定)・e(みんなにも)・m(自分のみ)。c= と i= は空がまだ選んでいない、- が 1 つも選ばない。as= はオートで 空(初期設定)・s(みんなに出す)・h(無くす)、al= はオートの強さ(Lv1〜5)。
     /// </summary>
     public string Format() =>
         $"vs={Code(VoiceScope)};v={Voice};ys={Code(YakuVoiceScope)};y={YakuVoice};ts={Code(TextStampScope)};" +
-        $"cs={Code(StampScope)};c={Ids(Stamps)};is={Code(IconScope)};i={Ids(Icons)}";
+        $"cs={Code(StampScope)};c={Ids(Stamps)};is={Code(IconScope)};i={Ids(Icons)};" +
+        $"as={Auto switch { OwnerAuto.Show => "s", OwnerAuto.Hide => "h", _ => "" }};al={(AutoLevel is { } lv ? ((int)lv).ToString() : "")}";
 
     private const string NoIds = "-";
 
@@ -143,7 +167,9 @@ public sealed record OwnerStyle(
             ScopeOf(Get("ys")), yakuVoice,
             ScopeOf(Get("ts")),
             ScopeOf(Get("cs")), stamps,
-            ScopeOf(Get("is")), List("i", OwnerIcons.KnownIds));
+            ScopeOf(Get("is")), List("i", OwnerIcons.KnownIds),
+            Get("as") switch { "s" => OwnerAuto.Show, "h" => OwnerAuto.Hide, _ => OwnerAuto.Default },
+            int.TryParse(Get("al"), out int al) && CpuSettings.Levels.Contains((Mahjong.AI.AiLevel)al) ? (Mahjong.AI.AiLevel)al : null);
     }
 
     /// <summary>中身で比べる(スタンプ・アイコンの ID は並びも含めて比べる。null(まだ選んでいない)と空は別)。</summary>
@@ -191,6 +217,14 @@ public static class OwnerStyles
 
     /// <summary>自分の席に出すアイコン(選んだアイコンが、いま選べるものに入っていなければ出さない)。</summary>
     public static OwnerIcon? IconOf(string? chosen, IEnumerable<OwnerIcon> available) => available.FirstOrDefault(i => i.Id == chosen);
+
+    /// <summary>オートのボタンを出すか(席のどれか(自分の席が先)が決めていればそれ、無ければ出す)。</summary>
+    public static bool AutoOn(IEnumerable<SeatStyle?> seats) => seats.Select(s => s?.Auto).FirstOrDefault(a => a is not null) ?? true;
+
+    /// <summary>オートの強さ(オートを出すと決めた席の強さ、無ければ <paramref name="usual"/> = URL の設定)。</summary>
+    public static Mahjong.AI.AiLevel AutoLevelOf(IEnumerable<SeatStyle?> seats, Mahjong.AI.AiLevel usual) =>
+        seats.Select(s => s?.Auto == true ? s.AutoLevel : null).FirstOrDefault(l => l is not null) is int lv
+        && CpuSettings.Levels.Contains((Mahjong.AI.AiLevel)lv) ? (Mahjong.AI.AiLevel)lv : usual;
 
     private static VoiceStyle? Find(string? id) => id is null ? null : VoiceSettings.All.FirstOrDefault(v => v.Id == id);
 }

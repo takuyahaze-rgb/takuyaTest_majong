@@ -232,35 +232,60 @@ else
                     <HeartMeter Hearts="Affection.GetHearts(heroine.Id)" />
                 </div>
             }
+            @* 右上のボタン: 退局する(その下に音楽)・詳細設定・オート(その下にオート中の印)。よく押す詳細設定とオートは上の段に並べ、
+               音楽を退局するの下に置いて段を短くする(正面の人の捨て牌が隠れないように) *@
             <div class="top-buttons">
-            <button class="quit leave" @onclick="QuitPressed">🚪 退局する</button>
-            @* 音楽: 効果音(掛け声・牌の音)と BGM をまとめて ON/OFF。くわしくは「詳細設定」で 1 つずつ切り替える *@
-            <button class="quit music @(MusicOn ? "" : "off")" title="効果音と BGM をまとめて流す・止める" @onclick="ToggleMusicAsync">@(MusicOn ? "音楽 ON" : "音楽 OFF")</button>
-            <button class="quit detail @(detailOpen ? "on" : "")" @onclick="() => detailOpen = !detailOpen">詳細設定</button>
-            <button class="quit autoplay @(autoPlay ? "on" : "")" title="AI(@CpuSettings.ShortName(autoLevel))が代わりに打つ" @onclick="ToggleAutoPlay">@(autoPlay ? "オート中" : "オート")</button>
+                <div class="top-col">
+                    <button class="quit leave" @onclick="QuitPressed">🚪 退局する</button>
+                    @* 音楽: 効果音(掛け声・牌の音)と BGM をまとめて ON/OFF。くわしくは「詳細設定」で 1 つずつ切り替える *@
+                    <button class="quit music @(MusicOn ? "" : "off")" title="効果音と BGM をまとめて流す・止める" @onclick="ToggleMusicAsync">@(MusicOn ? "音楽 ON" : "音楽 OFF")</button>
+                </div>
+                <button class="quit detail @(detailOpen ? "on" : "")" @onclick="() => detailOpen = !detailOpen">詳細設定</button>
+                @if (AutoOn)
+                {
+                    @* 管理者が「無くす」にしたときは出さない(オート中ならやめさせてから消す) *@
+                    <div class="top-col">
+                        <button class="quit autoplay @(autoPlay ? "on" : "")" title="AI(@CpuSettings.ShortName(AutoLevelNow))が代わりに打つ" @onclick="ToggleAutoPlay">@(autoPlay ? "オート中" : "オート")</button>
+                        @if (autoPlay)
+                        {
+                            <div class="autoplay-banner">@CpuSettings.ShortName(AutoLevelNow)</div>
+                        }
+                    </div>
+                }
             </div>
             @if (detailOpen)
             {
                 <div class="detail-panel">
-                    <div class="detail-row">
-                        <span class="detail-label">効果音<small>掛け声・牌の音</small></span>
-                        <button class="toggle @(Play.SoundOn ? "on" : "")" @onclick="() => Play.SoundOn = true">ON</button>
-                        <button class="toggle @(!Play.SoundOn ? "on" : "")" @onclick="() => Play.SoundOn = false">OFF</button>
-                    </div>
-                    @if (HasGameBgm)
+                    @if (OwnerActive)
                     {
-                        <div class="detail-row">
-                            <span class="detail-label">BGM</span>
-                            <button class="toggle @(bgmOn ? "on" : "")" @onclick="() => SetBgmOnAsync(true)">ON</button>
-                            <button class="toggle @(!bgmOn ? "on" : "")" @onclick="() => SetBgmOnAsync(false)">OFF</button>
+                        @* 管理者は 2 ページに分ける: 1 ページ目はよく使うもの(音・スタンプ・オート)、2 ページ目はアイコンと声 *@
+                        <div class="detail-tabs">
+                            <button class="toggle @(detailPage == 1 ? "on" : "")" @onclick="() => detailPage = 1">よく使う</button>
+                            <button class="toggle @(detailPage == 2 ? "on" : "")" @onclick="() => detailPage = 2">アイコン・声</button>
                         </div>
                     }
-                    <div class="detail-row">
-                        <span class="detail-label">全画面表示</span>
-                        <button class="toggle @(fullscreenOn ? "on" : "")" @onclick="() => SetFullscreenAsync(true)">ON</button>
-                        <button class="toggle @(!fullscreenOn ? "on" : "")" @onclick="() => SetFullscreenAsync(false)">OFF</button>
-                    </div>
-                    @if (AvailableIcons.Count > 0)
+                    @if (!OwnerActive || detailPage == 1)
+                    {
+                        <div class="detail-row">
+                            <span class="detail-label">効果音<small>掛け声・牌の音</small></span>
+                            <button class="toggle @(Play.SoundOn ? "on" : "")" @onclick="() => Play.SoundOn = true">ON</button>
+                            <button class="toggle @(!Play.SoundOn ? "on" : "")" @onclick="() => Play.SoundOn = false">OFF</button>
+                        </div>
+                        @if (HasGameBgm)
+                        {
+                            <div class="detail-row">
+                                <span class="detail-label">BGM</span>
+                                <button class="toggle @(bgmOn ? "on" : "")" @onclick="() => SetBgmOnAsync(true)">ON</button>
+                                <button class="toggle @(!bgmOn ? "on" : "")" @onclick="() => SetBgmOnAsync(false)">OFF</button>
+                            </div>
+                        }
+                        <div class="detail-row">
+                            <span class="detail-label">全画面表示</span>
+                            <button class="toggle @(fullscreenOn ? "on" : "")" @onclick="() => SetFullscreenAsync(true)">ON</button>
+                            <button class="toggle @(!fullscreenOn ? "on" : "")" @onclick="() => SetFullscreenAsync(false)">OFF</button>
+                        </div>
+                    }
+                    @if ((!OwnerActive || detailPage == 2) && AvailableIcons.Count > 0)
                     {
                         @* アイコン(誰でも。選べるアイコンは管理者画面の URL の設定か、管理者の設定で決まる)。選ぶと自分の手牌の左上と、ほかの人の画面の名札の近くに出る *@
                         <div class="detail-row icon-row">
@@ -275,9 +300,50 @@ else
                             </div>
                         </div>
                     }
-                    @if (OwnerActive)
+                    @if (OwnerActive && detailPage == 1)
                     {
                         @* 管理者だけ(合言葉を確かめた人)。項目ごとに「初期設定(管理者画面の設定)・みんなにも・自分のみ」を選ぶ *@
+                        var os = Battle.OwnerStyle;
+                        <div class="detail-row owner-row">
+                            <span class="detail-label">吹き出しのスタンプ<small>よろしく！など</small></span>
+                            @ScopeButtons(os.TextStampScope, s => os with { TextStampScope = s })
+                        </div>
+                        <div class="detail-row owner-row">
+                            <span class="detail-label">キャラクタースタンプ<small>タップで選ぶ</small></span>
+                            @ScopeButtons(os.StampScope, s => os.WithStampScope(s, allowedStamps))
+                            @if (os.StampScope != OwnerScope.Default)
+                            {
+                                <div class="detail-choices">
+                                    @foreach (var s in Stamps.CharacterStamps)
+                                    {
+                                        var ss = s;
+                                        <button class="toggle owner-stamp @(os.Unlocks(ss.Id, allowedStamps) ? "on" : "")" title="@ss.Text" @onclick="() => Battle.SetOwnerStyleAsync(os.ToggleStamp(ss.Id, allowedStamps))"><img src="@ss.Image" alt="@ss.Text" draggable="false" /></button>
+                                    }
+                                </div>
+                            }
+                        </div>
+                        @* オート: 部屋の全員に同じものを効かせる(自分だけはない)。無くすと、オート中の人もやめてボタンが消える。出してもオートは始めない *@
+                        <div class="detail-row owner-row">
+                            <span class="detail-label">オート<small>みんな同じ</small></span>
+                            <div class="detail-share">
+                                <button class="toggle @(os.Auto == OwnerAuto.Default ? "on" : "")" title="管理者画面で決めた URL の設定のまま" @onclick="() => Battle.SetOwnerStyleAsync(os.WithAuto(OwnerAuto.Default, autoLevel))">初期設定</button>
+                                <button class="toggle @(os.Auto == OwnerAuto.Show ? "on" : "")" title="オートのボタンを出す(強さを選べる)" @onclick="() => Battle.SetOwnerStyleAsync(os.WithAuto(OwnerAuto.Show, autoLevel))">@(mode == GameMode.Battle ? "みんなに出す" : "出す")</button>
+                                <button class="toggle @(os.Auto == OwnerAuto.Hide ? "on" : "")" title="オートをやめさせて、ボタンを消す" @onclick="() => Battle.SetOwnerStyleAsync(os.WithAuto(OwnerAuto.Hide, autoLevel))">無くす</button>
+                            </div>
+                            @if (os.Auto == OwnerAuto.Show)
+                            {
+                                <div class="detail-choices">
+                                    @foreach (var lv in CpuSettings.Levels)
+                                    {
+                                        var level = lv;
+                                        <button class="toggle @(os.AutoLevel == level ? "on" : "")" @onclick="() => Battle.SetOwnerStyleAsync(os with { AutoLevel = level })">@CpuSettings.ShortName(level)</button>
+                                    }
+                                </div>
+                            }
+                        </div>
+                    }
+                    @if (OwnerActive && detailPage == 2)
+                    {
                         var os = Battle.OwnerStyle;
                         <div class="detail-row owner-row">
                             <span class="detail-label">選べるアイコン<small>タップで選ぶ</small></span>
@@ -321,31 +387,9 @@ else
                                 </div>
                             }
                         </div>
-                        <div class="detail-row owner-row">
-                            <span class="detail-label">吹き出しのスタンプ<small>よろしく！など</small></span>
-                            @ScopeButtons(os.TextStampScope, s => os with { TextStampScope = s })
-                        </div>
-                        <div class="detail-row owner-row">
-                            <span class="detail-label">キャラクタースタンプ<small>タップで選ぶ</small></span>
-                            @ScopeButtons(os.StampScope, s => os.WithStampScope(s, allowedStamps))
-                            @if (os.StampScope != OwnerScope.Default)
-                            {
-                                <div class="detail-choices">
-                                    @foreach (var s in Stamps.CharacterStamps)
-                                    {
-                                        var ss = s;
-                                        <button class="toggle owner-stamp @(os.Unlocks(ss.Id, allowedStamps) ? "on" : "")" title="@ss.Text" @onclick="() => Battle.SetOwnerStyleAsync(os.ToggleStamp(ss.Id, allowedStamps))"><img src="@ss.Image" alt="@ss.Text" draggable="false" /></button>
-                                    }
-                                </div>
-                            }
-                        </div>
                     }
                     <button class="detail-close" @onclick="() => detailOpen = false">閉じる</button>
                 </div>
-            }
-            @if (autoPlay)
-            {
-                <div class="autoplay-banner">オート中(@CpuSettings.ShortName(autoLevel))</div>
             }
             @if (ownerKeyOpen)
             {
@@ -1255,6 +1299,14 @@ else
     private bool autoPlay;                            // オート中か
     private AiLevel autoLevel = AiLevel.Strongest;    // オートの強さ(URL の ?autolv=…)
     private IPlayerAgent? autoAgent;
+    private AiLevel autoAgentLevel;                   // autoAgent の強さ(管理者が強さを変えたら作り直す)
+    private int detailPage = 1;                       // 詳細設定のページ(管理者だけ 2 ページ。1: よく使う 2: アイコン・声)
+
+    /// <summary>オートのボタンを出すか(管理者が「無くす」にしていなければ出す)。</summary>
+    private bool AutoOn => OwnerStyles.AutoOn(SeatStylesNow);
+
+    /// <summary>オートの強さ(管理者が「みんなに出す」で選んだ強さ、無ければ URL の設定)。</summary>
+    private AiLevel AutoLevelNow => OwnerStyles.AutoLevelOf(SeatStylesNow, autoLevel);
     private object? autoFor;                          // オートで答えた(答えている)問い合わせ
 
     private void ToggleAutoPlay()
@@ -1279,7 +1331,11 @@ else
         object? key = (object?)Play.Call ?? Play.Turn;
         if (key is null || ReferenceEquals(key, autoFor)) return;
         autoFor = key;
-        autoAgent ??= Factory.Create(autoLevel, Random.Shared.Next());
+        if (autoAgent is null || autoAgentLevel != AutoLevelNow)
+        {
+            autoAgentLevel = AutoLevelNow;
+            autoAgent = Factory.Create(autoAgentLevel, Random.Shared.Next());
+        }
         if (Play.View is not PlayerView view) return;
         // 打牌と、ポン・チー・カン・ロンは CPU と同じく 1 秒待ってから。パスは少しだけ待つ
         object decision;
@@ -1606,6 +1662,13 @@ else
         PlayStampVoices();
         // 対戦の部屋にいるときは、いま出すアイコンをサーバーに送る(変わったときだけ)
         if (mode == GameMode.Battle) _ = Battle.SyncIconAsync(MyIcon?.Id);
+        // 管理者がオートを「無くす」にしたら、オート中でもやめる(ボタンはもう出ていない)
+        if (autoPlay && !AutoOn)
+        {
+            autoPlay = false;
+            autoFor = null;
+            _ = InvokeAsync(StateHasChanged);
+        }
         // 対局中に入れた合言葉は、終局したら(対局をやめたら)忘れる
         if (Battle.HasSessionKey && (Play.FinalResult is not null || !Play.HasGame))
         {

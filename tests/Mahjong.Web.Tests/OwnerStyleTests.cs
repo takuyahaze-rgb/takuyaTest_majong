@@ -155,6 +155,29 @@ public class OwnerStyleTests
         Assert.Equal(usual, OwnerStyles.VoiceOf(new SeatStyle(Voice: "nobody"), usual));
         Assert.Equal(VoiceSettings.Standard, OwnerStyles.YakuVoiceOf(new SeatStyle(YakuVoice: "standard"), usual));
     }
+
+    [Fact]
+    public void オートは管理者が出す_無くすを部屋の全員に効かせ_出すときは選んだ強さ()
+    {
+        var usual = Mahjong.AI.AiLevel.Strongest;
+        var show = OwnerStyle.None.WithAuto(OwnerAuto.Show, usual) with { AutoLevel = Mahjong.AI.AiLevel.Efficiency };
+        Assert.Equal(new SeatStyle(Auto: true, AutoLevel: 2), show.Shared);
+        Assert.Equal(show.Shared, show.Style);   // 自分だけはない(管理者の端末も同じ)
+        Assert.Equal(new SeatStyle(Auto: false), show.WithAuto(OwnerAuto.Hide, usual).Shared);   // 無くすときは強さを送らない
+        Assert.Null(show.WithAuto(OwnerAuto.Default, usual).Shared);
+        Assert.Equal(Mahjong.AI.AiLevel.Efficiency, show.WithAuto(OwnerAuto.Default, usual).AutoLevel);   // 初期設定に戻しても強さは覚えておく
+        Assert.Equal(show, OwnerStyle.Parse(show.Format()));
+        Assert.Equal(OwnerAuto.Hide, OwnerStyle.Parse("as=h;al=9").Auto);
+        Assert.Null(OwnerStyle.Parse("as=h;al=9").AutoLevel);   // 知らない強さは捨てる
+        Assert.Equal(OwnerAuto.Default, OwnerStyle.Parse("vs=e;v=standard").Auto);   // 前の形(as= が無い)は初期設定
+
+        // 画面: 誰も決めていなければボタンを出し URL の強さ、決めた席があればそれ
+        Assert.True(OwnerStyles.AutoOn([null, null]));
+        Assert.False(OwnerStyles.AutoOn([null, new SeatStyle(Auto: false)]));
+        Assert.Equal(usual, OwnerStyles.AutoLevelOf([null], usual));
+        Assert.Equal(Mahjong.AI.AiLevel.Efficiency, OwnerStyles.AutoLevelOf([null, new SeatStyle(Auto: true, AutoLevel: 2)], usual));
+        Assert.Equal(usual, OwnerStyles.AutoLevelOf([new SeatStyle(Auto: true, AutoLevel: 99)], usual));
+    }
 }
 
 /// <summary>管理者の合言葉の欄を開く、見えない入口(クレジットの見出し・ドラの枠のいちばん右の牌を、すばやく 7 回タップ)。</summary>
