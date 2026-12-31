@@ -324,10 +324,10 @@ else
                         @if (OwnerActive && DetailPage >= 2)
                         {
                             bool others = DetailPage == 3;
-                            <div class="detail-section">@(others ? "参加者の画面に出すもの(あなた以外の人)" : "自分の画面に出すもの(あなただけ)")</div>
-                            @SideRows(others)
-                            @* オートも、自分の画面(自分だけ使う・無くす)と参加者の画面(参加者だけ)で別々に決める *@
+                            @* いちばん上にオートとスタンプ(よく使うので、スクロールしなくても届くように。どのページかは左の列で分かるので見出しは付けない)。
+                               オートも、自分の画面(自分だけ使う・無くす)と参加者の画面(参加者だけ)で別々に決める *@
                             @AutoRow(others)
+                            @SideRows(others)
                         }
 
                         @if (!OwnerActive)
@@ -437,7 +437,7 @@ else
                             <button class="@(panel == "chara" ? "on" : "")" @onclick='() => stampPanel = "chara"'>キャラ</button>
                         </div>
                     }
-                    <div class="stamp-grid @panel" style="@(panel == "chara" ? $"--stamp-cols:{Math.Min(4, CharacterStampPalette.Count)}" : "")">
+                    <div class="stamp-grid @panel" style="@(panel == "chara" ? $"--stamp-cols:{Math.Min(3, CharacterStampPalette.Count)}" : "")">
                         @foreach (var s in panel == "chara" ? CharacterStampPalette : Stamps.TextStamps)
                         {
                             <button class="stamp-pick" title="@s.Text" @onclick="() => SendStampAsync(s)"><img src="@s.Image" alt="@s.Text" draggable="false" /></button>
@@ -964,6 +964,7 @@ else
             }
             @Result(screen, PreviewStamps(OwnerPreview.CharacterStamps(side, allowedStamps)))
         </div>
+        <div class="detail-section">アイコン・声</div>
         <div class="detail-row owner-row">
             <span class="detail-label">選べるアイコン<small>タップで選ぶ</small></span>
             @DefaultOrChoose(side.Icons is not null, c => SetOwnerSide(others, side.ChooseIcons(c, iconsByUrl)))
@@ -1028,7 +1029,7 @@ else
                     @foreach (var lv in CpuSettings.Levels)
                     {
                         var level = lv;
-                        <button class="toggle @(side.AutoLevel == level ? "on" : "")" @onclick="() => SetOwnerSide(others, side with { AutoLevel = level })">@CpuSettings.ShortName(level)</button>
+                        <button class="toggle @(side.AutoLevel == level ? "on" : "")" title="@CpuSettings.ShortName(level)" @onclick="() => SetOwnerSide(others, side with { AutoLevel = level })">Lv@((int)level)</button>
                     }
                 </div>
             }

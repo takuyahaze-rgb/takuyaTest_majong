@@ -36,3 +36,9 @@
 - 声: `stamp/Rena/voice/001_….wav` など(番号が絵の番号と同じもの)
 - 絵は `dotnet run --project tools/EffectGen -- --stamps` で `wwwroot/images/stamps/{キャラ}_{番号}.png` に、声は前後の無音を削るので `dotnet run --project tools/VoiceGen -- --voicevox` で `wwwroot/sounds/stamps/{キャラ}_{番号}.wav` に写す
 - 使えるかは管理者画面の「スタンプ」で 1 つずつ選ぶ(URL の `stamps=`)。足すときは `Stamps.cs` の一覧にも足す
+
+## 一覧の見た目(見本)
+
+- `一覧_吹き出し_PC.png` … 1 ページ目の吹き出しのスタンプ(4 列 × 2 段。押しやすいよう 16cqh)
+- `一覧_キャラ_スマホ横向き.png` … 2 ページ目のキャラクタースタンプ(1 段に 3 個まで。4 個目からは次の段)
+- 一覧が鳴き・リーチのポップアップにかかるときは、ポップアップの方を上に出す

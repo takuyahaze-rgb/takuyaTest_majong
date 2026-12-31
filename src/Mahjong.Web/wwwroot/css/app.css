@@ -1449,7 +1449,7 @@ details.admin-help li { margin: 3px 0; }
 .detail-row > .detail-choices { grid-column: 2; }   /* 選ぶもの(アイコン・声・スタンプ・強さ)は、ボタンの下の段に並べる */
 .detail-section { font-size: 2.2cqh; font-weight: bold; color: var(--accent); letter-spacing: 0.1em; margin-top: 0.6cqh; padding-bottom: 0.5cqh; border-bottom: 0.15cqh solid rgba(255, 210, 90, 0.35); }
 /* 管理者の設定: 行の下に、自分の画面と参加者の画面に出るもの(実行する前に見て選べるように) */
-.detail-panel .owner-preview { grid-column: 2; display: flex; flex-wrap: wrap; gap: 0.6cqh 2.4cqh; font-size: 2.1cqh; color: rgba(255, 255, 255, 0.88); padding: 0.6cqh 1.2cqh; background: rgba(255, 255, 255, 0.07); border-radius: 0.8cqh; }
+.detail-panel .owner-preview { grid-column: 2; display: flex; flex-wrap: wrap; gap: 0.6cqh 2.4cqh; font-size: max(2.1cqh, 10px); color: rgba(255, 255, 255, 0.88); padding: 0.6cqh 1.2cqh; background: rgba(255, 255, 255, 0.07); border-radius: 0.8cqh; }
 .detail-panel .owner-preview .pv { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 0.6cqh; }
 .detail-panel .owner-preview b { color: #7fe9ff; margin-right: 0.4cqh; }
 .detail-panel .owner-preview small { font-size: 1.8cqh; opacity: 0.8; }
@@ -1457,18 +1457,18 @@ details.admin-help li { margin: 3px 0; }
 .detail-panel .pv-icon { width: 4.2cqh; height: 4.2cqh; border-radius: 50%; }
 /* 管理者の設定の「元に戻す」「実行」(選んだものは実行するまで反映しない)。スクロールしても欄の下に見えるようにする */
 .detail-panel .owner-apply { margin-top: auto; display: flex; flex-direction: column; align-items: stretch; gap: 0.8cqh; padding-top: 1.2cqh; border-top: 0.2cqh solid rgba(255, 210, 90, 0.45); }   /* 左の列(基本・自分の画面・参加者の画面)のいちばん下。どのページからも押せる */
-.detail-panel .owner-apply-note { width: 0; min-width: 100%; font-size: 1.9cqh; line-height: 1.35; opacity: 0.85; }   /* 長い文でも左の列の幅を広げず折り返す */
-.detail-panel .detail-nav .owner-apply button.toggle { align-items: center; font-size: 2.4cqh; font-weight: normal; padding: 0.9cqh 1.6cqh; }
+.detail-panel .owner-apply-note { width: 0; min-width: 100%; font-size: max(1.9cqh, 9px); line-height: 1.35; opacity: 0.85; }   /* 長い文でも左の列の幅を広げず折り返す */
+.detail-panel .detail-nav .owner-apply button.toggle { align-items: center; font-size: max(2.7cqh, 12px); font-weight: normal; padding: max(1.1cqh, 6px) 1.8cqh; }
 .detail-panel .owner-apply.pending .owner-apply-note { color: var(--accent); opacity: 1; font-weight: bold; }
 .detail-panel button.owner-run { font-size: 2.8cqh; padding: 1cqh 4.5cqh; }
 .detail-panel .owner-apply button:disabled { opacity: 0.4; cursor: default; }
 .detail-label { min-width: 20cqh; display: flex; flex-direction: column; }
-.detail-label small { font-size: 1.9cqh; opacity: 0.7; }
-.detail-panel button.toggle { font-size: 2.5cqh; padding: 0.8cqh 2cqh; background: rgba(255, 255, 255, 0.1); color: var(--text); border: 0.15cqh solid rgba(255, 255, 255, 0.3); border-radius: 1cqh; justify-content: center; }
+.detail-label small { font-size: max(1.9cqh, 9px); opacity: 0.7; }
+.detail-panel button.toggle { font-size: max(2.9cqh, 13px); padding: max(1.1cqh, 6px) max(2.4cqh, 12px); min-height: max(5.4cqh, 30px); background: rgba(255, 255, 255, 0.1); color: var(--text); border: 0.15cqh solid rgba(255, 255, 255, 0.3); border-radius: 1cqh; justify-content: center; }
 .detail-panel button.toggle.on { background: var(--accent); color: #1d1d1d; border-color: var(--accent); font-weight: bold; }
 /* つながったボタン(ON・OFF / 初期設定・みんなにも・自分のみ など、どれか 1 つを選ぶもの) */
 .detail-panel .seg { display: inline-flex; justify-self: start; }
-.detail-panel .seg button.toggle { border-radius: 0; padding: 0.8cqh 1.8cqh; }
+.detail-panel .seg button.toggle { border-radius: 0; padding: max(1.1cqh, 6px) max(2.2cqh, 11px); }
 .detail-panel .seg button.toggle + button.toggle { border-left: none; }
 .detail-panel .seg button.toggle:first-child { border-radius: 1cqh 0 0 1cqh; }
 .detail-panel .seg button.toggle:last-child { border-radius: 0 1cqh 1cqh 0; }
@@ -1765,14 +1765,14 @@ img.tile.wait-tile { width: 5cqh; }
 .detail-panel .detail-body { display: flex; flex-direction: column; gap: 1.4cqh; min-width: 0; }
 .detail-panel.split .detail-body { overflow-y: auto; max-height: calc(88cqh - 3.6cqh); padding-right: 0.6cqh; }
 .detail-nav { display: flex; flex-direction: column; gap: 1cqh; padding-right: 2cqh; border-right: 0.2cqh solid rgba(255, 210, 90, 0.45); }
-.detail-panel .detail-nav button.toggle { flex-direction: column; align-items: flex-start; gap: 0.3cqh; font-size: 2.6cqh; font-weight: bold; padding: 1.2cqh 2cqh; white-space: nowrap; }
+.detail-panel .detail-nav button.toggle { flex-direction: column; align-items: flex-start; gap: 0.3cqh; font-size: max(2.9cqh, 13px); font-weight: bold; padding: max(1.3cqh, 7px) max(2.2cqh, 11px); white-space: nowrap; }
 .detail-nav small { font-size: 1.8cqh; font-weight: normal; opacity: 0.8; }
 .detail-choices { display: flex; flex-wrap: wrap; align-items: center; gap: 0.8cqh; }
 .detail-panel button.toggle.owner-icon { padding: 0.35cqh; border-radius: 50%; line-height: 0; }
-.detail-panel button.toggle.owner-icon img { width: 6.4cqh; height: 6.4cqh; border-radius: 50%; display: block; }
+.detail-panel button.toggle.owner-icon img { width: 7cqh; height: 7cqh; border-radius: 50%; display: block; }
 .detail-panel button.toggle.owner-stamp { padding: 0.35cqh; border-radius: 1cqh; line-height: 0; background: #fff; opacity: 0.55; }
 .detail-panel button.toggle.owner-stamp.on { opacity: 1; box-shadow: 0 0 0 0.4cqh #7fe9ff; }
-.detail-panel button.toggle.owner-stamp img { height: 8cqh; width: auto; display: block; }
+.detail-panel button.toggle.owner-stamp img { height: 9cqh; width: auto; display: block; }
 /* 対局中の合言葉の欄(ドラの枠のいちばん右の牌を 7 回タップしたときだけ出る) */
 .dora-secret { display: contents; }
 /* 速いタップを拡大の操作にしない(7 回タップを取りこぼさない) */
@@ -1824,18 +1824,18 @@ img.tile.wait-tile { width: 5cqh; }
 .stage audio.stamp-preload { display: none; }
 .stage .stamp-btn.on { background: #00a8c6; border-color: #fff; }
 .stage .stamp-btn:disabled { opacity: 0.4; cursor: default; }
-/* 一覧はボタンの左に開く。上に切り替えを並べるので、上端は右上のボタンの段のすぐ下にし、下端は 46cqh より上(鳴き・リーチのポップアップは上端が約 46〜50cqh なので重ならない) */
+/* 一覧はボタンの左に開く。上に切り替えを並べるので、上端は右上のボタンの段のすぐ下にし、下端が鳴き・リーチのポップアップにかかるときは、ポップアップの方を上に出す(z-index) */
 .stage .stamp-palette {
     position: absolute; right: max(22cqh, 2cqh + 98px); top: max(9cqh, 46px); z-index: 12;   /* 右上の音楽のボタン(スマホでは幅 90px ほど)にかからないように */
     display: flex; flex-direction: column; gap: 0.8cqh; padding: 1cqh 1.2cqh 1.2cqh;
     border-radius: 1.6cqh; background: rgba(0, 0, 0, 0.9); border: 0.25cqh solid rgba(255, 255, 255, 0.35);   /* 後ろの卓が透けて読みにくくならないよう濃いめ */
 }
 .stage .stamp-grid { display: grid; gap: 1cqh; align-content: start; }
-.stage .stamp-grid.text { grid-template-columns: repeat(4, 12cqh); }    /* 吹き出し 8 個: 4 列 × 2 段(上の切り替えの分だけ小さめ) */
-.stage .stamp-grid.chara { grid-template-columns: repeat(var(--stamp-cols, 4), 21cqh); }   /* キャラクタースタンプ: 使えるものだけを詰めて 1 段(4 個まで。絵が 370×320 なので横長の枠。下端 約 33cqh) */
-.stage .stamp-pick { width: 12cqh; height: 12cqh; padding: 0.4cqh; border-radius: 1.2cqh; background: rgba(255, 255, 255, 0.08); }
+.stage .stamp-grid.text { grid-template-columns: repeat(4, 16cqh); }    /* 吹き出し 8 個: 4 列 × 2 段(押しやすいように大きめ) */
+.stage .stamp-grid.chara { grid-template-columns: repeat(var(--stamp-cols, 3), 18cqh); }   /* キャラクタースタンプ: 使えるものだけを詰めて 1 段に 3 個まで。4 個目からは次の段(絵が 370×320 なので横長の枠) */
+.stage .stamp-pick { width: 16cqh; height: 16cqh; padding: 0.4cqh; border-radius: 1.2cqh; background: rgba(255, 255, 255, 0.08); }
 .stage .stamp-pick img { width: 100%; height: 100%; object-fit: contain; display: block; pointer-events: none; }
-.stage .stamp-grid.chara .stamp-pick { width: 21cqh; height: 18.2cqh; background: rgba(255, 255, 255, 0.18); }
+.stage .stamp-grid.chara .stamp-pick { width: 18cqh; height: 15.6cqh; background: rgba(255, 255, 255, 0.18); }
 /* 一覧のページの切り替え(吹き出し・キャラ)。一覧の上に横に並べる(低めにして、一覧の下端を鳴き・リーチのボタンより上に保つ) */
 .stage .stamp-tabs { display: flex; gap: 0.8cqh; }
 .stage .stamp-tabs button { flex: 1; justify-content: center; font-size: max(2.9cqh, 12px); font-weight: bold; padding: max(0.9cqh, 4px) 1.4cqh; background: rgba(255, 255, 255, 0.12); color: #fff; border: 0.15cqh solid rgba(255, 255, 255, 0.35); border-radius: 1cqh; }
@@ -1891,4 +1891,4 @@ img.tile.wait-tile { width: 5cqh; }
     .dialog .next-timer { margin-top: 4px; font-size: 0.8rem; }
 }
 /* 管理者の左の列のいちばん下の「閉じる」(実行・元に戻すの下。列の幅いっぱい) */
-.detail-panel .owner-apply button.detail-close { align-self: stretch; justify-content: center; text-align: center; margin-top: 0.4cqh; padding: 1cqh 2cqh; font-size: 2.6cqh; }
+.detail-panel .owner-apply button.detail-close { align-self: stretch; justify-content: center; text-align: center; margin-top: 0.4cqh; padding: max(1.2cqh, 7px) 2cqh; font-size: max(2.9cqh, 13px); }
