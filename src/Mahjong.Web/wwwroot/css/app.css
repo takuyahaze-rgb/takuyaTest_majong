@@ -1805,6 +1805,12 @@ img.tile.wait-tile { width: 5cqh; }
 .stage .stamp-pick { width: 14cqh; height: 14cqh; padding: 0.4cqh; border-radius: 1.2cqh; background: rgba(255, 255, 255, 0.08); }
 .stage .stamp-pick img { width: 100%; height: 100%; object-fit: contain; display: block; pointer-events: none; }
 .stage .stamp-palette.chara .stamp-pick { width: 21cqh; height: 18.2cqh; background: rgba(255, 255, 255, 0.18); }
+/* 背の低い卓(スマホの横向きなど)では、スタンプのボタンを縦でなく横に並べる(右上の列の下に下げた分、縦に並べると右下のリーチ・ツモのボタンに近づくため)。
+   一覧はボタンの左に開く */
+@container (max-height: 640px) {
+    .stage .stamp-btn.chara:not(.alone) { top: var(--stamp-top); right: 21cqh; }
+    .stage .stamp-palette { right: 39cqh; }
+}
 .stage img.seat-stamp {
     position: absolute; z-index: 9; width: 14cqh; height: 14cqh; object-fit: contain; pointer-events: none;   /* 正方形でない絵のスタンプも縦横の比を保つ */
     filter: drop-shadow(0 0.6cqh 1cqh rgba(0, 0, 0, 0.5));
