@@ -397,7 +397,7 @@ img.tile.my-meld-tile { width: calc(var(--hand-w) * 0.55); }
     left: 50cqw;
     bottom: 26cqh;
     translate: -50% 0;
-    z-index: 4;
+    z-index: 14;   /* スタンプの一覧(13)・詳細設定(12)より上(すぐ決める鳴き・リーチのボタンと捨てられた牌が隠れないように)。退局の確認(25)よりは下 */
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -1825,7 +1825,7 @@ img.tile.wait-tile { width: 5cqh; }
 .stage .stamp-btn:disabled { opacity: 0.4; cursor: default; }
 /* 一覧はボタンの左に開く。上に切り替えを並べるので、上端は右上のボタンの段のすぐ下にし、下端は 46cqh より上(鳴き・リーチのポップアップは上端が約 46〜50cqh なので重ならない) */
 .stage .stamp-palette {
-    position: absolute; right: max(22cqh, 2cqh + 98px); top: max(9cqh, 46px); z-index: 30;   /* 右上の音楽のボタン(スマホでは幅 90px ほど)にかからないように */
+    position: absolute; right: max(22cqh, 2cqh + 98px); top: max(9cqh, 46px); z-index: 13;   /* 右上の音楽のボタン(スマホでは幅 90px ほど)にかからないように */
     display: flex; flex-direction: column; gap: 0.8cqh; padding: 1cqh 1.2cqh 1.2cqh;
     border-radius: 1.6cqh; background: rgba(0, 0, 0, 0.9); border: 0.25cqh solid rgba(255, 255, 255, 0.35);   /* 後ろの卓が透けて読みにくくならないよう濃いめ */
 }
@@ -1837,7 +1837,7 @@ img.tile.wait-tile { width: 5cqh; }
 .stage .stamp-grid.chara .stamp-pick { width: 21cqh; height: 18.2cqh; background: rgba(255, 255, 255, 0.18); }
 /* 一覧のページの切り替え(吹き出し・キャラ)。一覧の上に横に並べる(低めにして、一覧の下端を鳴き・リーチのボタンより上に保つ) */
 .stage .stamp-tabs { display: flex; gap: 0.8cqh; }
-.stage .stamp-tabs button { flex: 1; justify-content: center; font-size: 2.2cqh; font-weight: bold; padding: 0.35cqh 1.4cqh; background: rgba(255, 255, 255, 0.12); color: #fff; border: 0.15cqh solid rgba(255, 255, 255, 0.35); border-radius: 1cqh; }
+.stage .stamp-tabs button { flex: 1; justify-content: center; font-size: max(2.9cqh, 12px); font-weight: bold; padding: max(0.9cqh, 4px) 1.4cqh; background: rgba(255, 255, 255, 0.12); color: #fff; border: 0.15cqh solid rgba(255, 255, 255, 0.35); border-radius: 1cqh; }
 .stage .stamp-tabs button.on { background: #00a8c6; border-color: #fff; }
 .stage img.seat-stamp {
     position: absolute; z-index: 9; width: 14cqh; height: 14cqh; object-fit: contain; pointer-events: none;   /* 正方形でない絵のスタンプも縦横の比を保つ */
