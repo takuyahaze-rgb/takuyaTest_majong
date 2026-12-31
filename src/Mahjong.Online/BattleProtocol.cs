@@ -79,7 +79,7 @@ public sealed record RoomState(string Code, IReadOnlyList<SeatInfo> Seats, Battl
 /// <param name="Stamps">使えるキャラクタースタンプの ID(URL の設定の代わりに、これだけを使える。空は 1 つも使えない。null は初期設定)。</param>
 /// <param name="Icons">選べるアイコンの ID(URL の設定の代わりに、これだけを選べる。空は 1 つも選べない。null は初期設定)。</param>
 /// <param name="Auto">オートのボタンを出すか(true 部屋の全員に出す・false 全員のオートを止めてボタンを消す・null 初期設定=出す)。</param>
-/// <param name="AutoLevel">オートの強さ(Lv1〜5。<paramref name="Auto"/> が true のときだけ。全員が同じ強さ)。</param>
+/// <param name="AutoLevel">オートの強さ(Lv1〜5。<paramref name="Auto"/> が true のときだけ)。</param>
 public sealed record SeatStyle(string? Voice = null, string? YakuVoice = null,
     bool? TextStamps = null, IReadOnlyList<string>? Stamps = null, IReadOnlyList<string>? Icons = null,
     bool? Auto = null, int? AutoLevel = null)

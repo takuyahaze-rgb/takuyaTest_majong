@@ -160,19 +160,31 @@ public class OwnerStyleTests
     }
 
     [Fact]
-    public void オートは管理者が出す_無くすを部屋の全員に効かせ_出すときは選んだ強さ()
+    public void オートは自分の画面と参加者の画面で別々_出すときは選んだ強さ()
     {
         var usual = Mahjong.AI.AiLevel.Strongest;
-        var show = OwnerStyle.None.WithAuto(OwnerAuto.Show, usual) with { AutoLevel = Mahjong.AI.AiLevel.Efficiency };
-        Assert.Equal(new SeatStyle(Auto: true, AutoLevel: 2), show.Shared);
-        Assert.Equal(show.Shared, show.Style);   // 自分だけはない(管理者の端末も同じ)
-        Assert.Equal(new SeatStyle(Auto: false), show.WithAuto(OwnerAuto.Hide, usual).Shared);   // 無くすときは強さを送らない
-        Assert.Null(show.WithAuto(OwnerAuto.Default, usual).Shared);
-        Assert.Equal(Mahjong.AI.AiLevel.Efficiency, show.WithAuto(OwnerAuto.Default, usual).AutoLevel);   // 初期設定に戻しても強さは覚えておく
-        Assert.Equal(show, OwnerStyle.Parse(show.Format()));
-        Assert.Equal(OwnerAuto.Hide, OwnerStyle.Parse("as=h;al=9").Auto);
-        Assert.Null(OwnerStyle.Parse("as=h;al=9").AutoLevel);   // 知らない強さは捨てる
-        Assert.Equal(OwnerAuto.Default, OwnerStyle.Parse("vs=e;v=standard").Auto);   // 前の形(as= が無い)は初期設定
+        var mineShow = OwnerSide.None.WithAuto(OwnerAuto.Show, usual) with { AutoLevel = Mahjong.AI.AiLevel.Efficiency };
+        var style = new OwnerStyle(mineShow, OwnerSide.None.WithAuto(OwnerAuto.Hide, usual));
+        Assert.Equal(new SeatStyle(Auto: true, AutoLevel: 2), style.Style);   // 自分だけオートを使う
+        Assert.Equal(new SeatStyle(Auto: false), style.Shared);              // 参加者は無くす(無くすときは強さを送らない)
+        Assert.Null(new OwnerStyle(mineShow, OwnerSide.None).Shared);         // 自分の画面だけなら参加者には何も送らない
+        Assert.Equal(Mahjong.AI.AiLevel.Efficiency, mineShow.WithAuto(OwnerAuto.Default, usual).AutoLevel);   // 初期設定に戻しても強さは覚えておく
+        Assert.Null(new OwnerStyle(mineShow.WithAuto(OwnerAuto.Default, usual), OwnerSide.None).Style);
+        Assert.Equal(style, OwnerStyle.Parse(style.Format()));
+        // 両方の画面に同じオートを効かせていたころの形(as=・al=)は、両方の画面のオート
+        var old = OwnerStyle.Parse("m.v=;o.v=;as=s;al=2");
+        Assert.Equal((OwnerAuto.Show, Mahjong.AI.AiLevel.Efficiency), (old.Mine.Auto, old.Mine.AutoLevel));
+        Assert.Equal((OwnerAuto.Show, Mahjong.AI.AiLevel.Efficiency), (old.Others.Auto, old.Others.AutoLevel));
+        Assert.Equal(OwnerAuto.Hide, OwnerStyle.Parse("as=h;al=9").Others.Auto);
+        Assert.Null(OwnerStyle.Parse("as=h;al=9").Mine.AutoLevel);   // 知らない強さは捨てる
+        Assert.Equal(OwnerAuto.Default, OwnerStyle.Parse("vs=e;v=standard").Mine.Auto);   // 前の形(as= が無い)は初期設定
+
+        // 管理者の端末: 自分の席(席 0)が先なので自分の画面のオート。参加者の端末: 管理者の席から届いた参加者の画面のオート
+        SeatStyle?[] owner = [style.Style, null, null];
+        Assert.True(OwnerStyles.AutoOn(owner));
+        Assert.Equal(Mahjong.AI.AiLevel.Efficiency, OwnerStyles.AutoLevelOf(owner, usual));
+        SeatStyle?[] guest = [null, style.Shared, null];
+        Assert.False(OwnerStyles.AutoOn(guest));
 
         // 画面: 誰も決めていなければボタンを出し URL の強さ、決めた席があればそれ
         Assert.True(OwnerStyles.AutoOn([null, null]));
@@ -212,17 +224,17 @@ public class OwnerPreviewTests
     }
 
     [Fact]
-    public void オートは全員同じ_実行していない変更は保存する形で比べる()
+    public void オートはその画面のもの_実行していない変更は保存する形で比べる()
     {
         var usual = Mahjong.AI.AiLevel.Strongest;
-        Assert.Equal((true, usual), OwnerPreview.Auto(OwnerStyle.None, usual));
-        Assert.Equal((true, Mahjong.AI.AiLevel.Random), OwnerPreview.Auto(OwnerStyle.None with { Auto = OwnerAuto.Show, AutoLevel = Mahjong.AI.AiLevel.Random }, usual));
-        Assert.False(OwnerPreview.Auto(OwnerStyle.None with { Auto = OwnerAuto.Hide }, usual).Shown);
+        Assert.Equal((true, usual), OwnerPreview.Auto(OwnerSide.None, usual));
+        Assert.Equal((true, Mahjong.AI.AiLevel.Random), OwnerPreview.Auto(new OwnerSide(Auto: OwnerAuto.Show, AutoLevel: Mahjong.AI.AiLevel.Random), usual));
+        Assert.False(OwnerPreview.Auto(new OwnerSide(Auto: OwnerAuto.Hide), usual).Shown);
         var now = OwnerStyle.None with { Others = new OwnerSide(Stamps: ["rena_1"]) };
         Assert.False(OwnerPreview.HasChanges(null, now));
         Assert.False(OwnerPreview.HasChanges(now with { Others = new OwnerSide(Stamps: ["rena_1"]) }, now));   // 中身が同じなら変更なし
         Assert.True(OwnerPreview.HasChanges(now with { Mine = new OwnerSide(Stamps: ["rena_1"]) }, now));   // 自分の画面だけ変えても変更
-        Assert.True(OwnerPreview.HasChanges(now with { Auto = OwnerAuto.Hide }, now));
+        Assert.True(OwnerPreview.HasChanges(now with { Mine = new OwnerSide(Auto: OwnerAuto.Hide) }, now));
     }
 }
 

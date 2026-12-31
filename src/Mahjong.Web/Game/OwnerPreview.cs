@@ -29,10 +29,10 @@ public static class OwnerPreview
 
     private static VoiceStyle? Find(string? id) => id is null ? null : VoiceSettings.All.FirstOrDefault(v => v.Id == id);
 
-    /// <summary>オートのボタンを出すかと、その強さ(自分も参加者も同じ)。</summary>
-    public static (bool Shown, Mahjong.AI.AiLevel Level) Auto(OwnerStyle style, Mahjong.AI.AiLevel usual) => style.Auto switch
+    /// <summary>その画面でオートのボタンを出すかと、その強さ(初期設定はボタンを出し、強さは <paramref name="usual"/> = URL の設定)。</summary>
+    public static (bool Shown, Mahjong.AI.AiLevel Level) Auto(OwnerSide side, Mahjong.AI.AiLevel usual) => side.Auto switch
     {
-        OwnerAuto.Show => (true, style.AutoLevel ?? usual),
+        OwnerAuto.Show => (true, side.AutoLevel ?? usual),
         OwnerAuto.Hide => (false, usual),
         _ => (true, usual),
     };

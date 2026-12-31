@@ -267,6 +267,14 @@ else
                             {
                                 <button class="toggle @(DetailPage == 3 ? "on" : "")" @onclick="() => detailPage = 3">参加者の画面<small>あなた以外</small></button>
                             }
+                            @* 管理者の設定は、選んでから「実行」で反映する(「元に戻す」で、いま反映しているものに戻す)。どのページからも押せるよう、左の列の下に置く *@
+                            @{ bool pending = OwnerPreview.HasChanges(ownerDraft, Battle.OwnerStyle); }
+                            <div class="owner-apply @(pending ? "pending" : "")">
+                                <span class="owner-apply-note">@(pending ? "まだ反映していない変更があります" : ownerApplied ? "反映しました ✓" : "選んでから「実行」で反映します")</span>
+                                <button class="primary owner-run" disabled="@(!pending)" @onclick="ApplyOwnerDraftAsync">実行</button>
+                                <button class="toggle" disabled="@(!pending)" @onclick="() => ownerDraft = null">元に戻す</button>
+                                <button class="detail-close" @onclick="() => detailOpen = false">閉じる</button>
+                            </div>
                         </nav>
                     }
                     <div class="detail-body">
@@ -318,23 +326,14 @@ else
                             bool others = DetailPage == 3;
                             <div class="detail-section">@(others ? "参加者の画面に出すもの(あなた以外の人)" : "自分の画面に出すもの(あなただけ)")</div>
                             @SideRows(others)
-                            @* オートは全員に同じものを効かせる(対戦では参加者の画面のページ、ひとりで遊ぶモードは自分の画面のページに出す) *@
-                            @if (others || mode != GameMode.Battle)
-                            {
-                                @AutoRow()
-                            }
+                            @* オートも、自分の画面(自分だけ使う・無くす)と参加者の画面(参加者だけ)で別々に決める *@
+                            @AutoRow(others)
                         }
-                        @if (OwnerActive && DetailPage >= 2)
+
+                        @if (!OwnerActive)
                         {
-                            @* 管理者の設定は、選んでから「実行」で反映する(「元に戻す」で、いま反映しているものに戻す) *@
-                            bool pending = OwnerPreview.HasChanges(ownerDraft, Battle.OwnerStyle);
-                            <div class="owner-apply @(pending ? "pending" : "")">
-                                <span class="owner-apply-note">@(pending ? "まだ反映していない変更があります" : ownerApplied ? "反映しました ✓" : "選んでから「実行」で反映します")</span>
-                                <button class="toggle" disabled="@(!pending)" @onclick="() => ownerDraft = null">元に戻す</button>
-                                <button class="primary owner-run" disabled="@(!pending)" @onclick="ApplyOwnerDraftAsync">実行</button>
-                            </div>
+                            <button class="detail-close" @onclick="() => detailOpen = false">閉じる</button>
                         }
-                        <button class="detail-close" @onclick="() => detailOpen = false">閉じる</button>
                     </div>
                 </div>
             }
@@ -1012,29 +1011,29 @@ else
         </div>
     };
 
-    /// <summary>オートの行(部屋の全員に同じものを効かせる。無くすと、オート中の人もやめてボタンが消える。出してもオートは始めない)。</summary>
-    private RenderFragment AutoRow() => __builder =>
+    /// <summary>オートの行(その画面だけに効く。無くすと、オート中ならやめてボタンが消える。出してもオートは始めない)。</summary>
+    private RenderFragment AutoRow(bool others) => __builder =>
     {
-        var os = OwnerDraft;
+        var side = OwnerDraft.Side(others);
         <div class="detail-row owner-row">
-            <span class="detail-label">オート<small>あなたも参加者も同じ</small></span>
+            <span class="detail-label">オート<small>@(others ? "参加者のオートのボタン" : "あなただけのオートのボタン")</small></span>
             <div class="detail-share seg">
-                <button class="toggle @(os.Auto == OwnerAuto.Default ? "on" : "")" title="管理者画面で決めた URL の設定のまま" @onclick="() => SetOwnerDraft(os.WithAuto(OwnerAuto.Default, autoLevel))">初期設定</button>
-                <button class="toggle @(os.Auto == OwnerAuto.Show ? "on" : "")" title="オートのボタンを出す(強さを選べる)" @onclick="() => SetOwnerDraft(os.WithAuto(OwnerAuto.Show, autoLevel))">出す</button>
-                <button class="toggle @(os.Auto == OwnerAuto.Hide ? "on" : "")" title="オートをやめさせて、ボタンを消す" @onclick="() => SetOwnerDraft(os.WithAuto(OwnerAuto.Hide, autoLevel))">無くす</button>
+                <button class="toggle @(side.Auto == OwnerAuto.Default ? "on" : "")" title="管理者画面で決めた URL の設定のまま" @onclick="() => SetOwnerSide(others, side.WithAuto(OwnerAuto.Default, autoLevel))">初期設定</button>
+                <button class="toggle @(side.Auto == OwnerAuto.Show ? "on" : "")" title="オートのボタンを出す(強さを選べる)" @onclick="() => SetOwnerSide(others, side.WithAuto(OwnerAuto.Show, autoLevel))">出す</button>
+                <button class="toggle @(side.Auto == OwnerAuto.Hide ? "on" : "")" title="オートをやめさせて、ボタンを消す" @onclick="() => SetOwnerSide(others, side.WithAuto(OwnerAuto.Hide, autoLevel))">無くす</button>
             </div>
-            @if (os.Auto == OwnerAuto.Show)
+            @if (side.Auto == OwnerAuto.Show)
             {
                 <div class="detail-choices">
                     @foreach (var lv in CpuSettings.Levels)
                     {
                         var level = lv;
-                        <button class="toggle @(os.AutoLevel == level ? "on" : "")" @onclick="() => SetOwnerDraft(os with { AutoLevel = level })">@CpuSettings.ShortName(level)</button>
+                        <button class="toggle @(side.AutoLevel == level ? "on" : "")" @onclick="() => SetOwnerSide(others, side with { AutoLevel = level })">@CpuSettings.ShortName(level)</button>
                     }
                 </div>
             }
-            @{ var ap = OwnerPreview.Auto(os, autoLevel); }
-            @Result(mode == GameMode.Battle ? "みんなの画面" : "自分の画面", Text(ap.Shown ? $"ボタンあり({CpuSettings.ShortName(ap.Level)})" : "ボタンなし(オート中ならやめる)"))
+            @{ var ap = OwnerPreview.Auto(side, autoLevel); }
+            @Result(others ? "参加者の画面" : "自分の画面", Text(ap.Shown ? $"ボタンあり({CpuSettings.ShortName(ap.Level)})" : "ボタンなし(オート中ならやめる)"))
         </div>
     };
 
@@ -1324,6 +1323,7 @@ else
     /// <summary>点数の演出が終わったら数え始め、10 秒たっても「次へ」が押されなければ押したのと同じように進む(対戦でほかの人を待っている間・告白の場面に入ったらやめる)。</summary>
     private async Task NextCountdownAsync(RoundResult r)
     {
+        if (ReferenceEquals(nextTimerFor, r)) return;   // 同じ結果で 2 回数えない(残りの秒数が倍の速さで減らないように)
         nextTimerFor = r;
         for (nextSecondsLeft = NextAutoSeconds; nextSecondsLeft > 0; nextSecondsLeft--)
         {
