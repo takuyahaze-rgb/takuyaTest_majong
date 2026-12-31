@@ -268,9 +268,11 @@ public sealed class BattleClient(IKeyValueStorage storage) : IGameSession, IAsyn
 
     /// <summary>
     /// 管理者の合言葉をこの端末に保存する(null・空なら消す)。つながっていれば、すぐサーバーに確かめてもらい、違っていたら保存しない。
-    /// 返り値は true: 合っていた(管理者になった)、false: 違っていた(保存しない)、null: 確かめられなかった(保存だけして、部屋に入ったときに確かめる)。
+    /// 対戦サーバーにつながっていなくても(通常・ヒロインモードの開始画面など)、<paramref name="serverUrl"/> があれば確かめるだけの URL に送って確かめる
+    /// (このときは部屋の管理者にはならない。部屋に入ったときに改めて確かめる)。
+    /// 返り値は true: 合っていた、false: 違っていた(保存しない)、null: 確かめられなかった(保存だけして、部屋に入ったときに確かめる)。
     /// </summary>
-    public async Task<bool?> SaveOwnerKeyAsync(string? key)
+    public async Task<bool?> SaveOwnerKeyAsync(string? key, string serverUrl = "")
     {
         if (string.IsNullOrWhiteSpace(key))
         {
@@ -286,13 +288,15 @@ public sealed class BattleClient(IKeyValueStorage storage) : IGameSession, IAsyn
             try { matched = await _hub.InvokeAsync<bool>(BattleHubNames.SetSeatStyle, key, OwnerStyle.Shared); }
             catch (Exception) { matched = null; }   // 送れなかったら確かめられなかったことにする
         }
+        bool byHub = matched is not null;
+        if (matched is null && serverUrl.Length > 0) matched = await VerifyOwnerKeyAsync(key, serverUrl);
         if (matched == false)
         {
             // 違う合言葉は残さない(前に入れていた合言葉もそのまま。管理者かどうかも今のまま)
             return false;
         }
         await storage.SetAsync(OwnerKeyName, key);
-        if (matched == true && !IsOwner) { IsOwner = true; Notify(); }
+        if (matched == true && byHub && !IsOwner) { IsOwner = true; Notify(); }
         return matched;
     }
 
@@ -346,14 +350,7 @@ public sealed class BattleClient(IKeyValueStorage storage) : IGameSession, IAsyn
         }
         else if (serverUrl.Length > 0)
         {
-            try
-            {
-                using var http = CreateHttp?.Invoke() ?? new HttpClient();
-                http.Timeout = VerifyTimeout;
-                using var response = await http.PostAsJsonAsync(serverUrl.TrimEnd('/') + BattleHubNames.OwnerVerifyPath, new OwnerVerifyRequest(key));
-                matched = response.IsSuccessStatusCode ? await response.Content.ReadFromJsonAsync<bool>() : null;
-            }
-            catch (Exception) { matched = null; }
+            matched = await VerifyOwnerKeyAsync(key, serverUrl);
         }
         if (matched != true) return matched;
         _sessionKey = key;
@@ -362,6 +359,27 @@ public sealed class BattleClient(IKeyValueStorage storage) : IGameSession, IAsyn
         Notify();
         return true;
     }
+
+    /// <summary>
+    /// 合言葉を、対戦サーバーの確かめるだけの URL(<c>POST /owner/verify</c>)に送って確かめる(何も保存せず、管理者にもならない)。
+    /// 返り値は true: 合っていた、false: 違っていた、null: 確かめられなかった。
+    /// </summary>
+    public async Task<bool?> VerifyOwnerKeyAsync(string key, string serverUrl)
+    {
+        if (serverUrl.Length == 0) return null;
+        try
+        {
+            using var http = CreateHttp?.Invoke() ?? new HttpClient();
+            http.Timeout = VerifyTimeout;
+            using var response = await http.PostAsJsonAsync(serverUrl.TrimEnd('/') + BattleHubNames.OwnerVerifyPath, new OwnerVerifyRequest(key.Trim()));
+            return response.IsSuccessStatusCode ? await response.Content.ReadFromJsonAsync<bool>() : null;
+        }
+        catch (Exception) { return null; }
+    }
+
+    /// <summary>この端末に保存した合言葉を、確かめるだけの URL で確かめる(保存していなければ false)。</summary>
+    public async Task<bool?> VerifySavedOwnerKeyAsync(string serverUrl) =>
+        await storage.GetAsync(OwnerKeyName) is { } saved && !string.IsNullOrWhiteSpace(saved) ? await VerifyOwnerKeyAsync(saved, serverUrl) : false;
 
     /// <summary>
     /// 対局中に入れた合言葉を忘れる(終局したとき・対局をやめたとき)。対戦モードで、保存した合言葉が無ければ管理者でもなくなり、

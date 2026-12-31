@@ -78,6 +78,16 @@
         ownerKeyInput = "";
         ownerKeyResult = hasOwnerKey ? (Battle.IsOwner ? "✓" : "…") : null;
         ownerKeyOpen = true;
+        if (hasOwnerKey && !Battle.IsOwner && ServerUrl.Length > 0)
+        {
+            // 対戦サーバーにつながっていない画面でも、保存した合言葉を確かめるだけの URL で確かめる(合っていれば「管理者画面へ」を出す)
+            savingKey = true;
+            StateHasChanged();
+            bool? matched;
+            try { matched = await Battle.VerifySavedOwnerKeyAsync(ServerUrl); }
+            finally { savingKey = false; }
+            ownerKeyResult = matched switch { true => "✓", false => "×", null => "…" };
+        }
     }
 
     private async Task SaveOwnerKeyAsync()
@@ -85,7 +95,7 @@
         if (savingKey || string.IsNullOrWhiteSpace(ownerKeyInput)) return;
         savingKey = true;
         bool? matched;
-        try { matched = await Battle.SaveOwnerKeyAsync(ownerKeyInput); }   // 違う合言葉は保存しない
+        try { matched = await Battle.SaveOwnerKeyAsync(ownerKeyInput, ServerUrl); }   // 違う合言葉は保存しない
         finally { savingKey = false; }
         ownerKeyInput = "";
         hasOwnerKey = await Battle.HasOwnerKeyAsync();
@@ -105,6 +115,9 @@
         hasOwnerKey = false;
         ownerKeyResult = null;
     }
+
+    /// <summary>対戦サーバーの URL(つながっていない画面でも、合言葉を確かめるだけの URL に送って確かめるため)。</summary>
+    [Parameter] public string ServerUrl { get; set; } = "";
 
     /// <summary>出すクレジット(いまのモードで使う声のものだけ)。</summary>
     [Parameter, EditorRequired] public IReadOnlyList<CreditEntry> Entries { get; set; } = [];

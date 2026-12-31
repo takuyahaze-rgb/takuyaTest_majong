@@ -227,6 +227,25 @@ public class BattleServerTests : IClassFixture<BattleServerTests.Server>
     }
 
     [Fact]
+    public async Task クレジットで入れた合言葉は_つながっていなくても確かめるだけのURLで確かめて保存する()
+    {
+        var storage = new MemoryStorage();
+        var client = new BattleClient(storage) { CreateHttp = () => _server.CreateClient() };
+        string url = _server.Server.BaseAddress.ToString();
+        Assert.False(await client.SaveOwnerKeyAsync("まちがい", url));
+        Assert.Null(await storage.GetAsync(BattleClient.OwnerKeyName));   // 違う合言葉は保存しない
+        Assert.False(await client.VerifySavedOwnerKeyAsync(url));          // 保存していなければ false
+        Assert.True(await client.SaveOwnerKeyAsync(Server.OwnerKeyForTest, url));
+        Assert.Equal(Server.OwnerKeyForTest, await storage.GetAsync(BattleClient.OwnerKeyName));
+        Assert.False(client.IsOwner);   // 部屋の管理者になるのは、部屋に入って確かめたとき
+        Assert.True(await client.VerifySavedOwnerKeyAsync(url));
+        client.CreateHttp = null;
+        Assert.Null(await client.VerifySavedOwnerKeyAsync("http://localhost:1"));   // つながらなければ確かめられない
+        Assert.Null(await client.SaveOwnerKeyAsync("べつの合言葉"));                 // URL が無ければ、保存だけして確かめない
+        Assert.Equal("べつの合言葉", await storage.GetAsync(BattleClient.OwnerKeyName));
+    }
+
+    [Fact]
     public async Task 対局中に出したスタンプが相手の画面の自分の席に届き_続けては出せない()
     {
         var a = await ConnectAsync("A", new MemoryStorage());

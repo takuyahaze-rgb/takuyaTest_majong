@@ -226,8 +226,20 @@
         await OnStarting.InvokeAsync();
         bool ok = await Client.StartGameAsync(Seed);
         starting = ok;   // 受け付けられたら、待機画面が消えるまでぐるぐるを出しておく
+        if (ok) _ = StopStartingLaterAsync(++startToken);
         return ok;
     }, "start");
+
+    /// <summary>受け付けられたのに 30 秒たっても対局が始まらなければ、ぐるぐるをやめてボタンを押し直せるようにする。</summary>
+    private int startToken;   // 対局開始を押した回数(前に押した分の 30 秒で、あとから押した分のぐるぐるを消さないように)
+
+    private async Task StopStartingLaterAsync(int token)
+    {
+        await Task.Delay(TimeSpan.FromSeconds(30));
+        if (!starting || token != startToken) return;
+        starting = false;
+        await InvokeAsync(StateHasChanged);
+    }
 
     private async Task UpdateAsync(BattleSettings settings) => await Client.UpdateSettingsAsync(settings);
 
