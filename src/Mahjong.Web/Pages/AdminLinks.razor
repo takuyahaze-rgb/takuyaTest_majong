@@ -6,6 +6,7 @@
 @inject HttpClient Http
 @inject GitHubLinkRepository Repo
 @inject LinkMemoStore Memos
+@inject IKeyValueStorage Storage
 
 @* URL 管理画面。管理者画面で発行した URL の一覧を出し、無効・有効にする。誰に送ったかのメモはこの端末にだけ保存する。
    一覧は GitHub のリポジトリの links.json で、書き換えると GitHub Actions が公開し直す(数分で反映)。 *@
@@ -25,7 +26,7 @@
         }
         @if (links is null)
         {
-            <p class="lobby-wait">読み込み中…</p>
+            <p class="lobby-wait"><span class="spinner"></span>読み込み中…</p>
         }
         else if (links.Links.Count == 0)
         {
@@ -33,14 +34,33 @@
         }
         else
         {
+            @if (cameFrom?.LinkId is { } fromId)
+            {
+                @* クレジットの「管理者画面へ」で来たとき、飛ぶ前の URL をいちばん上に出して印を付ける(無効にしやすいように) *@
+                <div class="came-from">
+                    @if (links.Links.Any(l => l.Id == fromId))
+                    {
+                        <span>クレジットから来た URL(@cameFrom.At.ToLocalTime().ToString("yyyy/MM/dd HH:mm"))を、いちばん上に「ここから来ました」の印を付けて出しています。</span>
+                    }
+                    else
+                    {
+                        <span>クレジットから来た URL(t=@fromId)は、この一覧にありません。</span>
+                    }
+                    <button class="link" @onclick="ForgetCameFromAsync">印を消す</button>
+                </div>
+            }
             <ul class="link-list">
-                @foreach (var link in links.Links.OrderByDescending(l => l.CreatedAt))
+                @foreach (var link in links.Links.OrderByDescending(l => l.Id == cameFrom?.LinkId).ThenByDescending(l => l.CreatedAt))
                 {
                     var l = link;   // ラムダ式で使うため写しておく
                     string url = ShareLinks.Url(Nav.BaseUri, l.Id);
                     @* @key: URL が増えたり消えたりしても、行の中の部品(女の子ごとの設定の「全曲から選ぶ」・開いた説明など)が隣の URL にずれないように *@
-                    <li @key="l.Id" class="@(l.Enabled ? "" : "off")">
+                    <li @key="l.Id" class="@(l.Enabled ? "" : "off") @(l.Id == cameFrom?.LinkId ? "came-from-link" : "")">
                         <div class="link-head">
+                            @if (l.Id == cameFrom?.LinkId)
+                            {
+                                <span class="came-from-tag">ここから来ました</span>
+                            }
                             <span class="status @(l.Enabled ? "on" : "off")">@(l.Enabled ? "有効" : "無効")</span>
                             <span class="created">@l.CreatedAt.ToLocalTime().ToString("yyyy/MM/dd HH:mm") 作成</span>
                             <button class="@(l.Enabled ? "" : "primary")" disabled="@(busy || !Repo.HasToken)" @onclick="() => SetEnabledAsync(l, !l.Enabled)">
@@ -159,7 +179,17 @@
     {
         await Repo.LoadAsync();
         await Memos.LoadAsync();
+        cameFrom = AdminReferrer.Parse(await Storage.GetAsync(AdminReferrer.StorageKey));
         await ReloadAsync();
+    }
+
+    private AdminReferrer? cameFrom;   // クレジットの「管理者画面へ」で来たときの、飛ぶ前の URL
+
+    /// <summary>「ここから来ました」の印を消す(覚えていた URL も忘れる)。</summary>
+    private async Task ForgetCameFromAsync()
+    {
+        await Storage.RemoveAsync(AdminReferrer.StorageKey);
+        cameFrom = null;
     }
 
     /// <summary>

@@ -4,6 +4,8 @@
    見出し「クレジット」をすばやく 7 回タップすると、対戦の管理者の合言葉を入れる欄が開く(見た目は何も変わらない。SecretTaps) *@
 @using Mahjong.Web.Game
 @inject BattleClient Battle
+@inject IKeyValueStorage Storage
+@inject NavigationManager Nav
 
 <button class="credits-button" @onclick="Open">クレジット</button>
 
@@ -16,12 +18,17 @@
             {
                 <form class="owner-key-form" @onsubmit="SaveOwnerKeyAsync" @onsubmit:preventDefault>
                     <input type="password" name="password" autocomplete="current-password" placeholder="合言葉" @bind="ownerKeyInput" @bind:event="oninput" />
-                    <button type="submit" class="primary" disabled="@string.IsNullOrWhiteSpace(ownerKeyInput)">OK</button>
+                    <button type="submit" class="primary" disabled="@(savingKey || string.IsNullOrWhiteSpace(ownerKeyInput))">OK</button>
                     @if (hasOwnerKey)
                     {
                         <button type="button" @onclick="ClearOwnerKeyAsync">消す</button>
                     }
-                    @if (ownerKeyResult is { } result)
+                    @if (savingKey)
+                    {
+                        @* サーバーに確かめてもらっている間(眠っているサーバーが起きるまで待つことがある) *@
+                        <span class="owner-key-result"><span class="spinner"></span>確認中…</span>
+                    }
+                    else if (ownerKeyResult is { } result)
                     {
                         <span class="owner-key-result">@result</span>
                     }
@@ -30,6 +37,8 @@
                 {
                     @* 合言葉が合っていても、この画面では何も変わらないので、設定の場所を教える(合言葉を入れた人にしか見えない) *@
                     <p class="owner-key-hint">対戦モードの対局中に、右上の「詳細設定」を開くと、アイコン・掛け声・役の声・スタンプの解放を変えられます。</p>
+                    @* 管理者画面へ飛ぶ(いまの URL を覚えておき、管理者画面・URL管理画面で「この URL から来た」と分かるようにする。URL を無効にしやすいように) *@
+                    <button type="button" class="primary owner-admin" @onclick="GoAdminAsync">管理者画面へ</button>
                 }
             }
             <h3>音声</h3>
@@ -59,6 +68,7 @@
     private bool ownerKeyOpen;
     private bool hasOwnerKey;
     private string ownerKeyInput = "";
+    private bool savingKey;   // 入れた合言葉をサーバーに確かめてもらっているところ
     private string? ownerKeyResult;   // 入れたあとの結果(✓ 合っている・× 違うので保存しない・… つながっていないので保存だけした)
 
     private async Task SecretTapAsync()
@@ -72,11 +82,21 @@
 
     private async Task SaveOwnerKeyAsync()
     {
-        if (string.IsNullOrWhiteSpace(ownerKeyInput)) return;
-        bool? matched = await Battle.SaveOwnerKeyAsync(ownerKeyInput);   // 違う合言葉は保存しない
+        if (savingKey || string.IsNullOrWhiteSpace(ownerKeyInput)) return;
+        savingKey = true;
+        bool? matched;
+        try { matched = await Battle.SaveOwnerKeyAsync(ownerKeyInput); }   // 違う合言葉は保存しない
+        finally { savingKey = false; }
         ownerKeyInput = "";
         hasOwnerKey = await Battle.HasOwnerKeyAsync();
         ownerKeyResult = matched switch { true => "✓", false => "×", null => "…" };
+    }
+
+    /// <summary>管理者画面へ飛ぶ。飛ぶ前の URL(遊んでいた画面)を覚えておく。</summary>
+    private async Task GoAdminAsync()
+    {
+        await Storage.SetAsync(AdminReferrer.StorageKey, new AdminReferrer(DateTime.UtcNow, Nav.Uri).Format());
+        Nav.NavigateTo("admin");
     }
 
     private async Task ClearOwnerKeyAsync()

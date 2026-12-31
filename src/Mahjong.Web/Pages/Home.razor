@@ -20,7 +20,7 @@
     @* ───── 開始画面 ───── *@
     @if (!linkChecked)
     {
-        <div class="start"><p class="lobby-wait">読み込み中…</p></div>
+        <div class="start"><p class="lobby-wait"><span class="spinner"></span>読み込み中…</p></div>
     }
     else if (linkError is not null)
     {
@@ -349,7 +349,7 @@ else
                     </form>
                     @if (ownerKeyResult is { } keyResult)
                     {
-                        <div class="owner-key-result">@keyResult</div>
+                        <div class="owner-key-result">@if (keyResult == "確認中…") { <span class="spinner"></span> }@keyResult</div>
                     }
                 </div>
             }
@@ -360,7 +360,7 @@ else
             @if (mode == GameMode.Battle && Battle.Connection == BattleConnection.Reconnecting)
             {
                 @* 対戦で通信が切れた(その間は CPU が代わりに打つ)。自動でつなぎ直すと同じ席に戻る *@
-                <div class="notice connection-notice">通信が切れました。つなぎ直しています…</div>
+                <div class="notice connection-notice"><span class="spinner"></span>通信が切れました。つなぎ直しています…</div>
             }
             else if (mode == GameMode.Battle && Battle.Connection == BattleConnection.Failed)
             {
@@ -709,15 +709,27 @@ else
                         </tr>
                     }
                 </table>
+                </div>
+                @* 「次へ」は .after-reveal の外(ダイアログのすぐ下)に置く。中に置くと、下に固定しても .after-reveal の上端より上に動けない *@
                 @if (Play.WaitingForOthers)
                 {
-                    <p class="waiting">ほかの人が「次へ」を押すのを待っています…</p>
+                    <p class="waiting"><span class="spinner"></span>ほかの人が「次へ」を押すのを待っています…</p>
                 }
                 else
                 {
-                    <button class="primary" @onclick="NextFromResult">次へ</button>
+                    @* 押されなければ 10 秒で自動で進む(残りの秒数と、縮んでいくバーで見せる)。
+                       スマホで結果が長くてスクロールするときも見えるよう、ダイアログの下に固定する *@
+                    <div class="next-area">
+                        <button class="primary next-round" @onclick="NextFromResult">次へ</button>
+                        @if (ReferenceEquals(nextTimerFor, r) && nextSecondsLeft > 0)
+                        {
+                            <div class="next-timer">
+                                <div class="next-timer-text">あと <b>@nextSecondsLeft</b> 秒で自動で次へ進みます</div>
+                                <div class="next-timer-track"><div @key="r" class="next-timer-bar" style="animation-duration:@(NextAutoSeconds)s"></div></div>
+                            </div>
+                        }
+                    </div>
                 }
-                </div>
                 }
             </div>
         </div>
@@ -1304,9 +1316,30 @@ else
 
     private long? reactionVoiceId;   // ハートの一言の声(結果を閉じたら止める。告白のセリフ・次の局の声と重ならないように)
 
+    /// <summary>局の結果で「次へ」が押されないとき、自動で進むまでの秒数。</summary>
+    private const int NextAutoSeconds = 10;
+    private RoundResult? nextTimerFor;   // 自動で進む数えをしている局の結果
+    private int nextSecondsLeft;         // 自動で進むまでの残りの秒数
+
+    /// <summary>点数の演出が終わったら数え始め、10 秒たっても「次へ」が押されなければ押したのと同じように進む(対戦でほかの人を待っている間・告白の場面に入ったらやめる)。</summary>
+    private async Task NextCountdownAsync(RoundResult r)
+    {
+        nextTimerFor = r;
+        for (nextSecondsLeft = NextAutoSeconds; nextSecondsLeft > 0; nextSecondsLeft--)
+        {
+            await InvokeAsync(StateHasChanged);
+            await Task.Delay(1000);
+            if (!ReferenceEquals(nextTimerFor, r) || !ReferenceEquals(Play.RoundResult, r) || Play.WaitingForOthers || confessing is not null) return;
+        }
+        nextTimerFor = null;
+        NextFromResult();
+        await InvokeAsync(StateHasChanged);
+    }
+
     /// <summary>局の結果の「次へ」。告白が待っていれば先に告白の場面を出す。</summary>
     private void NextFromResult()
     {
+        nextTimerFor = null;   // 押したら数えをやめる
         if (reactionVoiceId is { } id) Sounds.Stop(id);
         reactionVoiceId = null;
         if (pendingConfession && heroine is not null) confessing = heroine;
@@ -1497,6 +1530,7 @@ else
         else if (mode == GameMode.Heroine && heroine is not null && Play.SoundOn && LossLineFor(r) is not null && VoiceOf(heroine) is { } lv)
             reactionVoiceId = Sounds.Play(lv.Loss);
         if (autoPlay) _ = AutoNextAsync(r);
+        _ = NextCountdownAsync(r);
     }
 
     private async Task AutoNextAsync(RoundResult r)

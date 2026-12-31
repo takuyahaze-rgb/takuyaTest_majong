@@ -19,6 +19,23 @@
         <a class="admin-nav" href="admin/links">🔗 URL管理画面(発行した URL の一覧・無効にする・メモ)</a>
     </header>
     <p class="sub">上から順に設定を選び、いちばん下で URL を発行して送ってください。遊ぶ人はこれらの設定を変えられません。</p>
+    @if (cameFrom is { } from)
+    {
+        @* クレジットの「管理者画面へ」で来たとき、飛ぶ前の URL を見せる(その URL を無効にしやすいように) *@
+        <section class="came-from">
+            <div class="came-from-head"><b>クレジットから来ました</b><span>@from.At.ToLocalTime().ToString("yyyy/MM/dd HH:mm")</span></div>
+            <div class="came-from-url">@from.Url</div>
+            @if (from.LinkId is { } id)
+            {
+                <p>発行した URL です@(Memos.Get(id) is { Length: > 0 } m ? $"(メモ: {m})" : "")。<a href="admin/links">URL管理画面で見る(いちばん上に出します。無効にするのもそこから)</a></p>
+            }
+            else
+            {
+                <p>発行した URL(?t= の付いた URL)ではありません。</p>
+            }
+            <button class="link" @onclick="ForgetCameFromAsync">この表示を消す</button>
+        </section>
+    }
 
     @{
         string settingsUrl = GameModes.ShareUrl(Nav.BaseUri, modes, cpuLevels, table, autoLevel, Seed, confessed, hearts, voice, heroineVoices, yakuVoice, bgms, loveBgms, unlockedHeroines, allowedStamps, textStamps, allowedIcons);
@@ -280,7 +297,7 @@
         }
         <div class="url-row">
             <input placeholder="メモ(例: 田中さんに LINE で)" maxlength="100" @bind="memo" @bind:event="oninput" />
-            <button class="primary" disabled="@(busy || !Repo.HasToken)" @onclick="() => IssueAsync(settingsUrl)">@(busy ? "発行中…" : "発行する")</button>
+            <button class="primary" disabled="@(busy || !Repo.HasToken)" @onclick="() => IssueAsync(settingsUrl)">@if (busy) { <span class="spinner"></span><text>発行中…</text> } else { <text>発行する</text> }</button>
         </div>
         @if (issueError is not null)
         {
@@ -298,7 +315,7 @@
             {
                 @* 発行したあとに設定(告白済みなど)を変えた。発行した URL には入っていないので、気づけるようにする *@
                 <p class="lobby-error">発行したあとに設定を変えました。変えた設定は、上の URL にはまだ入っていません(このままだと、この URL を開いても変わりません)。</p>
-                <button class="primary" disabled="@(busy || !Repo.HasToken)" @onclick="() => ApplyToIssuedAsync(settingsUrl)">@(busy ? "反映中…" : "今の設定をこの URL に反映する")</button>
+                <button class="primary" disabled="@(busy || !Repo.HasToken)" @onclick="() => ApplyToIssuedAsync(settingsUrl)">@if (busy) { <span class="spinner"></span><text>反映中…</text> } else { <text>今の設定をこの URL に反映する</text> }</button>
             }
             else if (applied)
             {
@@ -582,6 +599,16 @@ TableStyle t)
         await Memos.LoadAsync();
         await LoadBgmOnAsync();
         await LoadVoiceOnAsync();
+        cameFrom = AdminReferrer.Parse(await Storage.GetAsync(AdminReferrer.StorageKey));
+    }
+
+    private AdminReferrer? cameFrom;   // クレジットの「管理者画面へ」で来たときの、飛ぶ前の URL
+
+    /// <summary>「クレジットから来ました」の表示を消す(覚えていた URL も忘れる)。</summary>
+    private async Task ForgetCameFromAsync()
+    {
+        await Storage.RemoveAsync(AdminReferrer.StorageKey);
+        cameFrom = null;
     }
 
     private string memo = "";          // 発行する URL のメモ(誰に送るか)
