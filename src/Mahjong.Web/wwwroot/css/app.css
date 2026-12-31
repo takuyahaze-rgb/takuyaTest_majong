@@ -1999,7 +1999,7 @@ button.heroine-gear.on { background: var(--accent); color: #3a2600; }
     z-index: 1;
 }
 
-/* キャラクター選択画面の並び: グリッドにして、ずんだもん(ゲスト)を一番上の右に置く。
+/* キャラクター選択画面の並び: グリッドにして、ずんだもん(ゲスト)を必ず一番上の左に置く。
    列の数は 1 枚 140px で数えて入るだけ(スマホの縦向きなら前と同じく 1 行に 2 人)。人数より多い列ができないよう、
    1 枚の最小の幅を「並びの幅 ÷ 人数」以上にし、並びの幅も人数分(--n × 180px)までにする */
 .heroine-pick {
@@ -2011,7 +2011,7 @@ button.heroine-gear.on { background: var(--accent); color: #3a2600; }
     margin-right: auto;
 }
 .heroine-pick button.heroine-card { max-width: none; min-width: 0; }
-.heroine-pick button.heroine-card.guest-top-right { grid-row: 1; grid-column: -2 / -1; }
+.heroine-pick button.heroine-card.guest-top-left { grid-row: 1; grid-column: 1; }
 
 /* おでかけモードの対局中、左の女の子の顔は押すと選んだときのセリフが流れる */
 .heroine-panel img.heroine-voice { cursor: pointer; pointer-events: auto; transition: transform 0.12s; }

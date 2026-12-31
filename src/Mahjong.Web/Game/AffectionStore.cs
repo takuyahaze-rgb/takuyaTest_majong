@@ -41,6 +41,7 @@ public sealed class AffectionStore(IKeyValueStorage storage)
 {
     private const string KeyPrefix = "mahjong.affection.";
     private const string ConfessedPrefix = "mahjong.confessed.";
+    private const string IconGiftPrefix = "mahjong.icongift.";   // 「アイコンを手に入れた!」を知らせた子("1")
     private const string SelectedKey = "mahjong.heroine.selected";
     private const string OwnerHeroinesKey = "mahjong.heroines.owner";
 
@@ -61,6 +62,7 @@ public sealed class AffectionStore(IKeyValueStorage storage)
                 ? Math.Clamp(n, 0, Heroine.MaxHearts)
                 : 0;
             if (await storage.GetAsync(ConfessedPrefix + h.Id) == "1") _confessed.Add(h.Id);
+            if (await storage.GetAsync(IconGiftPrefix + h.Id) == "1") _iconGifted.Add(h.Id);
         }
         SelectedId = HeroineCatalog.Find(await storage.GetAsync(SelectedKey))?.Id;
         HeroineOverride = ParseIds(await storage.GetAsync(OwnerHeroinesKey));
@@ -123,6 +125,24 @@ public sealed class AffectionStore(IKeyValueStorage storage)
     /// 告白済みか。この端末で告白された子と、管理者が URL の設定(confessed=…)で告白済みにした子。
     /// </summary>
     public bool IsConfessed(string heroineId) => _confessed.Contains(heroineId) || _granted.Contains(heroineId);
+
+    /// <summary>
+    /// キャラクタースタンプと挿絵(アルバム)を開放しているか。告白されたか、ハートが最大(★5)なら開放する
+    /// (管理者がハートを一気に 5 にしたときも、告白の場面を待たずに使える)。
+    /// </summary>
+    public bool HasRewards(string heroineId) => IsConfessed(heroineId) || GetHearts(heroineId) >= Heroine.MaxHearts;
+
+    private readonly HashSet<string> _iconGifted = new();
+
+    /// <summary>その子の「アイコンを手に入れた!」をもう知らせたか。</summary>
+    public bool IsIconGifted(string heroineId) => _iconGifted.Contains(heroineId);
+
+    /// <summary>その子の「アイコンを手に入れた!」を知らせたことを覚えておく(次からは知らせない)。</summary>
+    public async Task MarkIconGiftedAsync(string heroineId)
+    {
+        if (!_iconGifted.Add(heroineId)) return;
+        await storage.SetAsync(IconGiftPrefix + heroineId, "1");
+    }
 
     /// <summary>この端末で告白されたか(管理者画面の「この端末の好感度」に出す)。</summary>
     public bool IsConfessedOnDevice(string heroineId) => _confessed.Contains(heroineId);

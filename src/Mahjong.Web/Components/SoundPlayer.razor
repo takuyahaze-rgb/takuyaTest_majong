@@ -10,7 +10,7 @@
     @for (int i = 0; i < PoolSize; i++)
     {
         int k = i;   // ラムダ式で使うため写しておく
-        <audio @ref="elements[k]" src="@sources[k]" preload="auto" playsinline @onended="() => OnEnded(k)"></audio>
+        <audio @ref="elements[k]" src="@sources[k]" preload="auto" playsinline @onended="() => OnEnded(k)" @onpause="() => OnPooledPaused(k)"></audio>
     }
     @* BGM 用(場面ごとの曲を別の部品に入れて、場面が戻ったら続きから流す。曲の最後まで流れたら最初に戻る。無音のあいだは繰り返さない) *@
     @for (int i = 0; i < BgmSlots; i++)
@@ -57,6 +57,7 @@
     private void OnPlayRequested(SoundRequest request) => _ = InvokeAsync(() =>
     {
         var (i, ticket) = pool.Take();
+        poolLoading[i] = true;   // src を書き換えて読み込み直す間に届く pause は、離れたのではない(鳴らし始めるまで)
         sources[i] = request.Src;
         current[i] = (request, ticket);
         pending.Add((i, ticket));
@@ -91,8 +92,9 @@
     /// <summary>部品で音を鳴らす。鳴らせなかったら、部品を空きに戻す。</summary>
     private async Task PlayPooledAsync(int i, long ticket)
     {
-        if (!pool.IsCurrent(i, ticket)) return;   // 鳴らす前に止めた
+        if (!pool.IsCurrent(i, ticket)) { poolLoading[i] = false; return; }   // 鳴らす前に止めた
         bool ok = await PlayAsync(elements[i], reload: true);
+        poolLoading[i] = false;
         if (ok) pool.Started(i, ticket);
         else if (pool.Release(i, ticket))
         {
@@ -120,9 +122,9 @@
     /// <summary>BGM の部品を流す(reload なら最初から、そうでなければ止めたところから)。</summary>
     private async Task PlayBgmAsync(int slot, bool reload)
     {
-        if (reload) ownBgmPauseAt = DateTime.UtcNow;   // 読み込み直すと pause が届くことがある
         if (reload) await CallAsync("Reflect.set", bgmElements[slot], "volume", BgmVolume);
         bool ok = await PlayAsync(bgmElements[slot], reload);
+        if (bgmLoadingSlot == slot) bgmLoadingSlot = null;
         // その間にほかの曲に変えた・止めたときは、流れているかを変えない
         if (deck.Active == slot && Bus.Bgm == deck.SourceOf(slot)) bgmPlaying = ok;
     }
@@ -131,7 +133,7 @@
     {
         bgmPlaying = false;
         bgmPendingSlot = null;
-        ownBgmPauseAt = DateTime.UtcNow;
+
         // 前の曲は止める(部品に残しておき、同じ曲に戻ったら続きから流す)
         if (deck.Active is { } previous) _ = CallAsync("HTMLMediaElement.prototype.pause.call", bgmElements[previous]);
         if (src is null)
@@ -143,6 +145,7 @@
         if (load)
         {
             bgmPendingSlot = slot;
+            bgmLoadingSlot = slot;   // src を書き換えて読み込み直す間に届く pause は、離れたのではない
             StateHasChanged();   // src を書き換えてから(OnAfterRender で)最初から流す
         }
         else
@@ -196,7 +199,7 @@
             var audioProto = await JS.InvokeAsync<IJSObjectReference>("Object.getPrototypeOf", bgmElements[0]);   // HTMLAudioElement.prototype
             var mediaProto = await JS.InvokeAsync<IJSObjectReference>("Object.getPrototypeOf", audioProto);       // HTMLMediaElement.prototype
             var pause = await JS.InvokeAsync<IJSObjectReference>("Object.getOwnPropertyDescriptor", mediaProto, "pause");
-            foreach (var el in bgmElements)
+            foreach (var el in bgmElements.Concat(elements))   // BGM と、声・効果音の部品
             {
                 await JS.InvokeVoidAsync("Object.defineProperty", el, "handleEvent", pause);
                 await JS.InvokeVoidAsync("document.addEventListener", "visibilitychange", el);
@@ -207,17 +210,46 @@
         catch (InvalidOperationException) { }
     }
 
-    private DateTime ownBgmPauseAt = DateTime.MinValue;   // C# が BGM の部品を止めた・読み込み直した時刻(そのときの pause は離れたのではない)
+    private int? bgmLoadingSlot;   // src を書き換えて読み込み直している BGM の部品(流し始めるまで)
+    private readonly bool[] poolLoading = new bool[PoolSize];   // src を書き換えて読み込み直している声・効果音の部品(鳴らし始めるまで)
 
     /// <summary>
-    /// BGM の部品が止まった。C# が止めた(場面の切り替え・読み込み直し)のでなければ、ページから離れて止まったので知らせる。
+    /// BGM の部品が止まった。C# が止めた(場面の切り替え・読み込み直し)のでなく、いまも止まったままなら、ページから離れて止まったので知らせる。
     /// (スマホではページに戻ってから届くことがあるので、届いた時点のフォーカスでは決めない)
     /// </summary>
-    private void OnBgmPaused(int slot)
+    private async Task OnBgmPaused(int slot)
     {
         // ほかの部品(曲の入っていない部品で鳴らした無音が鳴り終わったときなど)の pause は数えない
-        if (slot != deck.Active || !bgmPlaying || DateTime.UtcNow - ownBgmPauseAt < TimeSpan.FromSeconds(2)) return;
+        if (slot != deck.Active || !bgmPlaying || bgmLoadingSlot == slot) return;
+        if (!await StoppedByBrowserAsync(bgmElements[slot]) || slot != deck.Active || !bgmPlaying) return;
         bgmPlaying = false;
+        Bus.OnLeftPage();
+    }
+
+    /// <summary>その部品が、いま止まっていて、最後まで鳴り終わったのでもないか(読み込み直しのあと、もう鳴り出していれば false)。</summary>
+    private async Task<bool> StoppedByBrowserAsync(ElementReference element)
+    {
+        try
+        {
+            return await JS.InvokeAsync<bool>("Reflect.get", element, "paused")
+                && !await JS.InvokeAsync<bool>("Reflect.get", element, "ended");
+        }
+        catch (JSException) { return false; }
+        catch (InvalidOperationException) { return false; }
+    }
+
+
+    /// <summary>
+    /// 声・効果音の部品が止まった。鳴り終わった(ended。続けて OnEnded が来る)のでも C# が止めたのでもなければ、
+    /// ページから離れてブラウザが止めたので、その部品を空きに戻して知らせる(戻ってきても途中から鳴り出さないように)。
+    /// </summary>
+    private async Task OnPooledPaused(int i)
+    {
+        if (current[i] is not { } c || poolLoading[i]) return;
+        if (!await StoppedByBrowserAsync(elements[i]) || poolLoading[i]) return;
+        if (current[i] is not { } now || now.Ticket != c.Ticket || !pool.Release(i, c.Ticket)) return;
+        current[i] = null;
+        Reset(i);
         Bus.OnLeftPage();
     }
 

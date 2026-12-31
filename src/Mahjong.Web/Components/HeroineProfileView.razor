@@ -1,6 +1,8 @@
 @* ヒロインモードのキャラクター紹介画面。開くと自己紹介の音声が流れる。
    「この子と打つ!」で攻略する子に選ぶ(選んだときのセリフは呼び出し側で流す)。 *@
 @using Mahjong.Web.Game
+@inject SoundBus Sounds
+@implements IDisposable
 
 <div class="overlay profile-overlay" @onclick="OnClose">
     <div class="dialog heroine-profile" style="--heroine-color:@Heroine.Color" @onclick:stopPropagation="true">
@@ -19,10 +21,7 @@
             <span>「@Heroine.SelfIntro」</span>
             <span class="replay">🔊</span>
         </button>
-        @if (SoundOn)
-        {
-            <audio @key="playCount" src="@(Voice?.Intro ?? Heroine.IntroVoice)" autoplay></audio>
-        }
+
 
         <table class="profile-table">
             @if (Heroine.Age is not null)
@@ -74,7 +73,32 @@
 
     [Parameter] public EventCallback OnClose { get; set; }
 
-    private int playCount;   // 変えると <audio> が作り直されて、もう一度再生される
+    private long? introId;   // 流している自己紹介の声(音の部品 SoundBus で流す。ページから離れたらブラウザが止める)
 
-    private void Replay() => playCount++;
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (firstRender) PlayIntro();
+    }
+
+    protected override void OnParametersSet()
+    {
+        if (!SoundOn) StopIntro();   // 音を OFF にしたら止める
+    }
+
+    /// <summary>自己紹介の声を最初から流す(CV OFF なら流さない)。</summary>
+    private void PlayIntro()
+    {
+        StopIntro();
+        if (SoundOn) introId = Sounds.Play(Voice?.Intro ?? Heroine.IntroVoice);
+    }
+
+    private void StopIntro()
+    {
+        if (introId is { } id) Sounds.Stop(id);
+        introId = null;
+    }
+
+    private void Replay() => PlayIntro();
+
+    public void Dispose() => StopIntro();   // 閉じたら止める
 }

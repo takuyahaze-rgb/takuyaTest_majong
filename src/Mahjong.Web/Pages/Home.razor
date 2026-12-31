@@ -101,15 +101,15 @@
         @if (mode == GameMode.Heroine)
         {
             <p class="pick-title">一緒におでかけに行く子を選んでください <small>(タップで紹介)</small>
-                <button class="sound-toggle" @onclick="() => Play.SoundOn = !Play.SoundOn">@(Play.SoundOn ? "🔊 音 ON" : "🔇 音 OFF")</button>
+                <button class="sound-toggle" title="キャラクターの声(CV)と効果音を流す・止める" @onclick="() => Play.SoundOn = !Play.SoundOn">@(Play.SoundOn ? "🔊 CV ON" : "🔇 CV OFF")</button>
                 @BgmButton("sound-toggle", icon: true, BgmScene.HeroineHome)
                 <button class="sound-toggle" @onclick="() => albumOpen = true">📖 アルバム</button>
             </p>
-            @* ずんだもん(ゲスト)は、ほかの子がいるときは一番上の右に置く(並びの幅が変わっても右上になるよう、CSS のグリッドで置く) *@
+            @* ずんだもん(ゲスト)は、ほかの子がいるときは必ず一番上の左に置く(CSS のグリッドで 1 行目の 1 列目に置く) *@
             <div class="heroine-pick" style="--n:@heroines.Count">
                 @foreach (var h in heroines)
                 {
-                    <button class="heroine-card @(heroine?.Id == h.Id ? "on" : "") @(h.IsGuest && heroines.Count > 1 ? "guest-top-right" : "")" style="--heroine-color:@h.Color" @onclick="() => OpenProfile(h)">
+                    <button class="heroine-card @(heroine?.Id == h.Id ? "on" : "") @(h.IsGuest && heroines.Count > 1 ? "guest-top-left" : "")" style="--heroine-color:@h.Color" @onclick="() => OpenProfile(h)">
                         @if (Affection.IsConfessed(h.Id)) { <span class="confessed-badge" title="@(h.BondName)済み">💌</span> }
                         <img src="@h.Image" alt="" draggable="false" />
                         <span class="name">@h.Name</span>
@@ -124,7 +124,7 @@
                 <div class="heroine-detail" style="--heroine-color:@heroine.Color">
                     <div class="catch">「@(justSelected ? heroine.SelectLine : heroine.Catchphrase)」</div>
                     <div>好きな役: @heroine.FavoriteYaku</div>
-                    @if (Affection.IsConfessed(heroine.Id))
+                    @if (Affection.HasRewards(heroine.Id))
                     {
                         <button class="album-btn" @onclick="() => albumOpen = true">💌 アルバムを見る</button>
                     }
@@ -178,14 +178,10 @@
                             Confessed="Affection.IsConfessed(profileHeroine.Id)" IsSelected="@(heroine?.Id == profileHeroine.Id)"
                             SoundOn="Play.SoundOn" Voice="VoiceOf(profileHeroine)" OnSelect="() => SelectHeroine(profileHeroine)" OnClose="() => profileHeroine = null" />
     }
-    @if (justSelected && heroine is not null && Play.SoundOn)
-    {
-        @* 選んだときのセリフ(選び直すたびに最初から流す) *@
-        <audio @key="selectCount" src="@(VoiceOf(heroine)?.Select ?? heroine.SelectVoice)" autoplay></audio>
-    }
+
     @if (albumOpen)
     {
-        <AlbumView Heroines="heroines" Initial="heroine" IsUnlocked="h => Affection.IsConfessed(h.Id)" OnClose="() => albumOpen = false" OnReplay="ReplayConfession" />
+        <AlbumView Heroines="heroines" Initial="heroine" IsUnlocked="h => Affection.HasRewards(h.Id)" OnClose="() => albumOpen = false" OnReplay="ReplayConfession" />
     }
     @if (confessing is not null)
     {
@@ -294,7 +290,7 @@ else
                         {
                             <div class="detail-section">音・画面</div>
                             <div class="detail-row">
-                                <span class="detail-label">効果音<small>掛け声・牌の音</small></span>
+                                <span class="detail-label">CV<small>キャラの声・掛け声・牌の音</small></span>
                                 <div class="seg">
                                     <button class="toggle @(Play.SoundOn ? "on" : "")" @onclick="() => Play.SoundOn = true">ON</button>
                                     <button class="toggle @(!Play.SoundOn ? "on" : "")" @onclick="() => Play.SoundOn = false">OFF</button>
@@ -749,9 +745,9 @@ else
                             <div class="line">@heroine.Name「@heroine.Reaction(hearts)」</div>
                         </div>
                     </div>
-                    @if (heartGained && hearts == 1 && OwnerIcons.Find(heroine.Id) is { } gotIcon)
+                    @if (iconGiftFor == heroine.Id && OwnerIcons.Find(heroine.Id) is { } gotIcon)
                     {
-                        @* 好感度が 1 になったら、その子のアイコンが手に入る(詳細設定の「アイコン」で選べる) *@
+                        @* 好感度が 1 以上になったら、その子のアイコンが手に入る(詳細設定の「アイコン」で選べる。知らせるのは 1 回だけ) *@
                         <p class="icon-gift" style="--heroine-color:@heroine.Color"><img src="@gotIcon.Icon" alt="" draggable="false" />🎁 @(heroine.Name)のアイコンを手に入れた!<small>詳細設定の「アイコン」で選べます</small></p>
                     }
                     @if (pendingConfession)
@@ -908,12 +904,12 @@ else
     private DateTime localStampUntil;   // 自分のスタンプを出しておく時刻(過ぎたら出さない。次の対局の画面で前のスタンプが浮かび直さないように)
     private DateTime stampReadyAt;                // 次にスタンプを出せる時刻(連打で画面を埋めないように)
     /// <summary>
-    /// この端末で使えるキャラクタースタンプ(初期設定のとき)。管理者は全部、ほかの人はおでかけモードで手に入れたもの(告白された子のスタンプ)だけ。
+    /// この端末で使えるキャラクタースタンプ(初期設定のとき)。管理者は全部、ほかの人はおでかけモードで手に入れたもの(告白された子・好感度が★5 の子のスタンプ)だけ。
     /// 管理者が詳細設定で選んだときは、そちらが代わりになる。
     /// </summary>
     private IReadOnlySet<string> MyStamps => OwnerActive
         ? Stamps.CharacterStamps.Select(s => s.Id).ToHashSet()
-        : HeroineCatalog.RewardStamps(Affection.IsConfessed);
+        : HeroineCatalog.RewardStamps(Affection.HasRewards);
     private bool textStampsByUrl = true;          // この URL で吹き出しのスタンプ(文字のスタンプ)を使えるか(URL の tstamp=0 で使えない)
 
     /// <summary>
@@ -1583,13 +1579,19 @@ else
     /// <summary>その ID の女の子(解放されていなければ null)。</summary>
     private Heroine? Unlocked(string? id) => heroines.FirstOrDefault(h => h.Id == id);
 
-    private long? heroineVoiceId;   // 対局中に顔を押して流している、選んだときのセリフ(続けて押したら止めて流し直す)
+    private long? heroineVoiceId;   // 流している、選んだときのセリフ(選んだとき・対局中に顔を押したとき。続けて押したら止めて流し直す)
 
-    /// <summary>対局中の左の女の子の顔を押した: 選んだときのセリフを流す(音 OFF なら流さない)。</summary>
+    private void StopHeroineVoice()
+    {
+        if (heroineVoiceId is { } id) Sounds.Stop(id);
+        heroineVoiceId = null;
+    }
+
+    /// <summary>対局中の左の女の子の顔を押した: 選んだときのセリフを流す(CV OFF なら流さない)。</summary>
     private void PlayHeroineSelectVoice()
     {
         if (heroine is null || !Play.SoundOn) return;
-        if (heroineVoiceId is { } previous) Sounds.Stop(previous);
+        StopHeroineVoice();
         heroineVoiceId = Sounds.Play(VoiceOf(heroine)?.Select ?? heroine.SelectVoice);
     }
 
@@ -1740,12 +1742,12 @@ else
 
     private Heroine? profileHeroine;   // 紹介画面を開いている女の子
     private bool justSelected;         // 紹介画面で選んだ直後か(選んだときのセリフを出す)
-    private int selectCount;           // 選ぶたびに増やして、セリフの音声を最初から流す
 
     private void OpenProfile(Heroine h)
     {
         profileHeroine = h;
-        justSelected = false;   // 選んだときのセリフが紹介の音声と重ならないよう止める
+        justSelected = false;
+        StopHeroineVoice();   // 選んだときのセリフが紹介の音声と重ならないよう止める
     }
 
     private void SelectHeroine(Heroine h)
@@ -1753,8 +1755,10 @@ else
         heroine = h;
         profileHeroine = null;
         justSelected = true;
-        selectCount++;
         _ = Affection.SelectAsync(h.Id);
+        // 選んだときのセリフ(選び直すたびに最初から流す。音の部品(SoundBus)で流し、ページから離れたらブラウザが止める)
+        StopHeroineVoice();
+        if (Play.SoundOn) heroineVoiceId = Sounds.Play(VoiceOf(h)?.Select ?? h.SelectVoice);
     }
 
     /// <summary>ヒロインモードで自分が和了したら、局ごとに 1 回だけハートを増やす。</summary>
@@ -1765,6 +1769,7 @@ else
         heartCheckedFor = r;
         heartGained = false;
         pendingConfession = false;
+        iconGiftFor = null;
         if (AffectionStore.IsHumanWin(r)) _ = GainHeartAsync(heroine);
     }
 
@@ -1774,9 +1779,17 @@ else
         if (heartGained) rewardPicture = HeroinePictures.Pick(HeroinePictures.RewardsFor(h.Id), rewardPicture);   // 前と同じ絵は続けない
         // ハートが 5 個になったら(まだなら)告白される
         pendingConfession = Affection.ShouldConfess(h.Id);
+        // 好感度が 1 以上でまだ知らせていなければ、アイコンを手に入れたことを知らせる
+        // (前はちょうど 1 になったときだけだったので、ハートを一気に増やすと知らせが出なかった)
+        if (Affection.GetHearts(h.Id) >= 1 && !Affection.IsIconGifted(h.Id) && OwnerIcons.Find(h.Id) is not null)
+        {
+            iconGiftFor = h.Id;
+            await Affection.MarkIconGiftedAsync(h.Id);
+        }
         await InvokeAsync(StateHasChanged);
     }
 
+    private string? iconGiftFor;   // この局の結果で「アイコンを手に入れた!」を知らせる子
     private long? reactionVoiceId;   // ハートの一言の声(結果を閉じたら止める。告白のセリフ・次の局の声と重ならないように)
 
     /// <summary>局の結果で「次へ」が押されないとき、自動で進むまでの秒数。</summary>
@@ -2223,13 +2236,16 @@ else
     }
 
     /// <summary>
-    /// ページから離れた(ほかのタブ・アプリに移った)ので、BGM を OFF にする(BGM のボタンも OFF になる。戻ったら BGM のボタンで流し直せる)。
-    /// 離れただけなので、この端末に「OFF」は覚えない(開き直せば今までどおり流れる)。
+    /// ページから離れた(ほかのタブ・アプリに移った)ので、BGM と CV(キャラクターの声・効果音)を OFF にする
+    /// (ボタンも OFF になる。鳴っていた声はブラウザが止めている。戻ったらボタンで流し直せる)。
+    /// 離れただけなので、この端末に BGM の「OFF」は覚えない(開き直せば今までどおり流れる)。
     /// </summary>
     private void OnLeftPage() => _ = InvokeAsync(() =>
     {
-        if (!bgmOn) return;
+        if (!bgmOn && !Play.SoundOn) return;
         bgmOn = false;
+        Play.SoundOn = false;
+        StopHeroineVoice();
         StateHasChanged();
     });
 
