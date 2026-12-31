@@ -1438,6 +1438,19 @@ details.admin-help li { margin: 3px 0; }
 .detail-row { display: grid; grid-template-columns: 28cqh 1fr; align-items: center; gap: 1cqh 1.6cqh; }
 .detail-row > .detail-choices { grid-column: 2; }   /* 選ぶもの(アイコン・声・スタンプ・強さ)は、ボタンの下の段に並べる */
 .detail-section { font-size: 2.2cqh; font-weight: bold; color: var(--accent); letter-spacing: 0.1em; margin-top: 0.6cqh; padding-bottom: 0.5cqh; border-bottom: 0.15cqh solid rgba(255, 210, 90, 0.35); }
+/* 管理者の設定: 行の下に、自分の画面と参加者の画面に出るもの(実行する前に見て選べるように) */
+.detail-panel .owner-preview { grid-column: 2; display: flex; flex-wrap: wrap; gap: 0.6cqh 2.4cqh; font-size: 2.1cqh; color: rgba(255, 255, 255, 0.88); padding: 0.6cqh 1.2cqh; background: rgba(255, 255, 255, 0.07); border-radius: 0.8cqh; }
+.detail-panel .owner-preview .pv { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 0.6cqh; }
+.detail-panel .owner-preview b { color: #7fe9ff; margin-right: 0.4cqh; }
+.detail-panel .owner-preview small { font-size: 1.8cqh; opacity: 0.8; }
+.detail-panel .pv-stamp { height: 4.6cqh; width: auto; border-radius: 0.5cqh; background: #fff; }
+.detail-panel .pv-icon { width: 4.2cqh; height: 4.2cqh; border-radius: 50%; }
+/* 管理者の設定の「元に戻す」「実行」(選んだものは実行するまで反映しない)。スクロールしても欄の下に見えるようにする */
+.detail-panel .owner-apply { position: sticky; bottom: 0; display: flex; align-items: center; gap: 1.2cqh; padding: 1.2cqh 0 0.4cqh; border-top: 0.2cqh solid rgba(255, 210, 90, 0.45); background: rgba(0, 0, 0, 0.96); }
+.detail-panel .owner-apply-note { flex: 1; font-size: 2.2cqh; opacity: 0.85; }
+.detail-panel .owner-apply.pending .owner-apply-note { color: var(--accent); opacity: 1; font-weight: bold; }
+.detail-panel button.owner-run { font-size: 2.8cqh; padding: 1cqh 4.5cqh; }
+.detail-panel .owner-apply button:disabled { opacity: 0.4; cursor: default; }
 .detail-label { min-width: 20cqh; display: flex; flex-direction: column; }
 .detail-label small { font-size: 1.9cqh; opacity: 0.7; }
 .detail-panel button.toggle { font-size: 2.5cqh; padding: 0.8cqh 2cqh; background: rgba(255, 255, 255, 0.1); color: var(--text); border: 0.15cqh solid rgba(255, 255, 255, 0.3); border-radius: 1cqh; justify-content: center; }

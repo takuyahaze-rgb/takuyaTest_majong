@@ -180,6 +180,48 @@ public class OwnerStyleTests
     }
 }
 
+/// <summary>管理者の設定(実行する前のもの)が、自分の画面と参加者の画面に何を出すか。</summary>
+public class OwnerPreviewTests
+{
+    [Fact]
+    public void スタンプとアイコンは_初期設定はURLのまま_みんなにもは両方_自分のみは参加者になし()
+    {
+        var url = new[] { "zundamon_1" };
+        var style = OwnerStyle.None with { Stamps = ["rena_1", "zundamon_2"] };
+        Assert.Equal(("zundamon_1", "zundamon_1"), Pair(OwnerPreview.CharacterStamps(style, url)));
+        Assert.Equal(("zundamon_2,rena_1", "zundamon_2,rena_1"), Pair(OwnerPreview.CharacterStamps(style with { StampScope = OwnerScope.Everyone }, url)));
+        Assert.Equal(("zundamon_2,rena_1", ""), Pair(OwnerPreview.CharacterStamps(style with { StampScope = OwnerScope.OnlyMe }, url)));
+        Assert.Equal(("zundamon", ""), Pair(OwnerPreview.Icons(OwnerStyle.None with { IconScope = OwnerScope.OnlyMe }, ["zundamon"])));
+        Assert.Equal((false, false), OwnerPreview.TextStamps(OwnerStyle.None, byUrl: false));
+        Assert.Equal((true, false), OwnerPreview.TextStamps(OwnerStyle.None with { TextStampScope = OwnerScope.OnlyMe }, byUrl: true));
+    }
+
+    [Fact]
+    public void 声は_みんなにもなら参加者もその声_それ以外は参加者の声を変えない()
+    {
+        var usual = VoiceSettings.Default;
+        var style = OwnerStyle.None with { Voice = "standard" };
+        Assert.Equal((usual, null), OwnerPreview.Voice(style, usual));
+        Assert.Equal((VoiceSettings.Standard, VoiceSettings.Standard), OwnerPreview.Voice(style with { VoiceScope = OwnerScope.Everyone }, usual));
+        Assert.Equal((VoiceSettings.Standard, null), OwnerPreview.Voice(style with { VoiceScope = OwnerScope.OnlyMe }, usual));
+    }
+
+    [Fact]
+    public void オートは全員同じ_実行していない変更は保存する形で比べる()
+    {
+        var usual = Mahjong.AI.AiLevel.Strongest;
+        Assert.Equal((true, usual), OwnerPreview.Auto(OwnerStyle.None, usual));
+        Assert.Equal((true, Mahjong.AI.AiLevel.Random), OwnerPreview.Auto(OwnerStyle.None with { Auto = OwnerAuto.Show, AutoLevel = Mahjong.AI.AiLevel.Random }, usual));
+        Assert.False(OwnerPreview.Auto(OwnerStyle.None with { Auto = OwnerAuto.Hide }, usual).Shown);
+        var now = OwnerStyle.None with { Stamps = ["rena_1"] };
+        Assert.False(OwnerPreview.HasChanges(null, now));
+        Assert.False(OwnerPreview.HasChanges(now with { Stamps = ["rena_1"] }, now));   // 中身が同じなら変更なし
+        Assert.True(OwnerPreview.HasChanges(now with { Auto = OwnerAuto.Hide }, now));
+    }
+
+    private static (string, string) Pair((IReadOnlyList<string> Mine, IReadOnlyList<string> Others) p) => (string.Join(",", p.Mine), string.Join(",", p.Others));
+}
+
 /// <summary>管理者の合言葉の欄を開く、見えない入口(クレジットの見出し・ドラの枠のいちばん右の牌を、すばやく 7 回タップ)。</summary>
 public class SecretTapsTests
 {

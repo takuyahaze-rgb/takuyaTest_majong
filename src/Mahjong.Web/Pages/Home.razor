@@ -309,12 +309,15 @@ else
                     }
                     @if (OwnerActive && detailPage == 1)
                     {
-                        @* 管理者だけ(合言葉を確かめた人)。項目ごとに「初期設定(管理者画面の設定)・みんなにも・自分のみ」を選ぶ *@
-                        var os = Battle.OwnerStyle;
+                        @* 管理者だけ(合言葉を確かめた人)。項目ごとに「初期設定(管理者画面の設定)・みんなにも・自分のみ」を選ぶ。
+                           選んだだけでは変わらず、下の「実行」を押すと反映する。行の下に、自分の画面と参加者の画面に出るものを見せる *@
+                        var os = OwnerDraft;
                         <div class="detail-section">管理者の設定</div>
                         <div class="detail-row owner-row">
                             <span class="detail-label">吹き出しのスタンプ<small>よろしく！など</small></span>
                             @ScopeButtons(os.TextStampScope, s => os with { TextStampScope = s })
+                            @{ var tp = OwnerPreview.TextStamps(os, textStampsByUrl); }
+                            @PreviewLine(@<text>@(tp.Mine ? "使える" : "使えない")</text>, @<text>@(tp.Others ? "使える" : "使えない")</text>)
                         </div>
                         <div class="detail-row owner-row">
                             <span class="detail-label">キャラクタースタンプ<small>タップで選ぶ</small></span>
@@ -325,18 +328,20 @@ else
                                     @foreach (var s in Stamps.CharacterStamps)
                                     {
                                         var ss = s;
-                                        <button class="toggle owner-stamp @(os.Unlocks(ss.Id, allowedStamps) ? "on" : "")" title="@ss.Text" @onclick="() => Battle.SetOwnerStyleAsync(os.ToggleStamp(ss.Id, allowedStamps))"><img src="@ss.Image" alt="@ss.Text" draggable="false" /></button>
+                                        <button class="toggle owner-stamp @(os.Unlocks(ss.Id, allowedStamps) ? "on" : "")" title="@ss.Text" @onclick="() => SetOwnerDraft(os.ToggleStamp(ss.Id, allowedStamps))"><img src="@ss.Image" alt="@ss.Text" draggable="false" /></button>
                                     }
                                 </div>
                             }
+                            @{ var cp = OwnerPreview.CharacterStamps(os, allowedStamps); }
+                            @PreviewLine(PreviewStamps(cp.Mine), PreviewStamps(cp.Others))
                         </div>
                         @* オート: 部屋の全員に同じものを効かせる(自分だけはない)。無くすと、オート中の人もやめてボタンが消える。出してもオートは始めない *@
                         <div class="detail-row owner-row">
                             <span class="detail-label">オート<small>みんな同じ</small></span>
                             <div class="detail-share seg">
-                                <button class="toggle @(os.Auto == OwnerAuto.Default ? "on" : "")" title="管理者画面で決めた URL の設定のまま" @onclick="() => Battle.SetOwnerStyleAsync(os.WithAuto(OwnerAuto.Default, autoLevel))">初期設定</button>
-                                <button class="toggle @(os.Auto == OwnerAuto.Show ? "on" : "")" title="オートのボタンを出す(強さを選べる)" @onclick="() => Battle.SetOwnerStyleAsync(os.WithAuto(OwnerAuto.Show, autoLevel))">@(mode == GameMode.Battle ? "みんなに出す" : "出す")</button>
-                                <button class="toggle @(os.Auto == OwnerAuto.Hide ? "on" : "")" title="オートをやめさせて、ボタンを消す" @onclick="() => Battle.SetOwnerStyleAsync(os.WithAuto(OwnerAuto.Hide, autoLevel))">無くす</button>
+                                <button class="toggle @(os.Auto == OwnerAuto.Default ? "on" : "")" title="管理者画面で決めた URL の設定のまま" @onclick="() => SetOwnerDraft(os.WithAuto(OwnerAuto.Default, autoLevel))">初期設定</button>
+                                <button class="toggle @(os.Auto == OwnerAuto.Show ? "on" : "")" title="オートのボタンを出す(強さを選べる)" @onclick="() => SetOwnerDraft(os.WithAuto(OwnerAuto.Show, autoLevel))">@(mode == GameMode.Battle ? "みんなに出す" : "出す")</button>
+                                <button class="toggle @(os.Auto == OwnerAuto.Hide ? "on" : "")" title="オートをやめさせて、ボタンを消す" @onclick="() => SetOwnerDraft(os.WithAuto(OwnerAuto.Hide, autoLevel))">無くす</button>
                             </div>
                             @if (os.Auto == OwnerAuto.Show)
                             {
@@ -344,15 +349,17 @@ else
                                     @foreach (var lv in CpuSettings.Levels)
                                     {
                                         var level = lv;
-                                        <button class="toggle @(os.AutoLevel == level ? "on" : "")" @onclick="() => Battle.SetOwnerStyleAsync(os with { AutoLevel = level })">@CpuSettings.ShortName(level)</button>
+                                        <button class="toggle @(os.AutoLevel == level ? "on" : "")" @onclick="() => SetOwnerDraft(os with { AutoLevel = level })">@CpuSettings.ShortName(level)</button>
                                     }
                                 </div>
                             }
+                            @{ var ap = OwnerPreview.Auto(os, autoLevel); string autoText = ap.Shown ? $"ボタンあり({CpuSettings.ShortName(ap.Level)})" : "ボタンなし(オート中ならやめる)"; }
+                            @PreviewLine(@<text>@autoText</text>, @<text>@autoText</text>)
                         </div>
                     }
                     @if (OwnerActive && detailPage == 2)
                     {
-                        var os = Battle.OwnerStyle;
+                        var os = OwnerDraft;
                         <div class="detail-section">管理者の設定</div>
                         <div class="detail-row owner-row">
                             <span class="detail-label">選べるアイコン<small>タップで選ぶ</small></span>
@@ -363,10 +370,12 @@ else
                                     @foreach (var ic in OwnerIcons.All)
                                     {
                                         var icon = ic;
-                                        <button class="toggle owner-icon @(os.HasIcon(icon.Id, iconsByUrl) ? "on" : "")" title="@icon.Name" @onclick="() => Battle.SetOwnerStyleAsync(os.ToggleIcon(icon.Id, iconsByUrl))"><img src="@icon.Icon" alt="@icon.Name" draggable="false" /></button>
+                                        <button class="toggle owner-icon @(os.HasIcon(icon.Id, iconsByUrl) ? "on" : "")" title="@icon.Name" @onclick="() => SetOwnerDraft(os.ToggleIcon(icon.Id, iconsByUrl))"><img src="@icon.Icon" alt="@icon.Name" draggable="false" /></button>
                                     }
                                 </div>
                             }
+                            @{ var ip = OwnerPreview.Icons(os, iconsByUrl); }
+                            @PreviewLine(PreviewIcons(ip.Mine), PreviewIcons(ip.Others, os.IconScope == OwnerScope.OnlyMe ? "(あなたのアイコンは見える)" : null))
                         </div>
                         <div class="detail-row owner-row">
                             <span class="detail-label">掛け声<small>自分のポン・ロンなど</small></span>
@@ -377,10 +386,12 @@ else
                                     @foreach (var v in VoiceSettings.All)
                                     {
                                         var vv = v;
-                                        <button class="toggle @(os.Voice == vv.Id ? "on" : "")" @onclick="() => Battle.SetOwnerStyleAsync(os with { Voice = vv.Id })">@vv.Name</button>
+                                        <button class="toggle @(os.Voice == vv.Id ? "on" : "")" @onclick="() => SetOwnerDraft(os with { Voice = vv.Id })">@vv.Name</button>
                                     }
                                 </div>
                             }
+                            @{ var vp = OwnerPreview.Voice(os, voice); }
+                            @PreviewLine(@<text>@vp.Mine.Name</text>, @<text>@(vp.Others is { } vo ? vo.Name : "それぞれの設定の声(変えない)")</text>)
                         </div>
                         <div class="detail-row owner-row">
                             <span class="detail-label">役の声<small>自分が和了したとき</small></span>
@@ -391,10 +402,22 @@ else
                                     @foreach (var v in VoiceSettings.All)
                                     {
                                         var vv = v;
-                                        <button class="toggle @(os.YakuVoice == vv.Id ? "on" : "")" @onclick="() => Battle.SetOwnerStyleAsync(os with { YakuVoice = vv.Id })">@vv.Name</button>
+                                        <button class="toggle @(os.YakuVoice == vv.Id ? "on" : "")" @onclick="() => SetOwnerDraft(os with { YakuVoice = vv.Id })">@vv.Name</button>
                                     }
                                 </div>
                             }
+                            @{ var yp = OwnerPreview.YakuVoice(os, yakuVoice); }
+                            @PreviewLine(@<text>@yp.Mine.Name</text>, @<text>@(yp.Others is { } yo ? yo.Name : "それぞれの設定の声(変えない)")</text>)
+                        </div>
+                    }
+                    @if (OwnerActive)
+                    {
+                        @* 管理者の設定は、選んでから「実行」で反映する(「元に戻す」で、いま反映しているものに戻す) *@
+                        bool pending = OwnerPreview.HasChanges(ownerDraft, Battle.OwnerStyle);
+                        <div class="owner-apply @(pending ? "pending" : "")">
+                            <span class="owner-apply-note">@(pending ? "まだ反映していない変更があります" : ownerApplied ? "反映しました ✓" : "選んでから「実行」で反映します")</span>
+                            <button class="toggle" disabled="@(!pending)" @onclick="() => ownerDraft = null">元に戻す</button>
+                            <button class="primary owner-run" disabled="@(!pending)" @onclick="ApplyOwnerDraftAsync">実行</button>
                         </div>
                     }
                     <button class="detail-close" @onclick="() => detailOpen = false">閉じる</button>
@@ -959,17 +982,89 @@ else
     /// 管理者の行の「初期設定・みんなにも・自分のみ」。初期設定は管理者画面で決めた URL の設定のまま。
     /// 「みんなにも」は対戦のときだけ出す(通常・ヒロインモードはほかに遊ぶ人がいないので、「自分のみ」と同じ)。
     /// </summary>
+    // ───── 管理者の設定の、実行する前の選択 ─────
+
+    private OwnerStyle? ownerDraft;   // 選んだが、まだ実行していない管理者の設定(null は、いま反映しているもののまま)
+    private bool ownerApplied;        // 直前に「実行」して反映したか(「反映しました ✓」を出す)
+
+    /// <summary>詳細設定に出す管理者の設定(実行していない選択があればそれ)。</summary>
+    private OwnerStyle OwnerDraft => ownerDraft ?? Battle.OwnerStyle;
+
+    /// <summary>管理者の設定を選ぶ(まだ反映しない。「実行」で反映する)。</summary>
+    private void SetOwnerDraft(OwnerStyle style)
+    {
+        ownerDraft = style;
+        ownerApplied = false;
+    }
+
+    /// <summary>選んだ管理者の設定を反映する(対戦では部屋のみんなにも送る)。</summary>
+    private async Task ApplyOwnerDraftAsync()
+    {
+        if (ownerDraft is not { } draft) return;
+        await Battle.SetOwnerStyleAsync(draft);
+        ownerDraft = null;
+        ownerApplied = true;
+    }
+
+    /// <summary>管理者の設定の行の下に出す、自分の画面と参加者の画面に出るもの(参加者は対戦のときだけ)。</summary>
+    private RenderFragment PreviewLine(RenderFragment mine, RenderFragment others) => __builder =>
+    {
+        <div class="owner-preview">
+            <span class="pv"><b>自分の画面</b>@mine</span>
+            @if (mode == GameMode.Battle)
+            {
+                <span class="pv"><b>参加者の画面</b>@others</span>
+            }
+        </div>
+    };
+
+    /// <summary>使えるキャラクタースタンプを小さな絵で見せる(1 つも無ければ「なし」)。</summary>
+    private static RenderFragment PreviewStamps(IReadOnlyList<string> ids) => __builder =>
+    {
+        if (ids.Count == 0)
+        {
+            <text>なし</text>
+        }
+        foreach (var id in ids)
+        {
+            if (Stamps.Find(id) is { } st)
+            {
+                <img class="pv-stamp" src="@st.Image" alt="@st.Text" title="@st.Text" draggable="false" />
+            }
+        }
+    };
+
+    /// <summary>選べるアイコンを小さな絵で見せる(1 つも無ければ「なし」)。</summary>
+    private static RenderFragment PreviewIcons(IReadOnlyList<string> ids, string? note = null) => __builder =>
+    {
+        if (ids.Count == 0)
+        {
+            <text>なし</text>
+        }
+        foreach (var id in ids)
+        {
+            if (OwnerIcons.Find(id) is { } ic)
+            {
+                <img class="pv-icon" src="@ic.Icon" alt="@ic.Name" title="@ic.Name" draggable="false" />
+            }
+        }
+        if (note is not null)
+        {
+            <small>@note</small>
+        }
+    };
+
     private RenderFragment ScopeButtons(OwnerScope scope, Func<OwnerScope, OwnerStyle> change) => __builder =>
     {
         bool battle = mode == GameMode.Battle;
         bool mine = scope == OwnerScope.OnlyMe || (!battle && scope == OwnerScope.Everyone);
         <div class="detail-share seg">
-            <button class="toggle @(scope == OwnerScope.Default ? "on" : "")" title="管理者画面で決めた URL の設定のまま" @onclick="() => Battle.SetOwnerStyleAsync(change(OwnerScope.Default))">初期設定</button>
+            <button class="toggle @(scope == OwnerScope.Default ? "on" : "")" title="管理者画面で決めた URL の設定のまま" @onclick="() => SetOwnerDraft(change(OwnerScope.Default))">初期設定</button>
             @if (battle)
             {
-                <button class="toggle @(scope == OwnerScope.Everyone ? "on" : "")" title="部屋のみんなの端末にも" @onclick="() => Battle.SetOwnerStyleAsync(change(OwnerScope.Everyone))">みんなにも</button>
+                <button class="toggle @(scope == OwnerScope.Everyone ? "on" : "")" title="部屋のみんなの端末にも" @onclick="() => SetOwnerDraft(change(OwnerScope.Everyone))">みんなにも</button>
             }
-            <button class="toggle @(mine ? "on" : "")" title="自分の端末だけ(ほかの人は、初期設定で使えても使えない)" @onclick="() => Battle.SetOwnerStyleAsync(change(OwnerScope.OnlyMe))">自分のみ</button>
+            <button class="toggle @(mine ? "on" : "")" title="自分の端末だけ(ほかの人は、初期設定で使えても使えない)" @onclick="() => SetOwnerDraft(change(OwnerScope.OnlyMe))">自分のみ</button>
         </div>
     };
 
@@ -1679,6 +1774,8 @@ else
         PlayStampVoices();
         // 対戦の部屋にいるときは、いま出すアイコンをサーバーに送る(変わったときだけ)
         if (mode == GameMode.Battle) _ = Battle.SyncIconAsync(MyIcon?.Id);
+        // 管理者でなくなったら(終局したなど)、実行していない選択は捨てる
+        if (!OwnerActive && (ownerDraft is not null || ownerApplied)) { ownerDraft = null; ownerApplied = false; }
         // 管理者がオートを「無くす」にしたら、オート中でもやめる(ボタンはもう出ていない)
         if (autoPlay && !AutoOn)
         {
