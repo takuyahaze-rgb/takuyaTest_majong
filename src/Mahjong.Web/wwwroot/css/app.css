@@ -2000,10 +2000,11 @@ button.heroine-gear.on { background: var(--accent); color: #3a2600; }
 }
 
 /* キャラクター選択画面の並び: グリッドにして、ずんだもん(ゲスト)を一番上の右に置く。
-   列の数は入るだけ(1 枚 140〜180px)。人数より多い列ができないよう、並びの幅を人数分(--n)までにする */
+   列の数は 1 枚 140px で数えて入るだけ(スマホの縦向きなら前と同じく 1 行に 2 人)。人数より多い列ができないよう、
+   1 枚の最小の幅を「並びの幅 ÷ 人数」以上にし、並びの幅も人数分(--n × 180px)までにする */
 .heroine-pick {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(140px, 180px));
+    grid-template-columns: repeat(auto-fill, minmax(max(140px, calc((100% - (var(--n, 5) - 1) * 10px) / var(--n, 5))), 1fr));
     justify-content: center;
     max-width: calc(var(--n, 5) * 180px + (var(--n, 5) - 1) * 10px);
     margin-left: auto;
