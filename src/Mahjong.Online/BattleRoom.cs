@@ -896,7 +896,8 @@ public sealed class BattleRoom
             IsResultReady = _resultReady,
             ScoresBeforeRound = rot.List(_scoresBeforeRound),
             FinalResult = _finalResult is null ? null : rot.Game(_finalResult),
-            ScoreBook = _scoreBook.ToArray(),
+            // スコア記録帳は終局の画面でしか使わないので、終局したときだけ付ける(対局中の 1 手ごとの画面を軽くする)
+            ScoreBook = _finalResult is null ? [] : _scoreBook.ToArray(),
             IsRunning = IsPlaying,
             WaitingForOthers = m.IsReady && _roundResult is not null,
             // 局の結果を出している間は、局が終わった時点の出来事(エンジンは次の局の配牌まで進み「東2局 開始」に変わるため)

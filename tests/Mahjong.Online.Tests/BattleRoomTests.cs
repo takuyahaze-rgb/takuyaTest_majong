@@ -440,7 +440,8 @@ public class BattleRoomTests
         Assert.Equal(100000, first.FinalScores.Sum());
 
         Assert.True(room.Start("b", seed: null));
-        Assert.Single(sender.Snapshots["a"].ScoreBook);   // 次の対局が始まっても、前の記録は残る
+        Assert.Empty(sender.Snapshots["a"].ScoreBook);   // 対局中の画面には付けない(1 手ごとの画面を軽くする)
+        Assert.Single(room.ScoreBook);   // 次の対局が始まっても、前の記録は部屋に残る
         await WaitUntilAsync(() => !room.IsPlaying);
         Assert.Equal(2, sender.Snapshots["a"].ScoreBook.Count);
         Assert.Equal(2, room.ScoreBook.Count);

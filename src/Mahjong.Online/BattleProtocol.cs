@@ -234,7 +234,10 @@ public sealed record BattleSnapshot
 
     public GameResult? FinalResult { get; init; }
 
-    /// <summary>この部屋で終わった対局の記録(古い順。2 つ以上あれば、2 戦目以降の終局のあとにスコア記録帳を出す)。</summary>
+    /// <summary>
+    /// この部屋で終わった対局の記録(古い順。2 つ以上あれば、2 戦目以降の終局のあとにスコア記録帳を出す)。
+    /// 終局の画面でしか使わないので、終局したあとの画面にだけ付く(対局中は空)。
+    /// </summary>
     public IReadOnlyList<ScoreBookEntry> ScoreBook { get; init; } = [];
 
     public bool IsRunning { get; init; }
