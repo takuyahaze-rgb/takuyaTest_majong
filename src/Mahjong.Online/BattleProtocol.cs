@@ -147,6 +147,16 @@ public sealed record SeatStamp(string Id, int Serial)
         id is { Length: > 0 and <= 24 } && id.All(c => c is (>= 'a' and <= 'z') or (>= '0' and <= '9') or '_');
 }
 
+/// <summary>
+/// 部屋で終わった対局 1 つ分の記録(スコア記録帳の 1 行)。同じ部屋で続けて対局すると、サーバーが終局のたびに足していく。
+/// 席の順(0 が起家)のままで、受け取る人に合わせて回さない(記録帳は名前で列を分ける)。
+/// </summary>
+/// <param name="Names">席 0〜3 の名前(3 人打ちは 3 人分。CPU は「CPU1」など)。</param>
+/// <param name="FinalScores">席 0〜3 の終局の持ち点。</param>
+/// <param name="StartingPoints">その対局の持ち点の初期値(4 人打ち 25000・3 人打ち 35000)。記録帳の「+」「−」はここからの増減。</param>
+/// <param name="RoundsPlayed">その対局の局数。</param>
+public sealed record ScoreBookEntry(IReadOnlyList<string> Names, IReadOnlyList<int> FinalScores, int StartingPoints, int RoundsPlayed);
+
 /// <summary>演出 1 回分(Mahjong.Web の EffectInfo と同じ意味)。</summary>
 public sealed record BattleEffect(int Id, string Name, int Seat, bool IsBig);
 
@@ -215,6 +225,9 @@ public sealed record BattleSnapshot
     public IReadOnlyList<int> ScoresBeforeRound { get; init; } = [];
 
     public GameResult? FinalResult { get; init; }
+
+    /// <summary>この部屋で終わった対局の記録(古い順。2 つ以上あれば、2 戦目以降の終局のあとにスコア記録帳を出す)。</summary>
+    public IReadOnlyList<ScoreBookEntry> ScoreBook { get; init; } = [];
 
     public bool IsRunning { get; init; }
 

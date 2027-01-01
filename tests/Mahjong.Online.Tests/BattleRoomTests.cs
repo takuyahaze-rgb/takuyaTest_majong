@@ -422,6 +422,31 @@ public class BattleRoomTests
     }
 
     [Fact]
+    public async Task 同じ部屋で続けて対局すると_終局のたびにスコア記録帳に1行ずつ足される()
+    {
+        var (room, sender) = NewRoom();
+        sender.AutoPlay.Add("a");
+        sender.AutoPlay.Add("b");
+        room.Join("a", "A");
+        room.Join("b", "B");
+        room.UpdateSettings("a", new BattleSettings(GameLength.Tonpuu, 0));
+        Assert.True(room.Start("a", seed: 42));
+        Assert.Empty(sender.Snapshots["a"].ScoreBook);   // 対局中はまだ無い
+        await WaitUntilAsync(() => !room.IsPlaying);
+        var first = Assert.Single(sender.Snapshots["b"].ScoreBook);
+        Assert.Equal(["A", "B", "CPU1", "CPU2"], first.Names);   // 席の順のまま(受け取る人に合わせて回さない)
+        Assert.Equal(25000, first.StartingPoints);
+        Assert.Equal(100000, first.FinalScores.Sum());
+
+        Assert.True(room.Start("b", seed: null));
+        Assert.Single(sender.Snapshots["a"].ScoreBook);   // 次の対局が始まっても、前の記録は残る
+        await WaitUntilAsync(() => !room.IsPlaying);
+        Assert.Equal(2, sender.Snapshots["a"].ScoreBook.Count);
+        Assert.Equal(2, room.ScoreBook.Count);
+        Assert.Equal(sender.Snapshots["a"].FinalResult!.RoundsPlayed, room.ScoreBook[1].RoundsPlayed);
+    }
+
+    [Fact]
     public async Task 操作しなくても制限時間で自動で打って対局が進む()
     {
         var (room, sender) = NewRoom(new BattleTiming

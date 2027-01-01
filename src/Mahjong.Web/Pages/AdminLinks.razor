@@ -71,6 +71,12 @@
                                @onchange="e => SaveMemoAsync(l, e.Value?.ToString() ?? string.Empty)" />
                         <div class="link-settings">@Summary(l)</div>
                         <div class="link-voice">
+                            <span>モード選択画面</span>
+                            <button class="toggle small @(ShareLinks.MeetupOf(l) ? "on" : "")" disabled="@(busy || !Repo.HasToken)"
+                                    title="モード選択画面のいちばん下に「リアルで麻雀大会を主催する」(日程調整 Web アプリ「あつまる」へ)を出すか"
+                                    @onclick="() => SetMeetupAsync(l, !ShareLinks.MeetupOf(l))">@(ShareLinks.MeetupOf(l) ? "☑" : "☐") リアルで麻雀大会を主催する</button>
+                        </div>
+                        <div class="link-voice">
                             <span>掛け声</span>
                             @foreach (var v in VoiceSettings.All)
                             {
@@ -120,6 +126,8 @@
                         <div class="url-row">
                             <input readonly value="@url" />
                             <button @onclick="() => CopyAsync(l.Id, url)">@(copiedId == l.Id ? "コピーしました" : "コピー")</button>
+                            @* 案内文(インストール・ログイン不要の無料の麻雀アプリです…)の下に URL を付けた文章をコピーする(そのまま貼って送れる) *@
+                            <button title="@ShareMessage.Lead" @onclick="() => CopyAsync(l.Id + MessageSuffix, ShareMessage.With(url))">@(copiedId == l.Id + MessageSuffix ? "コピーしました" : "案内文つきでコピー")</button>
                         </div>
                     </li>
                 }
@@ -244,6 +252,10 @@
             busy = false;
         }
     }
+
+    /// <summary>その URL のモード選択画面に「リアルで麻雀大会を主催する」を出すかを変える。</summary>
+    private Task SetMeetupAsync(ShareLink link, bool on) =>
+        ChangeAsync(list => list.SetMeetup(link.Id, on), $"URL の「リアルで麻雀大会を主催する」を{(on ? "出す" : "消す")}({link.Id})");
 
     /// <summary>その URL で解放する(遊べる)女の子を付け外しする(最後の 1 人は外さない)。</summary>
     private Task ToggleHeroineAsync(ShareLink link, string heroineId)
@@ -380,6 +392,9 @@ ShareLink link, string memo)
         }
         return string.Join(" / ", parts);
     }
+
+    /// <summary>「案内文つきでコピー」を押したときに、コピーした印の ID に付ける文字(URL だけのコピーと見分ける)。</summary>
+    private const string MessageSuffix = ":message";
 
     private async Task CopyAsync(string id, string url)
     {

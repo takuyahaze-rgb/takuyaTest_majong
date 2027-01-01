@@ -36,6 +36,10 @@ public sealed record ShareLinkList(IReadOnlyList<ShareLink> Links)
     public ShareLinkList SetQuery(string id, string query) =>
         new(Links.Select(l => l.Id == id ? l with { Query = query } : l).ToArray());
 
+    /// <summary>その URL のモード選択画面に「リアルで麻雀大会を主催する」を出すかを変える(ほかの設定はそのまま)。</summary>
+    public ShareLinkList SetMeetup(string id, bool on) =>
+        new(Links.Select(l => l.Id == id ? ShareLinks.WithMeetup(l, on) : l).ToArray());
+
     /// <summary>その URL で解放する(遊べる)女の子を変える(ほかの設定はそのまま)。</summary>
     public ShareLinkList SetHeroines(string id, IEnumerable<string> heroineIds) =>
         new(Links.Select(l => l.Id == id ? ShareLinks.WithHeroines(l, heroineIds) : l).ToArray());
@@ -182,6 +186,13 @@ public static class ShareLinks
     /// <summary>設定の中の、解放する(遊べる)女の子(heroines= が無ければ全員)。</summary>
     public static IReadOnlyList<string> HeroinesOf(ShareLink link) =>
         GameModes.ParseHeroines(HttpUtility.ParseQueryString(link.Query)["heroines"]).Select(h => h.Id).ToArray();
+
+    /// <summary>設定の中で、モード選択画面に「リアルで麻雀大会を主催する」を出すか。</summary>
+    public static bool MeetupOf(ShareLink link) =>
+        GameModes.ParseMeetup(HttpUtility.ParseQueryString(link.Query)[GameModes.MeetupKey]);
+
+    /// <summary>「リアルで麻雀大会を主催する」を出すかだけを変えた URL(出さないなら meetup= を外す。ほかの設定はそのまま)。</summary>
+    public static ShareLink WithMeetup(ShareLink link, bool on) => WithSetting(link, GameModes.MeetupKey, on ? "1" : "");
 
     /// <summary>解放する女の子だけを変えた URL(全員なら heroines= を外す。ほかの設定は並びも含めてそのまま)。</summary>
     public static ShareLink WithHeroines(ShareLink link, IEnumerable<string> heroineIds) =>

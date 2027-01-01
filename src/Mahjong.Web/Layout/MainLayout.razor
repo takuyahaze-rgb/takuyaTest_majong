@@ -6,8 +6,14 @@
 @* 画面のどこかが押されたら、対局中の音を鳴らしてよい状態にする(iPhone 用。SoundBus)。
    鳴らしてよい状態になるまで、押すたびに試す。止まった BGM もここで流し直す。
    ボタンの中には押したことを外に伝えない(stopPropagation)ものがあるので、指を離したとき(touchend)でも試す。
-   display: contents なので、この枠は見た目に影響しない *@
-<div class="app-root" @onclick="Sounds.OnTap" @ontouchend="Sounds.OnTap">
+   display: contents なので、この枠は見た目に影響しない。
+   キーを離したときは、PrintScreen なら画面を黒くする(管理者以外。ScreenShield) *@
+<div class="app-root" @onclick="Sounds.OnTap" @ontouchend="Sounds.OnTap" @onkeyup="e => shield?.OnKeyUpAsync(e) ?? Task.CompletedTask">
     @Body
 </div>
 <SoundPlayer />
+<ScreenShield @ref="shield" />
+
+@code {
+    private ScreenShield? shield;
+}

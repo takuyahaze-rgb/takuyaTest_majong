@@ -15,6 +15,18 @@ public enum GameMode
 
 public static class GameModes
 {
+    /// <summary>
+    /// モード選択画面のいちばん下の「リアルで麻雀大会を主催する」を出すかの URL の設定(meetup=1 で出す)。
+    /// 遊べるモードとは別に、管理者画面で付け外しする。押すと、日程調整 Web アプリ「あつまる」に移る。
+    /// </summary>
+    public const string MeetupKey = "meetup";
+
+    /// <summary>「リアルで麻雀大会を主催する」で移る、日程調整 Web アプリ「あつまる」の URL。</summary>
+    public const string MeetupUrl = "https://atsumaru-curo.onrender.com/";
+
+    /// <summary>URL の meetup= の値から、「リアルで麻雀大会を主催する」を出すかを決める(1 なら出す)。</summary>
+    public static bool ParseMeetup(string? value) => value == "1";
+
     /// <summary>管理者画面に並べる順。</summary>
     public static readonly GameMode[] All = [GameMode.Normal, GameMode.Heroine, GameMode.Battle];
 
@@ -83,7 +95,8 @@ public static class GameModes
         Mahjong.AI.AiLevel? autoLevel = null, int? seed = null, IEnumerable<string>? confessed = null,
         IReadOnlyDictionary<string, int>? hearts = null, VoiceStyle? voice = null, IReadOnlyDictionary<string, HeroineVoice>? heroineVoices = null,
         VoiceStyle? yakuVoice = null, IReadOnlyDictionary<BgmScene, BgmTrack>? bgms = null, IReadOnlyDictionary<string, BgmTrack>? loveBgms = null,
-        IEnumerable<string>? heroines = null, IEnumerable<string>? stamps = null, bool textStamps = true, IEnumerable<string>? icons = null)
+        IEnumerable<string>? heroines = null, IEnumerable<string>? stamps = null, bool textStamps = true, IEnumerable<string>? icons = null,
+        bool meetup = false)
     {
         var set = modes.ToHashSet();
         var list = All.Where(set.Contains).ToList();
@@ -122,6 +135,8 @@ public static class GameModes
         if (!textStamps) query.Add($"{Stamps.TextKey}=0");
         // 選べるアイコン(1 つも無ければ付けない。付いていなければアイコンは選べない)
         if (OwnerIcons.ToQuery(icons) is { Length: > 0 } ic) query.Add($"{OwnerIcons.Key}={ic}");
+        // モード選択画面に「リアルで麻雀大会を主催する」を出すときだけ付ける
+        if (meetup) query.Add($"{MeetupKey}=1");
         return query.Count == 0 ? baseUri : $"{baseUri}?{string.Join("&", query)}";
     }
 

@@ -1,0 +1,103 @@
+@* 対戦で同じ部屋で続けて対局したとき、2 戦目からの終局のあとに出す「スコア記録帳」。前の対局からの点を、紙の記録帳のような表で見せる。
+   参加者はだれでも、画像(PNG)か PDF を選んで保存できる。JavaScript は書かず、ブラウザ標準の関数を C# から直接呼ぶ:
+   表の SVG を画像の部品に読み込み(decode で読み終わるのを待つ)、canvas に描いて toDataURL で画像にする。
+   PDF は JPEG にした画像を C# で PDF に包む(ImagePdf)。保存はリンクの部品に href と download を入れて click する。
+   ボタン(連戦を行う・退局する)は ChildContent で受け取る *@
+@using Mahjong.Online
+@using Mahjong.Web.Game
+@inject IJSRuntime JS
+
+<div class="overlay score-book-overlay">
+    <div class="dialog score-book-dialog">
+        <h2 class="score-book-title">📒 スコア記録帳 <small>(@book.Games.Count 戦)</small></h2>
+        <div class="score-book-sheet">@((MarkupString)svg)</div>
+        <p class="score-book-note">点は持ち点(@StartingText)からの増減を 1000 点単位にしたものです。</p>
+        <div class="score-book-save">
+            <span class="label">保存</span>
+            <button class="toggle @(format == Format.Png ? "on" : "")" @onclick="() => format = Format.Png">🖼 画像</button>
+            <button class="toggle @(format == Format.Pdf ? "on" : "")" @onclick="() => format = Format.Pdf">📄 PDF</button>
+            <button class="primary" disabled="@saving" @onclick="SaveAsync">@if (saving) { <span class="spinner"></span><text>作っています…</text> } else { <text>ダウンロード</text> }</button>
+        </div>
+        @if (saveMessage is not null)
+        {
+            <p class="score-book-note">@saveMessage</p>
+        }
+        <div class="final-buttons">@ChildContent</div>
+    </div>
+    @* 画像にするための部品(見えない所に置く) *@
+    <img @ref="image" class="score-book-work" src="@svgUrl" alt="" />
+    <canvas @ref="canvas" class="score-book-work" width="@(book.Width * Scale)" height="@(book.Height * Scale)"></canvas>
+    <a @ref="link" class="score-book-work" aria-hidden="true" tabindex="-1"></a>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<ScoreBookEntry> Entries { get; set; } = [];
+    /// <summary>「No.」の欄に入れる部屋番号。</summary>
+    [Parameter] public string? Number { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    private enum Format { Png, Pdf }
+
+    /// <summary>画像にするときの倍率(スマホで拡大しても字がにじまないよう 2 倍で描く)。</summary>
+    private const int Scale = 2;
+
+    private ScoreBook book = new([]);
+    private string svg = "";
+    private string svgUrl = "";
+    private DateTime date = DateTime.Now;
+    private IReadOnlyList<ScoreBookEntry>? builtFor;
+    private Format format = Format.Png;
+    private bool saving;
+    private string? saveMessage;
+    private ElementReference image, canvas, link;
+
+    private string StartingText => string.Join("・", Entries.Select(e => e.StartingPoints).Distinct().Select(p => p.ToString("N0") + "点"));
+
+    protected override void OnParametersSet()
+    {
+        if (ReferenceEquals(builtFor, Entries)) return;
+        builtFor = Entries;
+        date = DateTime.Now;
+        book = new ScoreBook(Entries);
+        svg = book.ToSvg(date, Number);
+        svgUrl = "data:image/svg+xml;charset=utf-8," + Uri.EscapeDataString(svg);
+    }
+
+    private async Task SaveAsync()
+    {
+        saving = true;
+        saveMessage = null;
+        try
+        {
+            await JS.InvokeVoidAsync("HTMLImageElement.prototype.decode.call", image);   // 表の絵を読み終わるまで待つ
+            var ctx = await JS.InvokeAsync<IJSObjectReference>("HTMLCanvasElement.prototype.getContext.call", canvas, "2d");
+            await ctx.InvokeVoidAsync("drawImage", image, 0, 0, book.Width * Scale, book.Height * Scale);
+            string url;
+            string name;
+            if (format == Format.Png)
+            {
+                url = await JS.InvokeAsync<string>("HTMLCanvasElement.prototype.toDataURL.call", canvas, "image/png");
+                name = ScoreBook.FileName(date, Number, "png");
+            }
+            else
+            {
+                string jpeg = await JS.InvokeAsync<string>("HTMLCanvasElement.prototype.toDataURL.call", canvas, "image/jpeg", 0.92);
+                var bytes = Convert.FromBase64String(jpeg[(jpeg.IndexOf(',') + 1)..]);
+                url = "data:application/pdf;base64," + Convert.ToBase64String(ImagePdf.FromJpeg(bytes, book.Width * Scale, book.Height * Scale));
+                name = ScoreBook.FileName(date, Number, "pdf");
+            }
+            await JS.InvokeVoidAsync("Reflect.set", link, "href", url);
+            await JS.InvokeVoidAsync("Reflect.set", link, "download", name);
+            await JS.InvokeVoidAsync("HTMLElement.prototype.click.call", link);
+            saveMessage = $"{name} を保存しました(ブラウザのダウンロードに入ります)。";
+        }
+        catch (Exception e) when (e is JSException or InvalidOperationException or FormatException)
+        {
+            saveMessage = "この端末のブラウザでは保存できませんでした。もう一方の形式か、ほかの端末でお試しください。";
+        }
+        finally
+        {
+            saving = false;
+        }
+    }
+}

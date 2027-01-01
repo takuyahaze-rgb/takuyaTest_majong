@@ -1,0 +1,110 @@
+@* 画面の保護(管理者以外の人)。スクリーンショット・録画で画面を持ち出されにくくするため、次のときに画面を真っ黒にする。
+   ・ページから離れた(ほかのウィンドウ・アプリに移った、タブを切り替えた、切り取りツールを開いた など。window の blur・document の visibilitychange)
+   ・PC で PrintScreen キーを押した(クリップボードに入った画面の画像も空の文字で上書きする)
+   ・印刷しようとした(印刷のときは CSS で真っ黒にする)
+   戻ってきたら(ページに戻る・黒い画面を押す)元に戻す。
+   ブラウザはスクリーンショット・録画を止める方法も知らせる方法も持っていないので、スマホの電源ボタンなどでのスクリーンショット・画面の録画は防げない。
+   JavaScript は書かず、ブラウザ標準の関数だけを使う: 見えないボタンに、標準の click を handleEvent として持たせ(Object.defineProperty)、
+   そのボタンを window・document のイベントの受け手にする。イベントが来るとブラウザがボタンを押し、C# の @onclick が呼ばれる。
+   管理者(合言葉が合っている人)と、管理者画面(/admin)では何もしない *@
+@using Mahjong.Web.Game
+@inject IJSRuntime JS
+@inject BattleClient Battle
+@inject NavigationManager Nav
+@implements IDisposable
+
+<button @ref="leaveButton" class="shield-trigger" tabindex="-1" aria-hidden="true" @onclick="OnLeftAsync"></button>
+<button @ref="backButton" class="shield-trigger" tabindex="-1" aria-hidden="true" @onclick="OnBack"></button>
+@if (!Exempt)
+{
+    @* 印刷するときは、画面の代わりに真っ黒にする *@
+    <style>@@media print { body * { visibility: hidden !important; } html, body { background: #000 !important; } }</style>
+    @if (shielded)
+    {
+        <div class="screen-shield" @onclick="TryRestoreAsync"></div>
+    }
+}
+
+@code {
+    private ElementReference leaveButton, backButton;
+    private bool shielded;
+
+    /// <summary>守らなくてよい人・画面か(管理者・管理者画面)。</summary>
+    private bool Exempt => Battle.IsOwner || Battle.IsLocalOwner || IsAdminPage(Nav.Uri, Nav.BaseUri);
+
+    /// <summary>管理者画面(/admin・/admin/links)か。</summary>
+    public static bool IsAdminPage(string uri, string baseUri)
+    {
+        string path = uri.StartsWith(baseUri, StringComparison.OrdinalIgnoreCase) ? uri[baseUri.Length..] : uri;
+        path = path.Split('?', '#')[0].TrimStart('/');
+        return path == "admin" || path.StartsWith("admin/", StringComparison.OrdinalIgnoreCase);
+    }
+
+    protected override void OnInitialized()
+    {
+        Battle.Changed += OnChanged;
+        Nav.LocationChanged += OnLocationChanged;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        try
+        {
+            var buttonProto = await JS.InvokeAsync<IJSObjectReference>("Object.getPrototypeOf", leaveButton);   // HTMLButtonElement.prototype
+            var elementProto = await JS.InvokeAsync<IJSObjectReference>("Object.getPrototypeOf", buttonProto);  // HTMLElement.prototype
+            var click = await JS.InvokeAsync<IJSObjectReference>("Object.getOwnPropertyDescriptor", elementProto, "click");
+            await JS.InvokeVoidAsync("Object.defineProperty", leaveButton, "handleEvent", click);
+            await JS.InvokeVoidAsync("Object.defineProperty", backButton, "handleEvent", click);
+            await JS.InvokeVoidAsync("window.addEventListener", "blur", leaveButton);
+            await JS.InvokeVoidAsync("document.addEventListener", "visibilitychange", leaveButton);
+            await JS.InvokeVoidAsync("window.addEventListener", "pagehide", leaveButton);
+            await JS.InvokeVoidAsync("window.addEventListener", "focus", backButton);
+        }
+        catch (JSException) { }
+        catch (InvalidOperationException) { }
+    }
+
+    /// <summary>ページから離れた(か、戻ってきた。visibilitychange は両方で来る)。いまページにフォーカスが無ければ黒くする。</summary>
+    private async Task OnLeftAsync()
+    {
+        if (Exempt) return;
+        bool focused;
+        try { focused = await JS.InvokeAsync<bool>("document.hasFocus"); }
+        catch (JSException) { focused = false; }
+        shielded = !focused;
+    }
+
+    /// <summary>ページに戻ってきた。</summary>
+    private void OnBack() => shielded = false;
+
+    /// <summary>黒い画面を押した。ページに戻っていれば元に戻す。</summary>
+    private async Task TryRestoreAsync()
+    {
+        try { shielded = !await JS.InvokeAsync<bool>("document.hasFocus"); }
+        catch (JSException) { shielded = false; }
+    }
+
+    /// <summary>
+    /// キーを離した(MainLayout から呼ぶ)。PrintScreen なら黒くし、クリップボードに入った画面の画像を空の文字で上書きする
+    /// (PrintScreen はブラウザより先に OS が画面を取るので、取った画像そのものは止められない)。
+    /// </summary>
+    public async Task OnKeyUpAsync(KeyboardEventArgs e)
+    {
+        if (Exempt || (e.Key != "PrintScreen" && e.Code != "PrintScreen")) return;
+        shielded = true;
+        StateHasChanged();
+        try { await JS.InvokeVoidAsync("navigator.clipboard.writeText", " "); }
+        catch (JSException) { }
+    }
+
+    private void OnChanged() => _ = InvokeAsync(StateHasChanged);   // 管理者になった・やめた
+
+    private void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e) => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        Battle.Changed -= OnChanged;
+        Nav.LocationChanged -= OnLocationChanged;
+    }
+}

@@ -46,8 +46,30 @@
                         <button class="primary big" @onclick="() => ChooseModeAsync(m)">遊ぶ</button>
                     </section>
                 }
+                @if (meetupOn)
+                {
+                    @* いちばん下(4 つ目): 日程調整 Web アプリ「あつまる」で、リアルの麻雀大会の日程を決める(管理者画面で出すか決める) *@
+                    <section class="lobby-card mode-choice meetup">
+                        <h2>リアルで麻雀大会を主催する</h2>
+                        <p>日程調整アプリ「あつまる」で、参加する人の都合のいい日を集めて、麻雀大会の日程を決めましょう。</p>
+                        <button class="primary big" @onclick="() => meetupConfirmOpen = true">日程調整アプリを開く</button>
+                    </section>
+                }
             </div>
         </div>
+        @if (meetupConfirmOpen)
+        {
+            @* 移る前に、サーバーの起動に時間がかかることを知らせて「OK」を押してもらう *@
+            <div class="overlay meetup-confirm">
+                <div class="dialog">
+                    <h2>日程調整アプリを開きます</h2>
+                    <p>日程調整 Web アプリ「あつまる」は、しばらくの間だれも使っていないと、サーバーの起動に時間がかかります(1 分ほどかかることがあります)。</p>
+                    <p>画面が出るまで、閉じずにそのままお待ちください。</p>
+                    <button class="primary" @onclick="OpenMeetup">OK</button>
+                    <button @onclick="() => meetupConfirmOpen = false">キャンセル</button>
+                </div>
+            </div>
+        }
     }
     else if (mode == GameMode.Battle)
     {
@@ -80,7 +102,7 @@
             @* 管理者だけ: 右上の歯車で、出てくるヒロイン・好感度・告白済みを変える(この端末。対局中の詳細設定には出さない) *@
             <button class="heroine-gear @(heroineAdminOpen ? "on" : "")" title="ヒロインの設定(管理者だけ)" @onclick="ToggleHeroineAdmin">⚙</button>
         }
-        @if (allowedModes.Count > 1)
+        @if (HasModeSelect)
         {
             @* 送られた URL で遊べるモードが 2 つ以上なら、モード選択画面に戻れる *@
             <button class="back-to-modes" @onclick="BackToModeSelect">‹ モード選択へ</button>
@@ -851,6 +873,11 @@ else
                     @* 次の対局が始まり、最初の配牌が届くのを待っている(待機画面には戻らず、届いたら対局画面に切り替わる) *@
                     <p class="continue-note"><span class="spinner"></span>次の対局を始めています…</p>
                 }
+                else if (mode == GameMode.Battle && Battle.ScoreBook.Count >= ScoreBook.ShowFromGames)
+                {
+                    @* 同じ部屋の 2 戦目からは、終局の画面のあとにスコア記録帳を出し、連戦するか退局するかはそこで選ぶ *@
+                    <button class="primary" @onclick="() => scoreBookFor = g">📒 スコア記録帳へ</button>
+                }
                 else if (mode == GameMode.Battle)
                 {
                     @* 部屋の誰でも、同じ部屋・同じ設定で続けて次の対局を始められる(ほかの人の画面も、始まると対局画面に切り替わる) *@
@@ -868,6 +895,25 @@ else
                     <button @onclick="Play.Quit">タイトルへ</button>
                 }
         </FinalResultView>
+        @if (mode == GameMode.Battle && ReferenceEquals(scoreBookFor, g) && Battle.ScoreBook.Count >= ScoreBook.ShowFromGames)
+        {
+            @* スコア記録帳(前の対局からの点の表。画像・PDF で保存できる)。連戦する・退局するはここで選ぶ *@
+            <ScoreBookView Entries="Battle.ScoreBook" Number="@Battle.Room?.Code">
+                @if (Battle.NextGameStarting)
+                {
+                    <p class="continue-note"><span class="spinner"></span>次の対局を始めています…</p>
+                }
+                else
+                {
+                    <button class="primary" disabled="@continuingBattle" @onclick="ContinueBattleAsync">@if (continuingBattle) { <span class="spinner"></span><text>準備しています…</text> } else { <text>⚔ 連戦を行う</text> }</button>
+                    <button class="danger" @onclick="Play.Quit">🚪 退局する</button>
+                    @if (continueError is not null)
+                    {
+                        <p class="continue-note">@continueError</p>
+                    }
+                }
+            </ScoreBookView>
+        }
     }
     @if (quitConfirmOpen && mode == GameMode.Battle && Play.HasGame)
     {
@@ -1701,8 +1747,24 @@ else
         // 画面確認用: &auto=N で最初の N 回の打牌を自動でツモ切りし、鳴きはパスする
         if (int.TryParse(query["auto"], out int auto)) autoDiscards = auto;
 
-        if (GameModes.InitialMode(allowedModes, chosen) is { } initial) await EnterModeAsync(initial);
+        // モード選択画面に「リアルで麻雀大会を主催する」を出すか(管理者画面で決める)。出すときは、遊べるモードが 1 つでもモード選択画面を出す
+        meetupOn = GameModes.ParseMeetup(query[GameModes.MeetupKey]);
+        bool chosenAllowed = GameModes.TryParse(chosen, out var chosenMode) && allowedModes.Contains(chosenMode);
+        if (GameModes.InitialMode(allowedModes, chosen) is { } initial && (!meetupOn || chosenAllowed)) await EnterModeAsync(initial);
         else choosingMode = true;
+    }
+
+    private bool meetupOn;            // モード選択画面に「リアルで麻雀大会を主催する」を出すか
+    private bool meetupConfirmOpen;   // 「あつまる」に移る前の知らせを出しているか
+
+    /// <summary>モード選択画面があるか(遊べるモードが 2 つ以上か、「リアルで麻雀大会を主催する」を出すとき)。</summary>
+    private bool HasModeSelect => allowedModes.Count > 1 || meetupOn;
+
+    /// <summary>知らせで「OK」を押した。日程調整 Web アプリ「あつまる」に移る(このページから離れる)。</summary>
+    private void OpenMeetup()
+    {
+        meetupConfirmOpen = false;
+        Nav.NavigateTo(GameModes.MeetupUrl, forceLoad: true);
     }
 
     private System.Collections.Specialized.NameValueCollection query = new();
@@ -1713,7 +1775,7 @@ else
     private bool choosingMode;     // モード選択画面を出しているか
 
     /// <summary>対戦モードの待機画面に渡す「モードを選び直す」(遊べるモードが 1 つなら出さない)。</summary>
-    private EventCallback? ChangeModeCallback => allowedModes.Count > 1 ? EventCallback.Factory.Create(this, BackToModeSelect) : null;
+    private EventCallback? ChangeModeCallback => HasModeSelect ? EventCallback.Factory.Create(this, BackToModeSelect) : null;
 
     /// <summary>モード選択画面で選んだ。読み込み直しても同じモードで開くよう、URL に ?mode=… を入れる。</summary>
     private async Task ChooseModeAsync(GameMode m)
@@ -1725,7 +1787,7 @@ else
     /// <summary>モード選択画面に戻る(開始画面・待機画面から)。</summary>
     private void BackToModeSelect()
     {
-        if (allowedModes.Count <= 1) return;
+        if (!HasModeSelect) return;
         profileHeroine = null;
         albumOpen = false;
         justSelected = false;
@@ -1795,6 +1857,8 @@ else
         // 選んだときのセリフ(選び直すたびに最初から流す。音の部品(SoundBus)で流し、ページから離れたらブラウザが止める)
         StopHeroineVoice();
         if (Play.SoundOn) heroineVoiceId = Sounds.Play(VoiceOf(h)?.Select ?? h.SelectVoice);
+        // 「この子と打つ!」を押したら、開始画面に戻らずにすぐ対局を始める(選んだときのセリフはそのまま流す)
+        StartGame(fromUser: true);
     }
 
     /// <summary>ヒロインモードで自分が和了したら、局ごとに 1 回だけハートを増やす。</summary>
@@ -2111,6 +2175,7 @@ else
     }
 
     private bool quitConfirmOpen;   // 対戦の「退局する」の確認を出しているか
+    private GameResult? scoreBookFor;   // スコア記録帳を出している終局の結果(次の対局が始まれば結果が変わるので、自然に閉じる)
 
     // ───── 配牌を見せるタイミング ─────
     // 局の最初は「バトルスタート」、2 局目からは牌を積み直す演出(RoundIntro)が終わって 1 秒たってから手牌を出す

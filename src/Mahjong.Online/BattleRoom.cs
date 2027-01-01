@@ -119,6 +119,12 @@ public sealed class BattleRoom
 {
     public const int MaxNameLength = 12;
 
+    /// <summary>スコア記録帳に残す対局の数(これより多くなったら古いものから消す)。</summary>
+    public const int MaxScoreBook = 100;
+
+    /// <summary>この部屋で終わった対局の記録(古い順)。</summary>
+    public IReadOnlyList<ScoreBookEntry> ScoreBook { get { lock (_lock) return _scoreBook.ToArray(); } }
+
     private readonly object _lock = new();
     private readonly List<BattleMember> _members = new();
     private readonly IBattleSender _sender;
@@ -136,6 +142,7 @@ public sealed class BattleRoom
     private RoundResult? _roundResult;
     private bool _resultReady;
     private GameResult? _finalResult;
+    private readonly List<ScoreBookEntry> _scoreBook = new();   // この部屋で終わった対局の記録(スコア記録帳。部屋があるあいだ残す)
     private BattleEffect? _effect;
     private int _effectId;
     private int _stampSerial;
@@ -740,6 +747,9 @@ public sealed class BattleRoom
                     break;
                 case GameEnded g:
                     _finalResult = g.Result;
+                    // スコア記録帳に 1 行足す(多すぎたら古いものから消す)
+                    _scoreBook.Add(new ScoreBookEntry(_seatNames.ToArray(), g.Result.FinalScores.ToArray(), Settings.CreateRules().StartingPoints, g.Result.RoundsPlayed));
+                    if (_scoreBook.Count > MaxScoreBook) _scoreBook.RemoveAt(0);
                     ResumeLocked();   // 終局したら止めない(終局の画面は誰でも操作できる)
                     break;
             }
@@ -880,6 +890,7 @@ public sealed class BattleRoom
             IsResultReady = _resultReady,
             ScoresBeforeRound = rot.List(_scoresBeforeRound),
             FinalResult = _finalResult is null ? null : rot.Game(_finalResult),
+            ScoreBook = _scoreBook.ToArray(),
             IsRunning = IsPlaying,
             WaitingForOthers = m.IsReady && _roundResult is not null,
             // 局の結果を出している間は、局が終わった時点の出来事(エンジンは次の局の配牌まで進み「東2局 開始」に変わるため)

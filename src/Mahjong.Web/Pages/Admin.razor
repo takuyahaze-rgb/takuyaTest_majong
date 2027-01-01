@@ -38,7 +38,7 @@
     }
 
     @{
-        string settingsUrl = GameModes.ShareUrl(Nav.BaseUri, modes, cpuLevels, table, autoLevel, Seed, confessed, hearts, voice, heroineVoices, yakuVoice, bgms, loveBgms, unlockedHeroines, allowedStamps, textStamps, allowedIcons);
+        string settingsUrl = GameModes.ShareUrl(Nav.BaseUri, modes, cpuLevels, table, autoLevel, Seed, confessed, hearts, voice, heroineVoices, yakuVoice, bgms, loveBgms, unlockedHeroines, allowedStamps, textStamps, allowedIcons, meetup);
         bool hasCpu = modes.Any(m => m != GameMode.Battle);
         int step = 0;   // 見出しの番号
     }
@@ -57,6 +57,12 @@
                     <span class="desc">@GameModes.Description(m)</span>
                 </button>
             }
+            @* モードではないが、モード選択画面のいちばん下に出すかを選ぶ(押すと日程調整 Web アプリ「あつまる」に移る) *@
+            <button class="mode-option meetup @(meetup ? "on" : "")" @onclick="() => meetup = !meetup">
+                <span class="check">@(meetup ? "☑" : "☐")</span>
+                <span class="name">リアルで麻雀大会を主催する</span>
+                <span class="desc">モード選択画面のいちばん下に出すボタン。押すと、移る前に「しばらく誰も使っていないと、サーバーの起動に時間がかかります」と知らせ、「OK」で日程調整 Web アプリ「あつまる」(@GameModes.MeetupUrl)に移る。チェックすると、遊べるモードが 1 つでもモード選択画面を出す。</span>
+            </button>
         </div>
     </section>
 
@@ -311,6 +317,11 @@
                 <button class="primary" @onclick="() => CopyAsync(issuedUrl)">@(copied ? "コピーしました" : "コピー")</button>
                 <a class="open" href="@issuedUrl" target="_blank" rel="noopener">開く</a>
             </div>
+            @* URL だけでなく、案内文の下に URL を付けた文章もコピーできる(そのまま貼って送れる) *@
+            <div class="share-message">
+                <pre>@ShareMessage.With(issuedUrl)</pre>
+                <button class="primary" @onclick="() => CopyAsync(issuedUrl, withMessage: true)">@(copiedMessage ? "コピーしました" : "案内文つきでコピー")</button>
+            </div>
             @if (issuedQuery is not null && ShareLinks.QueryOf(settingsUrl) != issuedQuery)
             {
                 @* 発行したあとに設定(告白済みなど)を変えた。発行した URL には入っていないので、気づけるようにする *@
@@ -374,6 +385,7 @@
 
     // URL を送られた人が遊べるモード(最初は 3 つすべて)
     private readonly HashSet<GameMode> modes = [GameMode.Normal, GameMode.Heroine, GameMode.Battle];   // 遊べるモード(最初は全モード)
+    private bool meetup = true;   // モード選択画面に「リアルで麻雀大会を主催する」を出すか(最初は出す)
 
     // CPU1〜CPU3 の強さ(通常・ヒロインモード。最初は既定値)
     private readonly Mahjong.AI.AiLevel[] cpuLevels = CpuSettings.Default.ToArray();
@@ -395,7 +407,7 @@
         {
             modes.Add(mode);
         }
-        copied = false;   // URL が変わったので「コピーしました」を消す
+        copied = copiedMessage = false;   // URL が変わったので「コピーしました」を消す
     }
 
     // URL を開いた人を告白済みにする女の子(最初はなし)
@@ -671,17 +683,24 @@ TableStyle t)
     }
 
     /// <summary>クリップボードにコピーする(ブラウザ標準の関数を C# から直接呼ぶ)。</summary>
-    private async Task CopyAsync(string url)
+    private bool copiedMessage;   // 「案内文つきでコピー」でコピーしたか
+
+    /// <summary>
+    /// クリップボードにコピーする(ブラウザ標準の関数を C# から直接呼ぶ)。
+    /// <paramref name="withMessage"/> なら、案内文(インストール・ログイン不要の無料の麻雀アプリです…)の下に URL を付けた文章をコピーする。
+    /// </summary>
+    private async Task CopyAsync(string url, bool withMessage = false)
     {
         try
         {
-            await JS.InvokeVoidAsync("navigator.clipboard.writeText", url);
-            copied = true;
+            await JS.InvokeVoidAsync("navigator.clipboard.writeText", withMessage ? ShareMessage.With(url) : url);
+            copied = !withMessage;
+            copiedMessage = withMessage;
         }
         catch (JSException)
         {
-            // http で開いているなどでコピーできないときは、URL 欄から手で選んでもらう
-            copied = false;
+            // http で開いているなどでコピーできないときは、URL 欄・案内文の欄から手で選んでもらう
+            copied = copiedMessage = false;
         }
     }
 
