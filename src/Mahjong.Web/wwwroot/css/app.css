@@ -1440,7 +1440,10 @@ details.admin-help li { margin: 3px 0; }
     top: max(9.5cqh, 2cqh + 40px);   /* 右上のボタンの下 */
     z-index: 14;   /* スタンプのボタン(9)より上・鳴き・リーチのポップアップ(13)より上(設定している途中で隠れないように) */
     padding: 1.8cqh 2.4cqh;
-    max-height: 88cqh;   /* 管理者の行が増えても卓からはみ出さないよう、入りきらなければ中をスクロールする */
+    /* 管理者の行が増えても卓からはみ出さないよう、入りきらなければ中をスクロールする。
+       上のボタンの下から画面の下まで(前は 88cqh で、小さいスマホでは上の位置が 40px より下がるため、下の「閉じる」が画面の外に出ていた) */
+    --detail-max: min(88cqh, calc(98.5cqh - max(9.5cqh, 2cqh + 40px)));
+    max-height: var(--detail-max);
     max-width: 150cqh;
     overflow-y: auto;
     box-sizing: border-box;
@@ -1770,7 +1773,7 @@ img.tile.wait-tile { width: 5cqh; }
 /* 管理者の詳細設定: 左にページ(基本・自分の画面・参加者の画面)を縦に並べ、右にその設定を出す(右だけをスクロールする) */
 .detail-panel.split { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 2cqh; overflow: hidden; width: min(124cqh, calc(100cqw - 4cqh)); }   /* ページを切り替えても幅が変わらないようにする */
 .detail-panel .detail-body { display: flex; flex-direction: column; gap: 1.4cqh; min-width: 0; }
-.detail-panel.split .detail-body { overflow-y: auto; max-height: calc(88cqh - 3.6cqh); padding-right: 0.6cqh; }
+.detail-panel.split .detail-body { overflow-y: auto; max-height: calc(var(--detail-max) - 3.6cqh); padding-right: 0.6cqh; }
 .detail-nav { display: flex; flex-direction: column; gap: 1cqh; padding-right: 2cqh; border-right: 0.2cqh solid rgba(255, 210, 90, 0.45); }
 .detail-panel .detail-nav button.toggle { flex-direction: column; align-items: flex-start; gap: 0.3cqh; font-size: max(2.9cqh, 13px); font-weight: bold; padding: max(1.3cqh, 7px) max(2.2cqh, 11px); white-space: nowrap; }
 .detail-nav small { font-size: 1.8cqh; font-weight: normal; opacity: 0.8; }
@@ -2019,3 +2022,99 @@ button.heroine-gear.on { background: var(--accent); color: #3a2600; }
 
 /* 設定の見出しは 4 文字分を最低にして、「AI サポート」など長い見出しは折り返さずに伸ばす(スマホで「AI サポー/ト」と折れていた) */
 .setting .label { width: auto; min-width: 4em; white-space: nowrap; }
+
+/* 詳細設定の左の列: 「元に戻す」と「閉じる」を横に並べ、それでも入らない画面では左の列だけスクロールする(小さいスマホで「閉じる」が隠れないように) */
+.detail-panel .owner-apply-row { display: flex; gap: 0.8cqh; }
+.detail-panel .owner-apply-row > button { flex: 1 1 0; min-width: 0; margin-top: 0; white-space: nowrap; padding-left: max(1cqh, 6px); padding-right: max(1cqh, 6px); }
+.detail-panel .owner-apply .owner-apply-row button.detail-close { margin-top: 0; }
+.detail-panel.split .detail-nav { overflow-y: auto; max-height: calc(var(--detail-max) - 3.6cqh); }
+
+/* 一時停止: 参加者の画面は暗くして操作できないようにする(局の結果 .overlay 10 より上、退局の確認 25 より下) */
+.pause-cover { position: fixed; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, 0.72); padding: 16px; }
+.pause-box { max-width: min(560px, 100%); padding: 20px 30px; border-radius: 16px; background: rgba(20, 20, 35, 0.94); border: 2px solid rgba(255, 210, 90, 0.8); color: #fff; text-align: center; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5); }
+.pause-title { font-size: clamp(24px, 6svh, 40px); font-weight: bold; color: var(--accent); letter-spacing: 0.12em; animation: pause-blink 1.6s ease-in-out infinite; }
+.pause-box p { margin: 10px 0 0; font-size: clamp(14px, 2.8svh, 18px); line-height: 1.6; }
+@keyframes pause-blink { 50% { opacity: 0.45; } }
+/* 管理者の画面: 暗くせず、上のボタンの列と卓の真ん中の間に「一時停止中」と再開のボタン(右上のボタン・相手の名札に重ならないように) */
+.pause-owner-bar { position: fixed; top: max(13svh, 48px); left: 50%; transform: translateX(-50%); z-index: 20; display: flex; align-items: center; gap: 12px; padding: 5px 6px 5px 14px; border-radius: 12px; background: rgba(20, 20, 35, 0.92); border: 2px solid rgba(255, 210, 90, 0.85); color: #fff; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5); white-space: nowrap; }
+.pause-owner-bar > span { display: flex; flex-direction: column; font-size: clamp(14px, 3.2svh, 20px); font-weight: bold; color: var(--accent); animation: pause-blink 1.6s ease-in-out infinite; }
+.pause-owner-bar small { font-size: clamp(10px, 2svh, 13px); font-weight: normal; color: rgba(255, 255, 255, 0.85); }
+.pause-owner-bar button { min-height: 36px; padding: 4px 16px; font-size: clamp(14px, 3svh, 18px); font-weight: bold; border-radius: 9px; }
+@media (max-height: 420px) { .pause-owner-bar small { display: none; } }   /* スマホの横向きは見出しとボタンだけにして小さくする */
+
+/* ───── 終局の順位表を豪華に: 後ろで回る光の筋、光が走る見出しと飾り、王冠ときらめき、光の走る 1 位の札、金の縁取りの輝き、花火、金の粉 ───── */
+.final-rays {
+    position: absolute; left: 50%; top: 45%; width: 220cqw; height: 220cqw; translate: -50% -50%; pointer-events: none; z-index: 0;
+    background: repeating-conic-gradient(from 0deg, rgba(255, 215, 110, 0.16) 0deg 7deg, rgba(255, 215, 110, 0) 7deg 18deg);
+    mask-image: radial-gradient(circle, #000 0%, rgba(0, 0, 0, 0.6) 22%, transparent 48%);
+    -webkit-mask-image: radial-gradient(circle, #000 0%, rgba(0, 0, 0, 0.6) 22%, transparent 48%);
+    animation: final-rays-spin 40s linear infinite, final-fade-in 1.2s ease-out both;
+}
+.final-overlay .final-dialog { z-index: 2; }
+.final-dialog::before {   /* 金の縁取りが、ゆっくり光を流す */
+    content: ""; position: absolute; inset: -0.45cqh; border-radius: inherit; padding: 0.45cqh; pointer-events: none;
+    background: linear-gradient(115deg, #8a5a00 0%, #ffd75e 20%, #fff8d0 30%, #ffd75e 40%, #8a5a00 60%, #ffd75e 80%, #8a5a00 100%) 0 0 / 300% 100%;
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+    mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+    animation: final-border-flow 4s linear infinite;
+}
+.final-title-wrap { display: flex; align-items: center; justify-content: center; gap: 2cqh; }
+.final-orn { font-size: 3.2cqh; color: #ffd75e; letter-spacing: -0.2cqh; text-shadow: 0 0 1cqh rgba(255, 210, 80, 0.8); opacity: 0; animation: final-fade-in 0.6s 0.5s ease-out both; }
+.final-orn.left { translate: 3cqh 0; animation-name: final-orn-left; }
+.final-orn.right { translate: -3cqh 0; animation-name: final-orn-right; }
+.final-title {   /* 金の文字に、光が左から右へ走る */
+    background: linear-gradient(110deg, #c98a12 0%, #ffd75e 30%, #fff6c8 42%, #ffffff 46%, #fff6c8 50%, #ffd75e 62%, #c98a12 100%) 0 0 / 250% 100%;
+    -webkit-background-clip: text; background-clip: text;
+    animation: final-title-shine 3.2s ease-in-out 0.8s infinite;
+}
+.final-medal { position: relative; }
+.final-crown {
+    position: absolute; left: 50%; top: -0.95em; translate: -50% 0; font-size: 0.8em; line-height: 1;
+    filter: drop-shadow(0 0 0.8cqh rgba(255, 210, 80, 0.9)); animation: final-crown-drop 0.6s cubic-bezier(.2,1.6,.4,1) 1.5s both, final-crown-bob 2s ease-in-out 2.1s infinite;
+}
+.final-row { position: relative; }
+.final-row.rank-1 { overflow: visible; }
+.final-row.rank-1::after {   /* 1 位の札の上を、光の帯が通り過ぎる */
+    content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+    background: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, 0.38) 48%, transparent 60%) -100% 0 / 250% 100% no-repeat;
+    animation: final-row-shine 2.8s ease-in-out 1.8s infinite;
+}
+.final-twinkles { position: absolute; inset: 0; pointer-events: none; }
+.final-twinkles > i {
+    position: absolute; font-style: normal; color: #fff3b0; font-size: 2.4cqh; text-shadow: 0 0 1cqh #ffd75e; opacity: 0;
+    animation: final-twinkle 1.8s ease-in-out infinite;
+}
+.final-twinkles > i:nth-child(1) { left: 3%; top: -30%; animation-delay: 1.6s; }
+.final-twinkles > i:nth-child(2) { left: 28%; top: 75%; animation-delay: 2.0s; font-size: 1.8cqh; }
+.final-twinkles > i:nth-child(3) { left: 56%; top: -35%; animation-delay: 2.5s; }
+.final-twinkles > i:nth-child(4) { left: 78%; top: 80%; animation-delay: 1.8s; font-size: 1.8cqh; }
+.final-twinkles > i:nth-child(5) { left: 97%; top: -20%; animation-delay: 2.3s; }
+.final-confetti.gold > i { width: 0.8cqh; height: 0.8cqh; border-radius: 50%; opacity: 0.75; box-shadow: 0 0 0.8cqh rgba(255, 215, 110, 0.9); animation-duration: 4.6s; }
+.final-fireworks { position: absolute; inset: 0; pointer-events: none; z-index: 1; }
+.final-fireworks .burst { position: absolute; width: 0; height: 0; animation: final-burst 2.4s ease-out infinite both; }
+.final-fireworks .burst > i {   /* 12 個の光の粒が、中心から放射状に飛ぶ(--a がそれぞれの向き) */
+    position: absolute; left: -0.5cqh; top: -0.5cqh; width: 1cqh; height: 1cqh; border-radius: 50%;
+    background: var(--c); box-shadow: 0 0 1.2cqh var(--c), 0 0 2.4cqh var(--c);
+    animation: final-burst-dot 2.4s ease-out infinite both; animation-delay: inherit;
+}
+@keyframes final-rays-spin { to { rotate: 360deg; } }
+@keyframes final-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes final-border-flow { to { background-position: -300% 0; } }
+@keyframes final-orn-left { from { opacity: 0; translate: 3cqh 0; } to { opacity: 1; translate: 0 0; } }
+@keyframes final-orn-right { from { opacity: 0; translate: -3cqh 0; } to { opacity: 1; translate: 0 0; } }
+@keyframes final-title-shine { 0% { background-position: 100% 0; } 60%, 100% { background-position: -50% 0; } }
+@keyframes final-crown-drop { from { opacity: 0; top: -2.4em; } to { opacity: 1; top: -0.95em; } }
+@keyframes final-crown-bob { 50% { translate: -50% -0.12em; rotate: -6deg; } }
+@keyframes final-row-shine { 0% { background-position: 150% 0; } 55%, 100% { background-position: -100% 0; } }
+@keyframes final-twinkle { 0%, 100% { opacity: 0; scale: 0.4; rotate: 0deg; } 50% { opacity: 1; scale: 1.2; rotate: 90deg; } }
+@keyframes final-burst { 0%, 100% { opacity: 0; } 5% { opacity: 1; } 70% { opacity: 0; } }
+@keyframes final-burst-dot {
+    0% { transform: rotate(var(--a)) translateY(0) scale(0.4); opacity: 0; }
+    8% { opacity: 1; }
+    55% { transform: rotate(var(--a)) translateY(-10cqh) scale(1); opacity: 1; }
+    75%, 100% { transform: rotate(var(--a)) translateY(-12cqh) scale(0.6); opacity: 0; }
+}
+/* 背の低い画面(スマホの横向き): 何も変えていないときの案内は出さず、「実行」「元に戻す」「閉じる」を左の列に収める(変更があるとき・反映したときの案内は出す) */
+@media (max-height: 360px) {
+    .detail-panel .owner-apply.idle .owner-apply-note { display: none; }
+}

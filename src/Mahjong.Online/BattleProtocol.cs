@@ -189,6 +189,9 @@ public sealed record BattleSnapshot
     /// <summary>自分の席が特別なオート(AI が代わりに打っている)なら、その設定(画面を暗くして「オート操作中」と出す)。</summary>
     public ForcedAuto? Forced { get; init; }
 
+    /// <summary>管理者が対局を一時停止しているか(止まっている間は誰も打てず、制限時間も進まない。Turn・Call・RemainingMs は送らない)。</summary>
+    public bool Paused { get; init; }
+
     /// <summary>手番の席(席 0 が自分)。</summary>
     public int CurrentSeat { get; init; }
 
@@ -258,6 +261,7 @@ public static class BattleHubNames
     public const string SetCpuLevels = nameof(SetCpuLevels);
     public const string SetForcedAuto = nameof(SetForcedAuto);
     public const string ReleaseForcedAuto = nameof(ReleaseForcedAuto);
+    public const string SetPaused = nameof(SetPaused);
 
     // サーバー → ブラウザ
     public const string RoomUpdated = nameof(RoomUpdated);

@@ -195,6 +195,81 @@ public class BattleRoomTests
     }
 
     [Fact]
+    public async Task 一時停止すると誰も打たず操作も受け付けず_再開すると最後まで進む()
+    {
+        var (room, sender) = NewRoom();
+        sender.AutoPlay.Add("a");
+        room.Join("a", "A");
+        room.Join("b", "B");
+        Assert.False(room.Pause("a"));   // 対局が始まる前は止めない
+        Assert.True(room.SetForcedAuto(1, new ForcedAuto(3)));   // b は AI に打たせる(止めている間は AI も打たない)
+        Assert.True(room.Start("a", seed: 11));
+        await WaitUntilAsync(() => sender.Snapshots.TryGetValue("a", out var s) && s.View is not null);
+
+        Assert.True(room.Pause("a"));
+        Assert.True(room.IsPaused);
+        var paused = sender.Snapshots["a"];
+        Assert.True(paused.Paused);
+        Assert.Null(paused.Turn);   // 止まっている間はボタンも残り時間も出さない
+        Assert.Null(paused.Call);
+        Assert.Null(paused.RemainingMs);
+        Assert.True(sender.Snapshots["b"].Paused);
+        await Task.Delay(300);   // 止める直前に打ち始めていた分が終わるのを待つ
+        int before = sender.SnapshotCounts["a"];
+        await Task.Delay(600);
+        Assert.Equal(before, sender.SnapshotCounts["a"]);   // 誰も打たないので、画面は送られない
+        Assert.True(room.IsPlaying);
+
+        Assert.True(room.Resume());
+        Assert.False(room.Resume());   // もう動いている
+        Assert.False(sender.Snapshots["a"].Paused);
+        await WaitUntilAsync(() => !room.IsPlaying);
+        Assert.NotNull(sender.Snapshots["a"].FinalResult);
+        Assert.Null(sender.Snapshots["a"].Error);
+    }
+
+    [Fact]
+    public async Task 一時停止している間は制限時間が減らない()
+    {
+        var (room, sender) = NewRoom(new BattleTiming
+        {
+            CpuDelayMs = 0, AutoDiscardDelayMs = 0, StartEffectMs = 0, ResultDelayMs = 0, WinResultDelayMs = 0, RoundIntroMs = 0, ReadyTimeoutMs = 60_000, TimeLimitGraceMs = 0,
+            TimeLimitMsOverride = 1500, BankMsOverride = 0,
+        });
+        room.Join("a", "A");   // 何も操作しない
+        Assert.True(room.Start("a", seed: 7));
+        await WaitUntilAsync(() => sender.Snapshots.TryGetValue("a", out var s) && (s.Turn is not null || s.Call is not null));
+        Assert.True(room.Pause("a"));
+        await Task.Delay(2500);   // 制限時間より長く止める
+        room.SubmitTurn("a", TurnAction.Discard(new Tile(0)));   // 止まっている間の操作は受け付けない(画面を送り直すだけ)
+        Assert.Null(sender.Rooms["a"].Seats[0].Forced);
+        Assert.True(sender.Snapshots["a"].Paused);
+        Assert.True(room.Resume());
+        var resumed = sender.Snapshots["a"];
+        Assert.True(resumed.Turn is not null || resumed.Call is not null);   // 時間切れにならず、まだ自分が選ぶ番
+        Assert.InRange(resumed.RemainingMs ?? -1, 1, 1500);   // 止めていた分は数えない
+        room.Close();
+    }
+
+    [Fact]
+    public async Task 一時停止した管理者が抜けたら再開する()
+    {
+        var (room, sender) = NewRoom();
+        sender.AutoPlay.Add("a");
+        room.Join("a", "A");
+        room.Join("b", "B");
+        room.UpdateSettings("a", new BattleSettings(GameLength.Tonpuu, 0));
+        Assert.True(room.Start("a", seed: 11));
+        await WaitUntilAsync(() => sender.Snapshots.TryGetValue("b", out var s) && s.View is not null);
+        Assert.True(room.Pause("b"));
+        room.Leave("a");   // ほかの人が抜けても止まったまま
+        Assert.True(room.IsPaused);
+        room.Disconnect("b");   // 止めた管理者が切断した
+        Assert.False(room.IsPaused);
+        room.Close();
+    }
+
+    [Fact]
     public async Task 解除できないオートにした管理者が抜けたら_本人が解除できるようになる()
     {
         var (room, sender) = NewRoom();

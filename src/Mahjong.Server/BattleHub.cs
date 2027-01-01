@@ -89,6 +89,21 @@ public sealed class BattleHub(RoomRegistry rooms, OwnerKey ownerKey) : Hub
         return true;
     }
 
+    /// <summary>
+    /// 管理者の合言葉を確かめ、合っていれば対局を一時停止する・再開する(<paramref name="paused"/>)。止まっている間は誰も打てず、制限時間も進まない。
+    /// 再開できるのも管理者だけ。返り値は合言葉が合っていたか。
+    /// </summary>
+    public bool SetPaused(string key, bool paused)
+    {
+        if (!ownerKey.Matches(key)) return false;
+        if (rooms.Current(Context.ConnectionId) is var (room, id))
+        {
+            if (paused) room.Pause(id);
+            else room.Resume();
+        }
+        return true;
+    }
+
     /// <summary>自分の特別なオートを解除する(管理者が「解除できる」にしたとき・時間切れで切り替わったときだけ)。返り値は解除したか。</summary>
     public bool ReleaseForcedAuto() =>
         rooms.Current(Context.ConnectionId) is var (room, id) && room.ReleaseForcedAuto(id);

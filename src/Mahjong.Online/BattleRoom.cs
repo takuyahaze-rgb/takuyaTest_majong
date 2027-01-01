@@ -220,6 +220,7 @@ public sealed class BattleRoom
                 _members.Remove(m);
             }
             FreeForcedByLocked(playerId);
+            ResumeIfPausedByLocked(playerId);
             PassHostIfNeeded();
         }
         BroadcastRoom();
@@ -241,6 +242,7 @@ public sealed class BattleRoom
             m.IsConnected = false;
             m.Agent?.TakeOverByCpu();
             FreeForcedByLocked(playerId);
+            ResumeIfPausedByLocked(playerId);
             PassHostIfNeeded();
         }
         BroadcastRoom();
@@ -287,6 +289,8 @@ public sealed class BattleRoom
                 m.Seat = Enumerable.Range(0, Settings.PlayerCount).First(s => _members.All(x => x.Seat != s));
             IsPlaying = true;
             _cts = new CancellationTokenSource();
+            ResumeLocked();   // 前の対局で止めたままなら戻す
+            lock (_pauseLock) _pausedTotalMs = 0;
             // シードは部屋主の URL のもの。部屋主でない人の「続けて対局する」では、部屋主が最後に始めたときのシード(決めていなければランダム)を使う
             if (IsHostLocked(playerId)) _hostSeed = seed;
             _seed = _hostSeed ?? Random.Shared.Next(1, 1_000_000);
@@ -417,6 +421,113 @@ public sealed class BattleRoom
         Broadcast();
         OpenGateIfAllReady();
         return true;
+    }
+
+    // ───── 一時停止(管理者だけ) ─────
+
+    private readonly object _pauseLock = new();   // 一時停止の状態(_lock の中からも読むので、こちらからは _lock を取らない)
+    private bool _paused;
+    private DateTime _pausedAt;
+    private long _pausedTotalMs;   // この対局で止まっていた時間の合計(いま止まっている分は含まない)
+    private TaskCompletionSource? _resumed;   // 止まっている間だけある(再開したら終わる)
+    private string? _pausedBy;   // 止めた管理者(その人が部屋を抜けたら再開する)
+
+    /// <summary>対局を一時停止しているか。</summary>
+    public bool IsPaused { get { lock (_pauseLock) return _paused; } }
+
+    /// <summary>この対局で止まっていた時間の合計(いま止まっていれば、その分も含める)。制限時間・待ち時間から除くのに使う。</summary>
+    internal long PausedTotalMs()
+    {
+        lock (_pauseLock) return _pausedTotalMs + (_paused ? (long)(DateTime.UtcNow - _pausedAt).TotalMilliseconds : 0);
+    }
+
+    /// <summary>止まっていれば、再開するまで待つ(止まっていなければすぐ終わる)。</summary>
+    internal Task WaitResumedAsync()
+    {
+        Task? t;
+        lock (_pauseLock) t = _resumed?.Task;
+        return t is null ? Task.CompletedTask : t.WaitAsync(Token);
+    }
+
+    /// <summary>止まっている時間を数えずに、<paramref name="ms"/> ミリ秒待つ(CPU の間・結果を出すまでの時間など)。</summary>
+    internal async Task DelayAsync(int ms)
+    {
+        var started = DateTime.UtcNow;
+        long p0 = PausedTotalMs();
+        while (true)
+        {
+            await WaitResumedAsync();
+            long left = ms - ((long)(DateTime.UtcNow - started).TotalMilliseconds - (PausedTotalMs() - p0));
+            if (left <= 0) return;
+            await Task.Delay((int)left, Token);
+        }
+    }
+
+    /// <summary>
+    /// 対局を一時停止する(管理者だけ。合言葉はハブで確かめてから呼ぶ)。止まっている間は誰も打てず(CPU・オートも打たない)、制限時間も進まない。
+    /// 返り値は止めたか(対局中でなければ止めない)。
+    /// </summary>
+    public bool Pause(string byPlayerId)
+    {
+        lock (_lock)
+        {
+            Touch();
+            if (!IsPlaying || _finalResult is not null) return false;
+            lock (_pauseLock)
+            {
+                _pausedBy = byPlayerId;
+                if (!_paused)
+                {
+                    _paused = true;
+                    _pausedAt = DateTime.UtcNow;
+                    _resumed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                }
+            }
+        }
+        BroadcastRoom();
+        Broadcast();
+        return true;
+    }
+
+    /// <summary>一時停止を解除する(管理者だけ。合言葉はハブで確かめてから呼ぶ)。返り値は止まっていたか。</summary>
+    public bool Resume()
+    {
+        bool was;
+        lock (_lock)
+        {
+            Touch();
+            was = ResumeLocked();
+        }
+        if (!was) return false;
+        BroadcastRoom();
+        Broadcast();
+        OpenGateIfAllReady();   // 止まっている間に全員が「次へ」を押していたら進む
+        return true;
+    }
+
+    /// <summary>止まっていれば再開する。返り値は止まっていたか。</summary>
+    private bool ResumeLocked()
+    {
+        TaskCompletionSource? tcs;
+        lock (_pauseLock)
+        {
+            if (!_paused) return false;
+            _paused = false;
+            _pausedTotalMs += (long)(DateTime.UtcNow - _pausedAt).TotalMilliseconds;
+            _pausedBy = null;
+            tcs = _resumed;
+            _resumed = null;
+        }
+        tcs?.TrySetResult();
+        return true;
+    }
+
+    /// <summary>止めた管理者が部屋を抜けた・切断したら再開する(解除する人がいなくなって、ずっと止まったままにならないように)。</summary>
+    private void ResumeIfPausedByLocked(string playerId)
+    {
+        bool by;
+        lock (_pauseLock) by = _paused && _pausedBy == playerId;
+        if (by) ResumeLocked();
     }
 
     /// <summary>その人が自分で特別なオートを解除する(解除できる設定のときだけ)。返り値は解除したか。</summary>
@@ -552,7 +663,7 @@ public sealed class BattleRoom
     {
         try
         {
-            if (Timing.StartEffectMs > 0) await Task.Delay(Timing.StartEffectMs, token);
+            if (Timing.StartEffectMs > 0) await DelayAsync(Timing.StartEffectMs);
             await engine.PlayAsync();
         }
         catch (OperationCanceledException)
@@ -566,6 +677,7 @@ public sealed class BattleRoom
         lock (_lock)
         {
             IsPlaying = false;
+            ResumeLocked();
             foreach (var m in _members) m.Agent = null;
             _members.RemoveAll(m => m.HasLeft);   // 対局中に部屋を出た人の席を空ける
             PassHostIfNeeded();
@@ -628,6 +740,7 @@ public sealed class BattleRoom
                     break;
                 case GameEnded g:
                     _finalResult = g.Result;
+                    ResumeLocked();   // 終局したら止めない(終局の画面は誰でも操作できる)
                     break;
             }
             CaptureViewsLocked();
@@ -637,7 +750,7 @@ public sealed class BattleRoom
 
     private async Task RevealResultAsync(RoundResult result)
     {
-        try { await Task.Delay(Timing.ResultDelayOf(result), Token); }
+        try { await DelayAsync(Timing.ResultDelayOf(result)); }
         catch (OperationCanceledException) { return; }
         lock (_lock)
         {
@@ -647,7 +760,7 @@ public sealed class BattleRoom
         Broadcast();
         OpenGateIfAllReady();   // つながっている人がいない(全員切断中)なら、すぐ次の局へ
         // 押さない人がいても、しばらくしたら次の局へ進む
-        try { await Task.Delay(Timing.ReadyTimeoutMs, Token); }
+        try { await DelayAsync(Timing.ReadyTimeoutMs); }
         catch (OperationCanceledException) { return; }
         lock (_lock) if (!ReferenceEquals(_roundResult, result)) return;
         NextRound();
@@ -657,7 +770,7 @@ public sealed class BattleRoom
     {
         lock (_lock)
         {
-            if (_roundResult is null || !_resultReady) return;
+            if (_roundResult is null || !_resultReady || IsPaused) return;   // 止まっている間は次の局へ進まない(再開したら確かめ直す)
             // 特別なオートの人は押したことにする(席を離れている人を待たない)
             if (!_members.Where(m => m.IsConnected && !m.HasLeft && m.Forced is null).All(m => m.IsReady)) return;
         }
@@ -682,7 +795,7 @@ public sealed class BattleRoom
 
     private async Task OpenGateAfterIntroAsync()
     {
-        try { await Task.Delay(Timing.RoundIntroMs, Token); }
+        try { await DelayAsync(Timing.RoundIntroMs); }
         catch (OperationCanceledException) { return; }
         lock (_lock) if (_roundResult is not null) return;   // その間にまた局が終わることはないが、念のため
         Gate.Open();
@@ -742,13 +855,15 @@ public sealed class BattleRoom
         var rot = new SeatRotation(m.Seat, _engine?.State.PlayerCount ?? Settings.PlayerCount);
         var view = _roundResult is not null && _endOfRoundViews[m.Seat] is { } end ? end : _views[m.Seat];
         var agent = m.Agent;
-        var deadline = agent?.Deadline;
+        bool paused = IsPaused;
+        var deadline = paused ? null : agent?.Deadline;   // 止まっている間は操作できない(ボタンも残り時間も出さない)
         return new BattleSnapshot
         {
             Version = ++_snapshotVersion,
             View = view is null ? null : rot.View(view),
-            Turn = agent?.PendingTurn is { } t ? rot.Turn(t) : null,
-            Call = agent?.PendingCall is { } c ? rot.Call(c) : null,
+            Turn = !paused && agent?.PendingTurn is { } t ? rot.Turn(t) : null,
+            Call = !paused && agent?.PendingCall is { } c ? rot.Call(c) : null,
+            Paused = paused,
             // 制限時間を過ぎたら負の値(過ぎた分)を送る。0 にすると、送り直したときに持ち時間が減っていないように見えてしまう
             RemainingMs = deadline is DateTime d ? (int)(d - DateTime.UtcNow).TotalMilliseconds : null,
             TimeLimitSeconds = Settings.TimeLimitSeconds,

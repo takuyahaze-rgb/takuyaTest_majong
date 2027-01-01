@@ -273,15 +273,18 @@ else
                             @if (mode == GameMode.Battle)
                             {
                                 <button class="toggle @(DetailPage == 3 ? "on" : "")" @onclick="() => detailPage = 3">参加者の画面<small>あなた以外</small></button>
-                                <button class="toggle @(DetailPage == 4 ? "on" : "")" @onclick="() => detailPage = 4">参加者のオート<small>選んだ人だけ</small></button>
+                                <button class="toggle @(DetailPage == 4 ? "on" : "")" @onclick="() => detailPage = 4">画面ロック<small>オート・一時停止</small></button>
                             }
                             @* 管理者の設定は、選んでから「実行」で反映する(「元に戻す」で、いま反映しているものに戻す)。どのページからも押せるよう、左の列の下に置く *@
                             @{ bool pending = OwnerPending; }
-                            <div class="owner-apply @(pending ? "pending" : "")">
+                            <div class="owner-apply @(pending ? "pending" : ownerApplied ? "" : "idle")">
                                 <span class="owner-apply-note">@(pending ? "まだ反映していない変更があります" : ownerApplied ? "反映しました ✓" : "選んでから「実行」で反映します")</span>
                                 <button class="primary owner-run" disabled="@(!pending)" @onclick="ApplyOwnerDraftAsync">実行</button>
-                                <button class="toggle" disabled="@(!pending)" @onclick="RevertOwnerDraft">元に戻す</button>
-                                <button class="detail-close" @onclick="() => detailOpen = false">閉じる</button>
+                                @* 「元に戻す」と「閉じる」は横に並べる(小さいスマホでも「閉じる」が下に隠れないように) *@
+                                <div class="owner-apply-row">
+                                    <button class="toggle" disabled="@(!pending)" @onclick="RevertOwnerDraft">元に戻す</button>
+                                    <button class="detail-close" @onclick="() => detailOpen = false">閉じる</button>
+                                </div>
                             </div>
                         </nav>
                     }
@@ -290,7 +293,7 @@ else
                         {
                             <div class="detail-section">音・画面</div>
                             <div class="detail-row">
-                                <span class="detail-label">CV<small>声・掛け声・牌の音</small></span>
+                                <span class="detail-label">声・効果音</span>
                                 <div class="seg">
                                     <button class="toggle @(Play.SoundOn ? "on" : "")" @onclick="() => Play.SoundOn = true">ON</button>
                                     <button class="toggle @(!Play.SoundOn ? "on" : "")" @onclick="() => Play.SoundOn = false">OFF</button>
@@ -721,6 +724,29 @@ else
                 <button class="forced-auto-quit" @onclick="QuitPressed">🚪 退局</button>
             </div>
         </div>
+    }
+
+    @if (mode == GameMode.Battle && Battle.Paused)
+    {
+        @if (Battle.IsOwner)
+        {
+            @* 管理者の画面は暗くせず、上に「一時停止中」と再開のボタンを出す(解除できるのは管理者だけ) *@
+            <div class="pause-owner-bar">
+                <span>⏸ 一時停止中<small>参加者は操作できず、時間も止まっています</small></span>
+                <button class="primary" @onclick="() => Battle.SetPausedAsync(false)">▶ 再開する</button>
+            </div>
+        }
+        else
+        {
+            @* 管理者が一時停止した: 画面を暗くして、何も操作できないようにする(時間も進まない)。退局だけはできる *@
+            <div class="pause-cover">
+                <div class="pause-box">
+                    <div class="pause-title">⏸ 一時停止中</div>
+                    <p>管理者が対局を一時停止しています。<br />再開するまで、しばらくお待ちください。</p>
+                    <button class="forced-auto-quit" @onclick="QuitPressed">🚪 退局</button>
+                </div>
+            </div>
+        }
     }
 
     @* ───── 局の結果(和了・流局の演出が終わってから出す) ───── *@
@@ -1279,12 +1305,22 @@ else
         _ => $"オート中({CpuSettings.ShortName((AiLevel)f.Level)}・{(f.CanRelease ? "本人が解除できる" : "本人は解除できない")})",
     };
 
-    /// <summary>詳細設定の「参加者のオート」のページ。</summary>
+    /// <summary>詳細設定の「画面ロック」のページ(一時停止と特別なオート)。</summary>
     private RenderFragment ForcedAutoRows() => __builder =>
     {
         var d = ForcedDraft;
         var candidates = ForcedCandidates;
         <div class="forced-page">
+        <div class="detail-section">一時停止(全員の画面を止める)</div>
+        <div class="detail-row owner-row">
+            <span class="detail-label">一時停止<small>押すとすぐ効く</small></span>
+            @* 急いで止めたいときに使うので、「実行」を待たずに押したらすぐ止める・再開する *@
+            <div class="seg">
+                <button class="toggle pause-toggle @(Battle.Paused ? "on" : "")" disabled="@(!Play.IsRunning || Play.FinalResult is not null)" @onclick="() => Battle.SetPausedAsync(true)">⏸ 止める</button>
+                <button class="toggle @(!Battle.Paused ? "on" : "")" @onclick="() => Battle.SetPausedAsync(false)">▶ 再開</button>
+            </div>
+            @Result("いま", Text(Battle.Paused ? "一時停止中(参加者は操作できず、時間も止まっている)" : "動いている"))
+        </div>
         <div class="detail-section">特別なオート(選んだ参加者だけ AI に打たせる)</div>
         <div class="detail-row owner-row">
             <span class="detail-label">オートにする人<small>押して選ぶ(何人でも)</small></span>
@@ -2369,8 +2405,21 @@ else
     private void CloseOverlaysOnResult()
     {
         object? result = Play.RoundResult is { } r ? r : Play.FinalResult is { } g && !Play.IsRunning ? g : null;
-        if (result is null || ReferenceEquals(result, overlaysClosedFor)) return;
-        overlaysClosedFor = result;
+        if (result is not null && !ReferenceEquals(result, overlaysClosedFor))
+        {
+            overlaysClosedFor = result;
+            CloseOverlays();
+        }
+        // 管理者が一時停止したら、参加者の画面で開いているものも閉じる(暗い膜の下で開いたままにしない)
+        bool pausedNow = mode == GameMode.Battle && Battle.Paused && !Battle.IsOwner;
+        if (pausedNow && !pauseSeen) CloseOverlays();
+        pauseSeen = pausedNow;
+    }
+
+    private bool pauseSeen;   // 一時停止の膜を出しているか(出し始めたときに 1 回だけ閉じる)
+
+    private void CloseOverlays()
+    {
         detailOpen = false;
         stampPanel = null;
         iconPickerOpen = false;

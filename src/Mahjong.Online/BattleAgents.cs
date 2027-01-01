@@ -39,17 +39,21 @@ internal sealed class RoomCpuAgent(IPlayerAgent inner, BattleRoom room) : IPlaye
     {
         await room.Gate.WaitAsync();
         room.CaptureViews();
-        await Task.Delay(room.Timing.CpuDelayMs, room.Token);
-        return await Inner.ChooseTurnActionAsync(view, options);
+        await room.DelayAsync(room.Timing.CpuDelayMs);   // 一時停止している間は数えない
+        var action = await Inner.ChooseTurnActionAsync(view, options);
+        await room.WaitResumedAsync();   // 考えている間に止めたら、再開するまで打たない
+        return action;
     }
 
     public async Task<CallDecision> ChooseCallAsync(PlayerView view, CallOptions options)
     {
         await room.Gate.WaitAsync();
         room.Token.ThrowIfCancellationRequested();
+        await room.WaitResumedAsync();
         var decision = await Inner.ChooseCallAsync(view, options);
         // ポン・チー・カン・ロンをするときは間をあけてから(パスはすぐ)
-        if (decision.Type != CallType.Pass) await Task.Delay(room.Timing.CpuDelayMs, room.Token);
+        if (decision.Type != CallType.Pass) await room.DelayAsync(room.Timing.CpuDelayMs);
+        await room.WaitResumedAsync();
         return decision;
     }
 }
@@ -85,29 +89,45 @@ public sealed class RemotePlayerAgent(BattleRoom room, BattleMember member, IPla
     /// <summary>鳴き・ロンの入力待ちなら、その合法手。</summary>
     public CallOptions? PendingCall { get; private set; }
 
-    /// <summary>入力待ちの締め切り(制限なしなら null)。</summary>
-    public DateTime? Deadline { get; private set; }
+    private DateTime? _deadline;   // 入力待ちを始めたときの締め切り
+    private long _pausedAtStart;   // 入力待ちを始めたときの、止まっていた時間の合計
+
+    /// <summary>入力待ちの締め切り(制限なしなら null)。一時停止していた分だけ後ろにずらす。</summary>
+    public DateTime? Deadline
+    {
+        get
+        {
+            DateTime? d; long p0;
+            lock (_lock) { d = _deadline; p0 = _pausedAtStart; }
+            return d?.AddMilliseconds(room.PausedTotalMs() - p0);
+        }
+    }
 
     public async Task<TurnAction> ChooseTurnActionAsync(PlayerView view, TurnOptions options)
     {
         await room.Gate.WaitAsync();
+        await room.WaitResumedAsync();
         room.CaptureViews();
         if (AutoTsumogiri(view, options) is { } auto)
         {
             room.Broadcast();
-            await Task.Delay(room.Timing.AutoDiscardDelayMs, room.Token);
+            await room.DelayAsync(room.Timing.AutoDiscardDelayMs);
             return auto;
         }
         if (!member.IsConnected)
         {
-            await Task.Delay(room.Timing.CpuDelayMs, room.Token);
-            return await cpu.ChooseTurnActionAsync(view, options);
+            await room.DelayAsync(room.Timing.CpuDelayMs);
+            var a = await cpu.ChooseTurnActionAsync(view, options);
+            await room.WaitResumedAsync();
+            return a;
         }
         if (member.Forced is { } forced)
         {
             // 特別なオート: AI が代わりに打つ(CPU と同じく 1 秒おいてから)
-            await Task.Delay(room.Timing.CpuDelayMs, room.Token);
-            return await ForcedAi(forced).ChooseTurnActionAsync(view, options);
+            await room.DelayAsync(room.Timing.CpuDelayMs);
+            var a = await ForcedAi(forced).ChooseTurnActionAsync(view, options);
+            await room.WaitResumedAsync();
+            return a;
         }
 
         var tcs = new TaskCompletionSource<TurnAction>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -116,7 +136,7 @@ public sealed class RemotePlayerAgent(BattleRoom room, BattleMember member, IPla
             _turn = tcs;
             _view = view;
             PendingTurn = options;
-            Deadline = DeadlineFromNow();
+            SetDeadlineLocked();
         }
         room.Broadcast();
         try
@@ -128,7 +148,7 @@ public sealed class RemotePlayerAgent(BattleRoom room, BattleMember member, IPla
         }
         finally
         {
-            lock (_lock) { _turn = null; PendingTurn = null; Deadline = null; }
+            lock (_lock) { _turn = null; PendingTurn = null; _deadline = null; }
             room.Broadcast();
         }
     }
@@ -136,12 +156,14 @@ public sealed class RemotePlayerAgent(BattleRoom room, BattleMember member, IPla
     public async Task<CallDecision> ChooseCallAsync(PlayerView view, CallOptions options)
     {
         await room.Gate.WaitAsync();
+        await room.WaitResumedAsync();
         room.CaptureViews();
         if (!member.IsConnected || member.Forced is not null)
         {
             var ai = member.IsConnected && member.Forced is { } forced ? ForcedAi(forced) : cpu;
             var decision = await ai.ChooseCallAsync(view, options);
-            if (decision.Type != CallType.Pass) await Task.Delay(room.Timing.CpuDelayMs, room.Token);
+            if (decision.Type != CallType.Pass) await room.DelayAsync(room.Timing.CpuDelayMs);
+            await room.WaitResumedAsync();
             return decision;
         }
 
@@ -151,7 +173,7 @@ public sealed class RemotePlayerAgent(BattleRoom room, BattleMember member, IPla
             _call = tcs;
             _view = view;
             PendingCall = options;
-            Deadline = DeadlineFromNow();
+            SetDeadlineLocked();
         }
         room.Broadcast();
         try
@@ -162,7 +184,7 @@ public sealed class RemotePlayerAgent(BattleRoom room, BattleMember member, IPla
         }
         finally
         {
-            lock (_lock) { _call = null; PendingCall = null; Deadline = null; }
+            lock (_lock) { _call = null; PendingCall = null; _deadline = null; }
             room.Broadcast();
         }
     }
@@ -171,6 +193,7 @@ public sealed class RemotePlayerAgent(BattleRoom room, BattleMember member, IPla
     /// <returns>受け付けたか。</returns>
     public bool Submit(TurnAction action)
     {
+        if (room.IsPaused) return false;   // 一時停止している間は操作を受け付けない
         lock (_lock)
         {
             return PendingTurn is { } o && IsLegal(o, action) && _turn?.TrySetResult(action) == true;
@@ -181,6 +204,7 @@ public sealed class RemotePlayerAgent(BattleRoom room, BattleMember member, IPla
     /// <returns>受け付けたか。</returns>
     public bool Submit(CallDecision decision)
     {
+        if (room.IsPaused) return false;
         lock (_lock)
         {
             return PendingCall is { } o && IsLegal(o, decision) && _call?.TrySetResult(decision) == true;
@@ -208,11 +232,18 @@ public sealed class RemotePlayerAgent(BattleRoom room, BattleMember member, IPla
         if (turn is not null && turnOptions is not null)
             _ = Task.Run(async () =>
             {
-                if (delayMs > 0) await Task.Delay(delayMs, room.Token);
-                turn.TrySetResult(await ai.ChooseTurnActionAsync(view, turnOptions));
+                if (delayMs > 0) await room.DelayAsync(delayMs);
+                var a = await ai.ChooseTurnActionAsync(view, turnOptions);
+                await room.WaitResumedAsync();   // 一時停止している間は打たない
+                turn.TrySetResult(a);
             });
         if (call is not null && callOptions is not null)
-            _ = Task.Run(async () => call.TrySetResult(await ai.ChooseCallAsync(view, callOptions)));
+            _ = Task.Run(async () =>
+            {
+                var d = await ai.ChooseCallAsync(view, callOptions);
+                await room.WaitResumedAsync();
+                call.TrySetResult(d);
+            });
     }
 
     /// <summary>対局をやめるときに、待っている問い合わせを打ち切る。</summary>
@@ -221,28 +252,41 @@ public sealed class RemotePlayerAgent(BattleRoom room, BattleMember member, IPla
         lock (_lock) { _turn?.TrySetCanceled(); _call?.TrySetCanceled(); }
     }
 
-    private DateTime? DeadlineFromNow()
+    private void SetDeadlineLocked()
     {
         int ms = room.Timing.TimeLimitMs(room.Settings);
-        return ms > 0 ? DateTime.UtcNow.AddMilliseconds(ms) : null;
+        _deadline = ms > 0 ? DateTime.UtcNow.AddMilliseconds(ms) : null;
+        _pausedAtStart = room.PausedTotalMs();
     }
 
     /// <summary>
     /// 操作が届くか、制限時間と持ち時間が過ぎるまで待つ。過ぎたら <paramref name="onTimeout"/> の手にする。
-    /// 1 手の制限時間を超えて考えた分は、持ち時間から減らす。
+    /// 1 手の制限時間を超えて考えた分は、持ち時間から減らす。一時停止している間は時間を数えない。
     /// </summary>
     private async Task<(T Value, bool TimedOut)> WaitAsync<T>(Task<T> input, Func<T> onTimeout)
     {
         int limitMs = room.Timing.TimeLimitMs(room.Settings);
         if (limitMs <= 0) return (await input.WaitAsync(room.Token), false);
         var started = DateTime.UtcNow;
-        var timeout = Task.Delay(limitMs + member.BankMs + room.Timing.TimeLimitGraceMs, room.Token);
-        var done = await Task.WhenAny(input, timeout);
+        long p0 = room.PausedTotalMs();
+        long ActiveMs() => (long)(DateTime.UtcNow - started).TotalMilliseconds - (room.PausedTotalMs() - p0);
+        long totalMs = limitMs + member.BankMs + room.Timing.TimeLimitGraceMs;
+        while (!input.IsCompleted)
+        {
+            room.Token.ThrowIfCancellationRequested();
+            bool paused = room.IsPaused;
+            long left = totalMs - ActiveMs();
+            if (left <= 0 && !paused) break;
+            // 止まっている間は再開を待ち、動いていれば残りの時間だけ待つ(その間に止めても、待ち終わったら数え直す)
+            var wait = paused ? room.WaitResumedAsync() : Task.Delay((int)Math.Max(1, left), room.Token);
+            await Task.WhenAny(input, wait);
+        }
         room.Token.ThrowIfCancellationRequested();
-        int overMs = (int)(DateTime.UtcNow - started).TotalMilliseconds - limitMs;
-        if (overMs > 0) member.BankMs = Math.Max(0, member.BankMs - overMs);
-        if (done != input) member.BankMs = 0;   // 時間切れなら持ち時間は使い切った
-        return done == input ? (await input, false) : (onTimeout(), true);
+        bool done = input.IsCompleted;
+        long overMs = ActiveMs() - limitMs;
+        if (overMs > 0) member.BankMs = (int)Math.Max(0, member.BankMs - overMs);
+        if (!done) member.BankMs = 0;   // 時間切れなら持ち時間は使い切った
+        return done ? (await input, false) : (onTimeout(), true);
     }
 
     /// <summary>時間切れの打牌: ツモ牌を捨てる(ツモ牌が無い・捨てられないときは最後の牌)。</summary>

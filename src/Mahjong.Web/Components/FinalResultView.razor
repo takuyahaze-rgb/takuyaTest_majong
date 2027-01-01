@@ -1,19 +1,40 @@
-@* 終局の順位表。金色の見出し・メダル・点数の棒グラフ・順に飛び出す順位の札で、1 位は光らせ、自分が 1 位なら紙吹雪を降らせる。
+@* 終局の順位表。後ろで回る光の筋・光が走る金色の見出し・メダル・数えあがる点数・点数の棒グラフ・順に飛び出す順位の札で、
+   1 位は王冠を載せて光らせ、きらめきを散らす。自分が 1 位なら花火と色とりどりの紙吹雪、そうでなければ金色の粉を降らせる。
    ボタン(続けて対局する・タイトルへ・待機画面へ)は ChildContent で受け取る。席は自分が 0 *@
 @using Mahjong.Engine
+@implements IDisposable
 
 <div class="overlay final-overlay @(MyRank == 1 ? "me-top" : "")">
+    <div class="final-rays" aria-hidden="true"></div>
+    <div class="final-confetti @(MyRank == 1 ? "" : "gold")" aria-hidden="true">
+        @for (int i = 0; i < ConfettiCount; i++)
+        {
+            var colors = MyRank == 1 ? Confetti : GoldDust;
+            <i style="left:@((i * 37 % 100))%; animation-delay:@((i * 0.23 % 3).ToString("0.00", Inv))s; background:@colors[i % colors.Length]; rotate:@(i * 47 % 360)deg"></i>
+        }
+    </div>
     @if (MyRank == 1)
     {
-        <div class="final-confetti" aria-hidden="true">
-            @for (int i = 0; i < ConfettiCount; i++)
+        @* 花火(3 か所で、時間をずらして繰り返し開く) *@
+        <div class="final-fireworks" aria-hidden="true">
+            @for (int b = 0; b < FireworkSpots.Length; b++)
             {
-                <i style="left:@((i * 37 % 100))%; animation-delay:@((i * 0.23 % 3).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture))s; background:@Confetti[i % Confetti.Length]; rotate:@(i * 47 % 360)deg"></i>
+                var (x, y, color) = FireworkSpots[b];
+                <div class="burst" style="left:@(x)%; top:@(y)%; --c:@color; animation-delay:@((0.9 + b * 0.7).ToString("0.00", Inv))s">
+                    @for (int k = 0; k < 12; k++)
+                    {
+                        <i style="--a:@(k * 30)deg"></i>
+                    }
+                </div>
             }
         </div>
     }
     <div class="dialog final-dialog">
-        <div class="final-title">終局</div>
+        <div class="final-title-wrap">
+            <span class="final-orn left" aria-hidden="true">✦━━</span>
+            <div class="final-title">終局</div>
+            <span class="final-orn right" aria-hidden="true">━━✦</span>
+        </div>
         @if (MyRank is int me)
         {
             <div class="final-sub rank-@me">@(me == 1 ? "🎉 あなたが 1 位! 🎉" : $"あなたは {me} 位")</div>
@@ -24,10 +45,21 @@
                 int seat = Result.Ranking[rank];
                 int score = Result.FinalScores[seat];
                 <li class="final-row rank-@(rank + 1) @(seat == 0 ? "me" : "")" style="animation-delay:@(Delay(rank))s">
-                    <span class="final-medal">@Medal(rank + 1)</span>
+                    <span class="final-medal">
+                        @if (rank == 0)
+                        {
+                            <span class="final-crown" aria-hidden="true">👑</span>
+                        }
+                        @Medal(rank + 1)
+                    </span>
                     <span class="final-name">@NameOf(seat)</span>
                     <span class="final-bar"><span style="width:@BarPercent(score)%; animation-delay:@(Delay(rank))s"></span></span>
-                    <span class="final-score">@score.ToString("N0")<small>点</small></span>
+                    <span class="final-score">@Shown(rank, score).ToString("N0")<small>点</small></span>
+                    @if (rank == 0)
+                    {
+                        @* 1 位の札のまわりで瞬くきらめき *@
+                        <span class="final-twinkles" aria-hidden="true"><i>✦</i><i>✧</i><i>✦</i><i>✧</i><i>✦</i></span>
+                    }
                 </li>
             }
         </ol>
@@ -42,15 +74,61 @@
     [Parameter] public int? Seed { get; set; }
     [Parameter] public RenderFragment? ChildContent { get; set; }
 
+    private static readonly System.Globalization.CultureInfo Inv = System.Globalization.CultureInfo.InvariantCulture;
     private const int ConfettiCount = 36;
     private static readonly string[] Confetti = ["#ffd75e", "#ff7aa8", "#7ad7ff", "#9dff8a", "#ffffff", "#ffa94d"];
+    private static readonly string[] GoldDust = ["#ffd75e", "#fff3b0", "#e0a823", "#ffffff"];
+    private static readonly (int X, int Y, string Color)[] FireworkSpots = [(14, 24, "#ffd75e"), (86, 20, "#ff7aa8"), (50, 10, "#7ad7ff")];
+
+    /// <summary>点数を数えあげる時間(札が出てから)。</summary>
+    private const double CountUpSeconds = 0.9;
+
+    private DateTime shownAt = DateTime.UtcNow;   // 順位表を出した時刻(点数を数えあげる起点)
+    private GameResult? countedFor;
+    private bool disposed;
+
+    protected override void OnParametersSet()
+    {
+        // 別の対局の結果に変わったら、数えあげ直す
+        if (ReferenceEquals(countedFor, Result)) return;
+        countedFor = Result;
+        shownAt = DateTime.UtcNow;
+        _ = CountUpAsync(Result);
+    }
+
+    /// <summary>点数を数えあげている間、少しずつ描き直す。</summary>
+    private async Task CountUpAsync(GameResult result)
+    {
+        double end = double.Parse(Delay(0), Inv) + CountUpSeconds;   // 最後(1 位)の札が数え終わるまで
+        while (!disposed && ReferenceEquals(countedFor, result) && (DateTime.UtcNow - shownAt).TotalSeconds < end + 0.1)
+        {
+            await Task.Delay(40);
+            if (!disposed) await InvokeAsync(StateHasChanged);
+        }
+    }
+
+    /// <summary>いま見せる点数(札が出てから、0 から最後の点数まで少しずつ増やす)。</summary>
+    private int Shown(int rank, int score)
+    {
+        double t = ((DateTime.UtcNow - shownAt).TotalSeconds - double.Parse(Delay(rank), Inv)) / CountUpSeconds;
+        return CountedScore(score, t);
+    }
+
+    /// <summary>数えあげの途中の点数(<paramref name="t"/> は 0 で始まり 1 で終わる。途中は 100 点きざみで、最後はゆっくり止まる)。</summary>
+    public static int CountedScore(int score, double t)
+    {
+        if (t >= 1) return score;
+        if (t <= 0) return 0;
+        double eased = 1 - Math.Pow(1 - t, 3);
+        return (int)Math.Round(score * eased / 100.0) * 100;
+    }
 
     /// <summary>自分(席 0)の順位(1 から)。順位表に居なければ null。</summary>
     private int? MyRank => Result.Ranking.ToList().IndexOf(0) is int i and >= 0 ? i + 1 : null;
 
     /// <summary>順位の札は 4 位から順に出てきて、最後に 1 位が出る。</summary>
     private string Delay(int rank) =>
-        (0.3 + (Result.Ranking.Count - 1 - rank) * 0.35).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
+        (0.3 + (Result.Ranking.Count - 1 - rank) * 0.35).ToString("0.00", Inv);
 
     public static string Medal(int rank) => rank switch { 1 => "🥇", 2 => "🥈", 3 => "🥉", _ => "4" };
 
@@ -65,4 +143,6 @@
     }
 
     private int BarPercent(int score) => BarPercent(score, Result.FinalScores.Max());
+
+    public void Dispose() => disposed = true;
 }

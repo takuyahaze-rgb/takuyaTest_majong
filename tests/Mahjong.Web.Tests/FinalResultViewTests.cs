@@ -19,4 +19,16 @@ public class FinalResultViewTests
         Assert.Equal(4, FinalResultView.BarPercent(-3000, 48000));
         Assert.Equal(0, FinalResultView.BarPercent(0, 0));
     }
+
+    [Fact]
+    public void 点数は0から数えあげて_終わったら最後の点数になる()
+    {
+        Assert.Equal(0, FinalResultView.CountedScore(32400, -0.5));
+        Assert.Equal(0, FinalResultView.CountedScore(32400, 0));
+        int half = FinalResultView.CountedScore(32400, 0.5);
+        Assert.InRange(half, 16200, 32400);   // 最初に速く増え、最後はゆっくり
+        Assert.Equal(0, half % 100);
+        Assert.Equal(32400, FinalResultView.CountedScore(32400, 1));
+        Assert.Equal(-3000, FinalResultView.CountedScore(-3000, 2));
+    }
 }

@@ -595,6 +595,16 @@ public sealed class BattleClient(IKeyValueStorage storage) : IGameSession, IAsyn
     /// <summary>自分の席が特別なオート(AI が代わりに打っている)なら、その設定(対局中だけ)。</summary>
     public ForcedAuto? Forced => _snapshot is { IsRunning: true } s ? s.Forced : null;
 
+    /// <summary>管理者が対局を一時停止しているか(対局中で、終局していないときだけ)。</summary>
+    public bool Paused => _snapshot is { IsRunning: true, Paused: true, FinalResult: null };
+
+    /// <summary>対局を一時停止する・再開する(管理者だけ。サーバーが合言葉を確かめる)。</summary>
+    public async Task SetPausedAsync(bool paused)
+    {
+        if (IsOwner && Room is not null && await OwnerKeyAsync() is { } key)
+            await TrySendAsync(h => h.InvokeAsync<bool>(BattleHubNames.SetPaused, key, paused));
+    }
+
     /// <summary>特別なオートを自分で解除する(解除できるときだけ。サーバーが断れば何も変わらない)。</summary>
     public async Task ReleaseForcedAutoAsync()
     {
