@@ -90,7 +90,7 @@ public class HeroineAssetsTests
         Assert.True(z.IsGuest);
         Assert.Equal("相棒認定", z.BondName);
         Assert.Equal(Heroine.MaxHearts, z.Reactions.Count);
-        Assert.False(string.IsNullOrWhiteSpace(z.LossLine));
+        Assert.Equal(5, z.LossLines.Count);
         // 「はんぶんこ」の前に、包みの中身のナレーションが入る
         Assert.Contains("はんぶんこ", z.ConfessionLines[5]);
         Assert.Equal("包みの中身は、ずんだ餅がふたつ。", z.ConfessionNarration(5));
@@ -171,5 +171,20 @@ public class HeroineRewardPickTests
         Assert.Equal("zundamon", HeroineCatalog.AdminOrder[0].Id);
         Assert.Equal(HeroineCatalog.All.Count, HeroineCatalog.AdminOrder.Count);
         Assert.Equal(["zundamon"], HeroineCatalog.DefaultUnlocked);
+    }
+
+    [Fact]
+    public void どの画面も_ずんだもん_ひより_玲奈_美月_美羽の順に並べる()
+    {
+        string[] order = ["zundamon", "hiyori", "rena", "mitsuki", "miu"];
+        Assert.Equal(order, HeroineCatalog.All.Select(h => h.Id));
+        Assert.Equal(order, HeroineCatalog.AdminOrder.Select(h => h.Id));
+        Assert.Equal(order, OwnerIcons.All.Select(i => i.Id).Where(order.Contains));
+        // 声の枠・キャラクタースタンプも同じ順
+        Assert.Equal(order, HeroineVoices.Slots.Select(v => v.HeroineId).Distinct());
+        Assert.Equal(["zundamon", "hiyori", "rena"], Stamps.Characters.Select(c => c.Id));
+        Assert.Equal(["zundamon", "hiyori", "rena"], Stamps.CharacterStamps.Select(s => s.Character).Distinct());
+        // URL に遊べる子を書くときも同じ順
+        Assert.Equal("hiyori,rena", GameModes.ToHeroinesQuery(["rena", "hiyori"]));
     }
 }

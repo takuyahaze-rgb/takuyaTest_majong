@@ -31,7 +31,7 @@ public class HeroineVoicesTests
         Assert.Equal(["hiyori", "zundamon"], standard.Keys.Order());
         Assert.Equal("rena:standard", HeroineVoices.ToQuery(standard));
         Assert.Empty(HeroineVoices.Parse("rena:standard,hiyori:standard,zundamon:standard"));
-        Assert.Equal("rena:standard,hiyori:standard,zundamon:standard", HeroineVoices.ToQuery(new Dictionary<string, HeroineVoice>()));
+        Assert.Equal("zundamon:standard,hiyori:standard,rena:standard", HeroineVoices.ToQuery(new Dictionary<string, HeroineVoice>()));
         Assert.Equal("", HeroineVoices.ToQuery(null));
         Assert.Single(HeroineVoices.For("rena"));
         Assert.Empty(HeroineVoices.For("miu"));
@@ -55,7 +55,7 @@ public class HeroineVoicesTests
         var link = new ShareLink("abc234defg", DateTimeOffset.Now, true, "modes=normal,heroine&hearts=rena:3");
         Assert.Equal("metan", ShareLinks.HeroineVoicesOf(link)["rena"].Id);   // 指定なしはオリジナルの声
         var list = ShareLinkList.Empty.Add(link).SetHeroineVoices(link.Id, new Dictionary<string, HeroineVoice>());
-        Assert.Equal("modes=normal,heroine&hearts=rena:3&hvoice=rena:standard,hiyori:standard,zundamon:standard", list.Find(link.Id)!.Query);
+        Assert.Equal("modes=normal,heroine&hearts=rena:3&hvoice=zundamon:standard,hiyori:standard,rena:standard", list.Find(link.Id)!.Query);
         Assert.Empty(ShareLinks.HeroineVoicesOf(list.Find(link.Id)!));
         Assert.Equal(link.Query, list.SetHeroineVoices(link.Id, HeroineVoices.Parse("rena:metan")).Find(link.Id)!.Query);
     }
@@ -70,10 +70,46 @@ public class HeroineVoicesTests
             var paths = new List<string> { v.Intro, v.Select };
             paths.AddRange(Enumerable.Range(1, Heroine.MaxHearts).Select(v.Reaction));
             paths.AddRange(Enumerable.Range(0, h.ConfessionLines.Count).Select(v.Confession));
-            if (h.LossLine is not null) paths.Add(v.Loss);   // 負けたときの一言(ずんだもん)
+            paths.AddRange(Enumerable.Range(0, h.LossLines.Count).Select(v.Loss));       // 負けたときの一言
+            paths.AddRange(Enumerable.Range(0, h.MaxWinLines.Count).Select(v.MaxWin));   // 好感度 MAX で勝ったときの一言
             foreach (var path in paths)
                 Assert.True(File.Exists(Path.Combine(root, path)), $"{h.Name}の{v.Name}の声 {path} が無い");
         }
+    }
+
+    [Fact]
+    public void 玲奈とひよりとずんだもんは負けたときと好感度MAXで勝ったときの一言が5つずつある()
+    {
+        foreach (var id in new[] { "rena", "hiyori", "zundamon" })
+        {
+            var h = HeroineCatalog.Find(id)!;
+            Assert.Equal(5, h.LossLines.Count);
+            Assert.Equal(5, h.MaxWinLines.Count);
+            Assert.Equal(5, h.LossLines.Distinct().Count());
+            Assert.Equal(5, h.MaxWinLines.Distinct().Count());
+        }
+        // まだ用意していない子は無い(局の結果には出さない)
+        Assert.Empty(HeroineCatalog.Find("mitsuki")!.LossLines);
+        Assert.Empty(HeroineCatalog.Find("miu")!.MaxWinLines);
+    }
+
+    [Fact]
+    public void 勝敗の一言はランダムに選び前と同じものは続けない()
+    {
+        Assert.Null(HeroineLines.Pick(0, null));
+        Assert.Equal(0, HeroineLines.Pick(1, 0));
+        var random = new Random(1);
+        int? prev = null;
+        var seen = new HashSet<int>();
+        for (int i = 0; i < 200; i++)
+        {
+            int n = HeroineLines.Pick(5, prev, random)!.Value;
+            Assert.InRange(n, 0, 4);
+            Assert.NotEqual(prev, n);
+            seen.Add(n);
+            prev = n;
+        }
+        Assert.Equal(5, seen.Count);   // 5 つとも出る
     }
 
     [Fact]

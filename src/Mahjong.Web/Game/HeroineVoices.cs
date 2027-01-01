@@ -9,7 +9,8 @@ namespace Mahjong.Web.Game;
 /// <param name="HeroineId">この声で話す女の子。</param>
 /// <param name="Folder">
 /// 音声のフォルダ(wwwroot からの相対パス)。自己紹介 intro.wav・選んだとき select.wav・
-/// ハートが増えたときの一言 reaction_{1〜5}.wav・告白 confession_{1〜}.wav を置く。
+/// ハートが増えたときの一言 reaction_{1〜5}.wav・負けたときの一言 loss_{1〜}.wav・好感度 MAX で勝ったときの一言 win_{1〜}.wav・
+/// 告白 confession_{1〜}.wav を置く。
 /// </param>
 /// <param name="Credit">画面に出すクレジット(音声ソフトの利用規約で表記が要る。要らない声・まだ用意していない声は null)。</param>
 /// <param name="Ready">
@@ -25,8 +26,11 @@ public sealed record HeroineVoice(string Id, string Name, string HeroineId, stri
     /// <summary>ハートが <paramref name="hearts"/> 個になったときの一言。</summary>
     public string Reaction(int hearts) => $"{Folder}/reaction_{Math.Clamp(hearts, 1, Heroine.MaxHearts)}.wav";
 
-    /// <summary>先輩(自分)以外が和了したときの一言(<see cref="Heroine.LossLine"/> のある子だけ)。</summary>
-    public string Loss => $"{Folder}/loss.wav";
+    /// <summary>先輩(自分)以外が和了したときの一言(<see cref="Heroine.LossLines"/> の <paramref name="index"/> 番目。0 から)。</summary>
+    public string Loss(int index) => $"{Folder}/loss_{index + 1}.wav";
+
+    /// <summary>好感度 MAX で先輩(自分)が和了したときの一言(<see cref="Heroine.MaxWinLines"/> の <paramref name="index"/> 番目。0 から)。</summary>
+    public string MaxWin(int index) => $"{Folder}/win_{index + 1}.wav";
 
     /// <summary>告白のセリフ(<paramref name="index"/> は 0 から)。</summary>
     public string Confession(int index) => $"{Folder}/confession_{index + 1}.wav";
@@ -35,11 +39,13 @@ public sealed record HeroineVoice(string Id, string Name, string HeroineId, stri
 public static class HeroineVoices
 {
     /// <summary>
-    /// 声の一覧(管理者画面に並べる順。まだ用意していない声 Ready = false も入る)。
+    /// 声の一覧(まだ用意していない声 Ready = false も入る。管理者画面には女の子の順 HeroineCatalog.DisplayOrder で並べる)。
     /// どの女の子にもオリジナルの声の枠を 1 つずつ置いておき、音声ができたらすぐ差し替えられるようにする。
     /// </summary>
     public static readonly IReadOnlyList<HeroineVoice> Slots =
     [
+        .. new HeroineVoice[]
+        {
         // HerionImage/RenaVoice の音声(VOICEVOX の四国めたん あまあま)。利用規約により「VOICEVOX:四国めたん」と表記する。
         // 元のファイルは tools/VoiceGen -- --voicevox で前後の無音を削って写す
         new("metan", "四国めたん", "rena", "sounds/voices/metan/rena", "VOICEVOX:四国めたん"),
@@ -50,6 +56,7 @@ public static class HeroineVoices
         new("original", "オリジナル", "miu", "sounds/voices/original/miu", null, Ready: false),
         // ゲストのずんだもん(VOICEVOX のずんだもん ノーマル。tools/VoiceGen -- --voicevox-heroine zundamon で HerionImage/ZundamonVoice に作り、-- --voicevox で写す)
         new("zundamon", "ずんだもん", "zundamon", "sounds/voices/zundamon/zundamon", "VOICEVOX:ずんだもん"),
+        }.OrderBy(v => HeroineCatalog.OrderOf(v.HeroineId)),
     ];
 
     /// <summary>選べる声(音声を用意してある声だけ)。</summary>

@@ -85,7 +85,8 @@ static class VoicevoxMake
         Directory.CreateDirectory(store);
         var lines = new List<string> { heroine.SelfIntro, heroine.SelectLine };
         lines.AddRange(heroine.Reactions);
-        if (heroine.LossLine is { } loss) lines.Add(loss);
+        lines.AddRange(heroine.LossLines);
+        lines.AddRange(heroine.MaxWinLines);
         lines.AddRange(heroine.ConfessionLines);
 
         // 用意してもらった声を先に、ここで作った声をあとに探す
@@ -129,7 +130,7 @@ static class VoicevoxMake
 
     /// <summary>
     /// 対応表(<see cref="LineMapName"/>)を読む。セリフ → ファイルの場所(フルパス)。<paramref name="sourceDirs"/> のどこかにあれば読む。
-    /// 対応表の場所は、対応表のあるフォルダの 1 つ上(HerionImage)から数える。
+    /// 対応表の場所は、対応表のあるフォルダの 1 つ上(HerionImage)から数える(HerionImage/{名前}Voice/勝敗ボイス のように 1 つ深いフォルダの対応表は、2 つ上から)。
     /// </summary>
     public static Dictionary<string, string> ReadLineMap(IEnumerable<string> sourceDirs)
     {
@@ -139,8 +140,14 @@ static class VoicevoxMake
             string path = Path.Combine(d, LineMapName);
             if (!File.Exists(path)) continue;
             string baseDir = Path.GetDirectoryName(Path.GetFullPath(d))!;
+            string upperDir = Path.GetDirectoryName(baseDir) ?? baseDir;
             foreach (string line in File.ReadAllLines(path))
-                if (line.Split('\t', 2) is [var file, var text]) result[text] = Path.GetFullPath(Path.Combine(baseDir, file));
+                if (line.Split('\t', 2) is [var file, var text])
+                {
+                    string full = Path.GetFullPath(Path.Combine(baseDir, file));
+                    if (!File.Exists(full)) full = Path.GetFullPath(Path.Combine(upperDir, file));
+                    result[text] = full;
+                }
         }
         return result;
     }

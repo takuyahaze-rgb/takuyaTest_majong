@@ -67,7 +67,9 @@ static class Voicevox
         {
             string name = char.ToUpperInvariant(v.HeroineId[0]) + v.HeroineId[1..];
             // HerionImage/{名前}Voice と、HerionImage/{名前}/voice(用意してもらった声。こちらを優先する)から写す
-            string[] sources = new[] { Path.Combine(repoRoot, "HerionImage", name + "Voice"), Path.Combine(repoRoot, "HerionImage", name, "voice") }
+            // 負けたとき・好感度 MAX で勝ったときの一言は HerionImage/{名前}Voice/勝敗ボイス に分けて置いてある
+            string winLoseDir = Path.Combine(repoRoot, "HerionImage", name + "Voice", WinLoseFolder);
+            string[] sources = new[] { Path.Combine(repoRoot, "HerionImage", name + "Voice"), winLoseDir, Path.Combine(repoRoot, "HerionImage", name, "voice") }
                 .Where(d => Directory.Exists(d) && Directory.GetFiles(d, "*.wav").Length > 0).ToArray();
             if (sources.Length == 0)
             {
@@ -88,6 +90,14 @@ static class Voicevox
                 string store = Path.Combine(repoRoot, "mahjong_hiyori_route", "voice");
                 Directory.CreateDirectory(store);
                 foreach (string f in Directory.GetFiles(Path.Combine(repoRoot, "HerionImage", name + "Voice")).Where(f => f.EndsWith(".wav") || f.EndsWith(".txt")))
+                    File.Copy(f, Path.Combine(store, Path.GetFileName(f)), overwrite: true);
+            }
+            // 勝敗の一言の元の声(と対応表)は、保管フォルダ mahjong_win_lose_voice/{名前}/ にも置く
+            if (Directory.Exists(winLoseDir))
+            {
+                string store = Path.Combine(repoRoot, "mahjong_win_lose_voice", name);
+                Directory.CreateDirectory(store);
+                foreach (string f in Directory.GetFiles(winLoseDir).Where(f => f.EndsWith(".wav") || f.EndsWith(".txt")))
                     File.Copy(f, Path.Combine(store, Path.GetFileName(f)), overwrite: true);
             }
             CopyHeroine(sources, Path.Combine(soundsDir, v.Folder.Replace('/', Path.DirectorySeparatorChar)["sounds/".Length..]), v.HeroineId);
@@ -129,7 +139,8 @@ static class Voicevox
         var heroine = Mahjong.Web.Game.HeroineCatalog.Find(heroineId) ?? throw new ArgumentException($"{heroineId} という女の子はいません。");
         var lines = new List<(string Text, string Id)> { (heroine.SelfIntro, "intro"), (heroine.SelectLine, "select") };
         lines.AddRange(heroine.Reactions.Select((t, i) => (t, $"reaction_{i + 1}")));
-        if (heroine.LossLine is { } loss) lines.Add((loss, "loss"));
+        lines.AddRange(heroine.LossLines.Select((t, i) => (t, $"loss_{i + 1}")));
+        lines.AddRange(heroine.MaxWinLines.Select((t, i) => (t, $"win_{i + 1}")));
         lines.AddRange(heroine.ConfessionLines.Select((t, i) => (t, $"confession_{i + 1}")));
 
         // 後ろのフォルダほど優先する(同じセリフの声があれば、後ろのフォルダの番号の大きい方を使う)
@@ -161,6 +172,9 @@ static class Voicevox
             Console.WriteLine($"{path} ← {Path.GetFileName(source)} ({samples.Length / (double)rate:0.00} 秒 → {trimmed.Length / (double)rate:0.00} 秒)");
         }
     }
+
+    /// <summary>負けたとき・好感度 MAX で勝ったときの一言の声を置くフォルダ(HerionImage/{名前}Voice の中)。</summary>
+    public const string WinLoseFolder = "勝敗ボイス";
 
     /// <summary>この文字数以上、書き出しが一致したら同じセリフとみなす。</summary>
     private const int MinMatch = 5;

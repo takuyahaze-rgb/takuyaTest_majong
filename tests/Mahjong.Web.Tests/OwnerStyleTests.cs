@@ -11,7 +11,7 @@ public class OwnerStyleTests
     [Fact]
     public void 端末に保存した形から読み戻せる_壊れた値は捨てる()
     {
-        var style = Both(new OwnerSide("standard", "zundamon", true, ["zundamon_2", "rena_1"], ["rena", "zundamon"]),
+        var style = Both(new OwnerSide("standard", "zundamon", true, ["zundamon_2", "rena_1"], ["zundamon", "rena"]),
                          new OwnerSide(null, "metan", false, [], null));
         Assert.Equal(style, OwnerStyle.Parse(style.Format()));
         foreach (var s in new[] { OwnerStyle.None, Both(new OwnerSide(Stamps: []), OwnerSide.None), Both(OwnerSide.None, new OwnerSide(Icons: [])) })
@@ -82,7 +82,7 @@ public class OwnerStyleTests
 
         var i = OwnerSide.None.ChooseIcons(true, ["zundamon"]);
         Assert.Equal(["zundamon"], i.Icons);
-        Assert.Equal(["rena", "zundamon"], i.ToggleIcon("rena").Icons);   // 並びはアイコンの順
+        Assert.Equal(["zundamon", "rena"], i.ToggleIcon("rena").Icons);   // 並びはアイコンの順
         Assert.True(i.HasIcon("zundamon"));
         Assert.Equal([], i.ToggleIcon("zundamon").Icons!);
 
@@ -99,7 +99,7 @@ public class OwnerStyleTests
         Assert.False(OwnerStyles.TextStampsOn(false, none));
         Assert.True(OwnerStyles.TextStampsOn(true, none));
         Assert.Equal(new HashSet<string> { "zundamon_1", "zundamon_2" }, OwnerStyles.CharacterStampsOn(["zundamon_1", "zundamon_2"], none));
-        Assert.Equal(["rena", "zundamon"], OwnerStyles.IconsOn(["zundamon", "rena"], none).Select(i => i.Id));
+        Assert.Equal(["zundamon", "rena"], OwnerStyles.IconsOn(["zundamon", "rena"], none).Select(i => i.Id));
         // 参加者の画面を「使えない」にしたら、ほかの人は URL で使えても使えない
         var style = Both(new OwnerSide(TextStamps: true, Stamps: ["rena_1"], Icons: ["rena"]), new OwnerSide(TextStamps: false, Stamps: [], Icons: []));
         SeatStyle?[] guest = [null, style.Shared, null, null];
@@ -131,9 +131,9 @@ public class OwnerStyleTests
     [Fact]
     public void URLの選べるアイコンは知らないものを捨て_アイコンの順に並べる()
     {
-        Assert.Equal(["rena", "zundamon"], OwnerIcons.ParseAllowed("zundamon,nobody,rena"));
+        Assert.Equal(["zundamon", "rena"], OwnerIcons.ParseAllowed("zundamon,nobody,rena"));
         Assert.Empty(OwnerIcons.ParseAllowed(null));
-        Assert.Equal("rena,zundamon", OwnerIcons.ToQuery(["zundamon", "rena", "x"]));
+        Assert.Equal("zundamon,rena", OwnerIcons.ToQuery(["zundamon", "rena", "x"]));
         Assert.Equal(["zundamon"], OwnerIcons.DefaultAllowed);
         string url = GameModes.ShareUrl("https://example/", [GameMode.Normal], icons: ["zundamon"]);
         Assert.Equal("https://example/?icons=zundamon", url);

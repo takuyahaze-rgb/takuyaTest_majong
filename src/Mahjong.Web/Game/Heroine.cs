@@ -49,8 +49,17 @@ public sealed record Heroine
     /// <summary>ハート 5 個の場面の呼び方(ふつうは「告白」。ずんだもんは「相棒認定」)。アルバム・紹介画面の文字に使う。</summary>
     public string BondName { get; init; } = "告白";
 
-    /// <summary>先輩(自分)以外が和了したときの一言(局の結果に出す。無い子は出さない)。</summary>
-    public string? LossLine { get; init; }
+    /// <summary>
+    /// 先輩(自分)以外が和了したときの一言(局の結果に出す。ランダムに 1 つ。無い子は出さない)。
+    /// 声は {声のフォルダ}/loss_{番号}.wav。
+    /// </summary>
+    public IReadOnlyList<string> LossLines { get; init; } = [];
+
+    /// <summary>
+    /// 好感度がすでに MAX(ハート 5 個)のときに先輩(自分)が和了したときの一言(ランダムに 1 つ。無い子はハート 5 個の一言のまま)。
+    /// 声は {声のフォルダ}/win_{番号}.wav。
+    /// </summary>
+    public IReadOnlyList<string> MaxWinLines { get; init; } = [];
 
     /// <summary>
     /// 告白のセリフの前に出す地の文(セリフの番号 0 から → 文)。セリフの途中で場面が動くとき(包みを開けた など)に、そのセリフの上に小さく出す。
@@ -166,7 +175,8 @@ public sealed record Heroine
 /// </summary>
 public static class HeroineCatalog
 {
-    public static readonly IReadOnlyList<Heroine> All =
+    /// <summary>女の子の中身(書いた順。並べる順は <see cref="DisplayOrder"/> で決める)。</summary>
+    private static readonly IReadOnlyList<Heroine> Defined =
     [
         new()
         {
@@ -202,6 +212,22 @@ public static class HeroineCatalog
                 "先輩さぁ……私のこと、好きでしょ? ……冗談ですよ、たぶん。",
                 "さっき、ほかの子のこと見てましたよね? ……べつに、怒ってませんけど?",
                 "先輩の隣は、ずーっと私の席ですからね? 予約済みです♡",
+            ],
+            LossLines =
+            [
+                "あーあ、負けちゃいましたね? ……そんな顔しないでください。ちゃんと慰めてあげますから。",
+                "ふふっ、悔しがってる先輩も、けっこうかわいいですよ?",
+                "今の、私に見とれてたからですよね? ……そういうことにしておいてあげます。",
+                "負けた先輩には、罰ゲームです。……私とカフェ、付き合ってくださいね?",
+                "次は勝ってくださいね? ……先輩のかっこいいところ、見たいんですから。",
+            ],
+            MaxWinLines =
+            [
+                "さすが、私の先輩です♡ ……ごほうび、何がいいですか?",
+                "もう、かっこよすぎです。……これ以上好きにさせて、どうするつもりなんですか?",
+                "勝ったときの顔、ほかの子には見せちゃだめですよ? ……私だけの、特別なんですから。",
+                "ふふっ、ドキドキしちゃいました。……私の余裕がなくなるの、先輩のせいですよ?",
+                "やっぱり先輩の隣は、私じゃなきゃだめですね。……異論は、認めません♡",
             ],
             ConfessionIntro = "対局のあと、玲奈に「ちょっとだけ、いいですか?」と袖を引かれた。いつもの余裕たっぷりの笑顔が、今日はなんだかぎこちない。",
             ConfessionIntroParts =
@@ -301,6 +327,22 @@ public static class HeroineCatalog
                 "ねえ、私たちって結構お似合いだと思わない?",
                 "最近、ほかの女の子と仲良くない? ……ちょっと妬いちゃうな",
                 "もう幼なじみってだけじゃ、満足できないよ……?",
+            ],
+            LossLines =
+            [
+                "あちゃー、負けちゃったね。でも大丈夫、私がついてるよ!",
+                "昔も負けると、そうやってむくれてたよね。……ふふ、変わってないなぁ。",
+                "元気出して! 帰りに甘いもの食べに行こ? 今日は私のおごり!",
+                "悔しい顔も、一枚撮っちゃおうかな? ……うそうそ、次は笑顔で撮ろうね!",
+                "勝っても負けても、こうして一緒にいられるだけで、私はうれしいよ。",
+            ],
+            MaxWinLines =
+            [
+                "すごいすごい! ねえ、記念に写真撮ろう? もっとくっついて!",
+                "えへへ、かっこよかったよ。……昔から、ずっとそう思ってたんだからね?",
+                "勝ったごほうびに、二人っきりでお祝いしよう? ……あ、今、私の顔、赤くなってないよね?",
+                "こんなにかっこいいと、ほかの子が放っておかないよ……。ちゃんと、私だけ見ててね?",
+                "これからも一番近くで、あなたが勝つところ、見せてね。……大好きだよ!",
             ],
             ConfessionIntro = "麻雀の対局が終わったあと、ひよりがいつもより少しだけ真剣な顔で近づいてきた。",
             ConfessionLines =
@@ -413,7 +455,22 @@ public static class HeroineCatalog
                 "さっき發を引いたのだ！ 緑なのだ！ ぬしにも、この嬉しさを分けてあげるのだ！",
                 "決めたのだ！ ぬしは今日から、ボクの一番の相棒なのだ！",
             ],
-            LossLine = "うう、ボクの応援が足りなかったのだ……。でも大丈夫なのだ。次は二倍応援するのだ！",
+            LossLines =
+            [
+                "負けちゃったのだ……。こういうときは、ずんだ餅を食べて元気を出すのだ！",
+                "ぬしは悪くないのだ。牌が、ちょっと照れてただけなのだ。",
+                "ボクなんて、いつも先に上がられているのだ。……あれ、なぐさめになってないのだ？",
+                "落ち込まなくていいのだ。ぬしがすごいのは、ボクがちゃんと知っているのだ！",
+                "次こそ勝つのだ！ 作戦は……これから二人で考えるのだ！",
+            ],
+            MaxWinLines =
+            [
+                "やったのだ！ さすがはボクの相棒なのだ！ ボクも鼻が高いのだ！",
+                "ぬしとボクがそろえば、無敵なのだ！ ……ボクは、応援してただけなのだ。",
+                "お祝いのずんだ餅なのだ！ もちろん、はんぶんこなのだ！",
+                "今の上がり、しびれたのだ！ ボクもいつか、緑一色で続くのだ！",
+                "何回勝っても、ぬしと喜ぶのは飽きないのだ。……いま、いいことを言ったのだ。聞いてたのだ？",
+            ],
             ConfessionIntro = "対局のあと。ずんだもんが、小さな包みを背中に隠して立っている。さっきから何か言いかけては、やめている。",
             ConfessionIntroParts =
             [
@@ -440,6 +497,23 @@ public static class HeroineCatalog
         },
     ];
 
+    /// <summary>
+    /// 女の子を並べる順(管理者画面・URL 管理画面・おでかけモードのキャラクター選択・アルバム・アイコン・声など、どの画面もこの順)。
+    /// ユーザーの指定で 1. ずんだもん 2. 天野 ひより 3. 月城 玲奈 4. 白河 美月 5. 望月 美羽。新しい子を足すときも、この並びに入れる。
+    /// </summary>
+    public static readonly IReadOnlyList<string> DisplayOrder = ["zundamon", "hiyori", "rena", "mitsuki", "miu"];
+
+    /// <summary><see cref="DisplayOrder"/> での順番(0 から。並びに無い子は最後)。ほかの一覧(声・スタンプなど)を並べるときにも使う。</summary>
+    public static int OrderOf(string heroineId)
+    {
+        for (int i = 0; i < DisplayOrder.Count; i++)
+            if (DisplayOrder[i] == heroineId) return i;
+        return int.MaxValue;
+    }
+
+    /// <summary>女の子の一覧(<see cref="DisplayOrder"/> の順)。</summary>
+    public static readonly IReadOnlyList<Heroine> All = [.. Defined.OrderBy(h => OrderOf(h.Id))];
+
     public static Heroine? Find(string? id) => All.FirstOrDefault(h => h.Id == id);
 
     /// <summary>
@@ -452,14 +526,31 @@ public static class HeroineCatalog
     public static IReadOnlySet<string> RewardStamps(Func<string, bool> isConfessed) =>
         All.Where(h => isConfessed(h.Id)).SelectMany(h => h.RewardStamps).ToHashSet();
 
-    /// <summary>管理者画面・URL 管理画面に並べる順(ゲストのずんだもんをいちばん先に、そのあとは紹介の順)。</summary>
-    public static IReadOnlyList<Heroine> AdminOrder { get; } = [.. All.Where(h => h.IsGuest), .. All.Where(h => !h.IsGuest)];
+    /// <summary>管理者画面・URL 管理画面に並べる順(<see cref="All"/> と同じ <see cref="DisplayOrder"/> の順)。</summary>
+    public static IReadOnlyList<Heroine> AdminOrder => All;
 
     /// <summary>管理者画面で、最初から解放しておく子(ゲストのずんだもんだけ)。</summary>
     public static IReadOnlyList<string> DefaultUnlocked { get; } = ["zundamon"];
 }
 
 /// <summary>ヒロインモードで使う絵(tools/ImagePrep で HerionImage から作る)。</summary>
+/// <summary>局の結果の一言(負けたとき・好感度 MAX で勝ったとき)をランダムに選ぶ。</summary>
+public static class HeroineLines
+{
+    /// <summary>
+    /// <paramref name="count"/> 個の中から 1 つの番号(0 から)をランダムに選ぶ。2 個以上あれば、前の局と同じ番号(<paramref name="previous"/>)は続けない。
+    /// 1 つも無ければ null。
+    /// </summary>
+    public static int? Pick(int count, int? previous, Random? random = null)
+    {
+        if (count <= 0) return null;
+        random ??= Random.Shared;
+        if (count == 1) return 0;
+        int n = random.Next(previous is >= 0 && previous < count ? count - 1 : count);
+        return previous is int p && p >= 0 && p < count && n >= p ? n + 1 : n;
+    }
+}
+
 public static class HeroinePictures
 {
     /// <summary>開始画面の背景。開くたびにランダムに 1 枚選ぶ。</summary>

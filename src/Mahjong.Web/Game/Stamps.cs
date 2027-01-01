@@ -46,9 +46,10 @@ public static class Stamps
     /// <summary>キャラクタースタンプのキャラ(管理者画面に並べる順)。</summary>
     public static readonly IReadOnlyList<StampCharacter> Characters =
     [
+        // 並びは HeroineCatalog.DisplayOrder と同じ(ずんだもん → 天野 ひより → 月城 玲奈)
         new("zundamon", "ずんだもん", "Zundamon", "VOICEVOX:ずんだもん"),
-        new("rena", "月城 玲奈", "Rena", "VOICEVOX:四国めたん"),
         new("hiyori", "天野 ひより", "Hiyori", "VOICEVOX:春日部つむぎ"),
+        new("rena", "月城 玲奈", "Rena", "VOICEVOX:四国めたん"),
     ];
 
     /// <summary>すべてのスタンプ(キャラクタースタンプ → 文字のスタンプの順。パレットもこの順に並べる)。</summary>
@@ -57,12 +58,12 @@ public static class Stamps
         // キャラクタースタンプ(stamp/{Folder}/{キャラ}_stamp_{番号}.png と、voice/ の番号の同じ声)
         new("zundamon_1", "こんにちは。ずんだもんなのだ！", "#5cbf3a", "zundamon"),
         new("zundamon_2", "これは美味しいのだ！", "#5cbf3a", "zundamon"),
-        new("rena_1", "ほんとっ分かりやすいですよね！", "#8e5bb5", "rena"),
-        new("rena_2", "私も本物が欲しくなったんです！", "#8e5bb5", "rena"),
         new("hiyori_1", "やったー！写真撮ろう！", "#b5673a", "hiyori"),
         new("hiyori_2", "ねえねえ、一緒に帰ろ？", "#b5673a", "hiyori"),
         new("hiyori_3", "ちょっと妬いちゃうな……", "#b5673a", "hiyori"),
         new("hiyori_4", "私たち、お似合いだと思わない？", "#b5673a", "hiyori"),
+        new("rena_1", "ほんとっ分かりやすいですよね！", "#8e5bb5", "rena"),
+        new("rena_2", "私も本物が欲しくなったんです！", "#8e5bb5", "rena"),
         // 文字のスタンプ
         new("hello", "よろしく！", "#4fa3e0"),
         new("nice", "ナイス！", "#f0a030"),

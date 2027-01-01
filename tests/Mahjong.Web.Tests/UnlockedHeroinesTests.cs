@@ -46,8 +46,8 @@ public class UnlockedHeroinesTests
         var link = new ShareLink("abc234defg", DateTimeOffset.Now, true, "mode=heroine&hearts=rena:3");
         Assert.Equal(HeroineCatalog.All.Select(h => h.Id), ShareLinks.HeroinesOf(link));
         var list = ShareLinkList.Empty.Add(link).SetHeroines(link.Id, ["rena", "hiyori"]);
-        Assert.Equal("mode=heroine&hearts=rena:3&heroines=rena,hiyori", list.Find(link.Id)!.Query);
-        Assert.Equal(["rena", "hiyori"], ShareLinks.HeroinesOf(list.Find(link.Id)!));
+        Assert.Equal("mode=heroine&hearts=rena:3&heroines=hiyori,rena", list.Find(link.Id)!.Query);
+        Assert.Equal(["hiyori", "rena"], ShareLinks.HeroinesOf(list.Find(link.Id)!));
         // 全員に戻したら heroines= を外す
         Assert.Equal(link.Query, list.SetHeroines(link.Id, HeroineCatalog.All.Select(h => h.Id)).Find(link.Id)!.Query);
     }

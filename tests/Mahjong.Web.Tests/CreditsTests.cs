@@ -25,9 +25,9 @@ public class CreditsTests
     public void ヒロインモードでは月城玲奈の声の四国めたんも出す()
     {
         var credits = Credits.For(GameMode.Heroine, VoiceSettings.Default, VoiceSettings.Default, DefaultHeroineVoices);
-        Assert.Equal(["VOICEVOX:ずんだもん", "VOICEVOX:四国めたん", "VOICEVOX:春日部つむぎ"], credits.Select(e => e.Credit));
-        Assert.Equal("月城 玲奈の声".Replace(" ", ""), credits[1].Usage.Replace(" ", ""));
-        Assert.Equal("天野 ひよりの声", credits[2].Usage);
+        Assert.Equal(["VOICEVOX:ずんだもん", "VOICEVOX:春日部つむぎ", "VOICEVOX:四国めたん"], credits.Select(e => e.Credit));
+        Assert.Equal("天野 ひよりの声", credits[1].Usage);
+        Assert.Equal("月城 玲奈の声".Replace(" ", ""), credits[2].Usage.Replace(" ", ""));
     }
 
     [Fact]

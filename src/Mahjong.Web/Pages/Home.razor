@@ -768,7 +768,7 @@ else
                         <div>
                             <div class="up">@(heartGained ? "好感度アップ!" : hearts >= Heroine.MaxHearts ? "好感度MAX!" : "")</div>
                             <HeartMeter Hearts="hearts" Highlight="@(heartGained ? hearts : 0)" />
-                            <div class="line">@heroine.Name「@heroine.Reaction(hearts)」</div>
+                            <div class="line">@heroine.Name「@(maxWinLine is int mw && mw < heroine.MaxWinLines.Count ? heroine.MaxWinLines[mw] : heroine.Reaction(hearts))」</div>
                         </div>
                     </div>
                     @if (iconGiftFor == heroine.Id && OwnerIcons.Find(heroine.Id) is { } gotIcon)
@@ -1806,13 +1806,19 @@ else
         heartGained = false;
         pendingConfession = false;
         iconGiftFor = null;
+        maxWinLine = null;
+        lossLine = null;
         if (AffectionStore.IsHumanWin(r)) _ = GainHeartAsync(heroine);
+        // 先輩(自分)以外が和了した局は、負けたときの一言をランダムに選ぶ(前の局と同じ一言は続けない)
+        else if (r.Wins.Count > 0) lossLine = lastLossLine = HeroineLines.Pick(heroine.LossLines.Count, lastLossLine);
     }
 
     private async Task GainHeartAsync(Heroine h)
     {
         heartGained = await Affection.AddHeartAsync(h.Id);
         if (heartGained) rewardPicture = HeroinePictures.Pick(HeroinePictures.RewardsFor(h.Id), rewardPicture);   // 前と同じ絵は続けない
+        // 好感度がすでに MAX だった(ハートが増えなかった)ときは、勝ったときの一言をランダムに選ぶ(前の局と同じ一言は続けない)
+        else if (Affection.GetHearts(h.Id) >= Heroine.MaxHearts) maxWinLine = lastMaxWinLine = HeroineLines.Pick(h.MaxWinLines.Count, lastMaxWinLine);
         // ハートが 5 個になったら(まだなら)告白される
         pendingConfession = Affection.ShouldConfess(h.Id);
         // 好感度が 1 以上でまだ知らせていなければ、アイコンを手に入れたことを知らせる
@@ -1826,6 +1832,10 @@ else
     }
 
     private string? iconGiftFor;   // この局の結果で「アイコンを手に入れた!」を知らせる子
+    private int? maxWinLine;       // この局の結果で言う、好感度 MAX で勝ったときの一言の番号(Heroine.MaxWinLines。無ければハート 5 個の一言)
+    private int? lastMaxWinLine;   // 前に言った、好感度 MAX で勝ったときの一言の番号(続けて同じにしない)
+    private int? lossLine;         // この局の結果で言う、負けたときの一言の番号(Heroine.LossLines)
+    private int? lastLossLine;     // 前に言った、負けたときの一言の番号(続けて同じにしない)
     private long? reactionVoiceId;   // ハートの一言の声(結果を閉じたら止める。告白のセリフ・次の局の声と重ならないように)
 
     /// <summary>局の結果で「次へ」が押されないとき、自動で進むまでの秒数。</summary>
@@ -2035,16 +2045,16 @@ else
     /// <summary>点数計算の演出が終わった。オート中は少し見せてから次の局へ進む(告白があるときは止まる)。</summary>
     /// <summary>先輩(自分)以外が和了した局で、ヒロインが言う一言(言わない子・自分が和了した局・流局は null)。</summary>
     private string? LossLineFor(RoundResult r) =>
-        heroine?.LossLine is { } line && r.Wins.Count > 0 && !AffectionStore.IsHumanWin(r) ? line : null;
+        heroine is { } h && lossLine is int i && i < h.LossLines.Count && ReferenceEquals(r, heartCheckedFor) && r.Wins.Count > 0 && !AffectionStore.IsHumanWin(r) ? h.LossLines[i] : null;
 
     private void RevealDone(RoundResult r)
     {
         revealedFor = r;
         // ヒロインのハートの一言の声(標準の声には無い。画面にずっと置いてある SoundPlayer で鳴らす)
         if (mode == GameMode.Heroine && heroine is not null && Play.SoundOn && AffectionStore.IsHumanWin(r) && VoiceOf(heroine) is { } hv)
-            reactionVoiceId = Sounds.Play(hv.Reaction(Affection.GetHearts(heroine.Id)));
-        else if (mode == GameMode.Heroine && heroine is not null && Play.SoundOn && LossLineFor(r) is not null && VoiceOf(heroine) is { } lv)
-            reactionVoiceId = Sounds.Play(lv.Loss);
+            reactionVoiceId = Sounds.Play(maxWinLine is int mw && mw < heroine.MaxWinLines.Count ? hv.MaxWin(mw) : hv.Reaction(Affection.GetHearts(heroine.Id)));
+        else if (mode == GameMode.Heroine && heroine is not null && Play.SoundOn && LossLineFor(r) is not null && lossLine is int li && VoiceOf(heroine) is { } lv)
+            reactionVoiceId = Sounds.Play(lv.Loss(li));
         if (autoPlay) _ = AutoNextAsync(r);
         _ = NextCountdownAsync(r);
     }
