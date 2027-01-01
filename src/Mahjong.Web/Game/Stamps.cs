@@ -46,10 +46,12 @@ public static class Stamps
     /// <summary>キャラクタースタンプのキャラ(管理者画面に並べる順)。</summary>
     public static readonly IReadOnlyList<StampCharacter> Characters =
     [
-        // 並びは HeroineCatalog.DisplayOrder と同じ(ずんだもん → 天野 ひより → 月城 玲奈)
+        // 並びは HeroineCatalog.DisplayOrder と同じ(ずんだもん → 天野 ひより → 月城 玲奈 → 水無瀬 冬華)
         new("zundamon", "ずんだもん", "Zundamon", "VOICEVOX:ずんだもん"),
         new("hiyori", "天野 ひより", "Hiyori", "VOICEVOX:春日部つむぎ"),
         new("rena", "月城 玲奈", "Rena", "VOICEVOX:四国めたん"),
+        // 水無瀬 冬華(ID mitsuki)。絵は tools/ImagePrep -- --fuyuka が HerionImage/HuyukaMinase のコマから作る(文言は stamp/Mitsuki/スタンプの文言.txt)
+        new("mitsuki", "水無瀬 冬華", "Mitsuki", "VOICEVOX:冥鳴ひまり"),
     ];
 
     /// <summary>すべてのスタンプ(キャラクタースタンプ → 文字のスタンプの順。パレットもこの順に並べる)。</summary>
@@ -64,6 +66,10 @@ public static class Stamps
         new("hiyori_4", "私たち、お似合いだと思わない？", "#b5673a", "hiyori"),
         new("rena_1", "ほんとっ分かりやすいですよね！", "#8e5bb5", "rena"),
         new("rena_2", "私も本物が欲しくなったんです！", "#8e5bb5", "rena"),
+        new("mitsuki_1", "受けて立つわ！", "#3a4f96", "mitsuki"),
+        new("mitsuki_2", "……やるじゃない。", "#3a4f96", "mitsuki"),
+        new("mitsuki_3", "勘違いしないで。", "#3a4f96", "mitsuki"),
+        new("mitsuki_4", "次は、負けないわよ。", "#3a4f96", "mitsuki"),
         // 文字のスタンプ
         new("hello", "よろしく！", "#4fa3e0"),
         new("nice", "ナイス！", "#f0a030"),

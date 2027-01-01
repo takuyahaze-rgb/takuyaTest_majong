@@ -50,6 +50,13 @@ if (args.Contains("--hiyori"))
     return;
 }
 
+// --fuyuka を付けると、水無瀬 冬華(ID mitsuki)の絵(HerionImage/HuyukaMinase の 6 コマの絵 4 枚の切り分け・告白の場面の絵・特別な画像・スタンプ)だけを作り直す
+if (args.Contains("--fuyuka"))
+{
+    Fuyuka.Run(root, dst);
+    return;
+}
+
 using (var sheet = new Bitmap(icons))
 {
     foreach (var (name, x, y) in faces)
@@ -67,6 +74,7 @@ using (var sheet = new Bitmap(icons))
 SaveZundamonIcon(root, dst);
 SaveZundamonPictures(root, dst);
 SaveHiyoriPictures(root, dst);
+Fuyuka.Run(root, dst);
 
 // ───── 背景(開始画面): 横 1600 に縮める ─────
 (string Source, string Name)[] backgrounds =
