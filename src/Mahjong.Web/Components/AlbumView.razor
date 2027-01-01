@@ -46,7 +46,7 @@
         {
             <div class="album-locked">
                 <div class="lock">🔒</div>
-                <p>@(current.Name)にハートを5個貯めて@(current.IsGuest ? "相棒に認定" : "告白")されると、特別な画像が@(current.SpecialCount)枚見られるようになります。@(current.RewardStamps.Count > 0 ? "対局で使えるスタンプももらえます。" : "")</p>
+                <p>@(current.Name)にハートを5個貯めて@(current.IsGuest ? "相棒に認定されると" : current.BondName == "告白" ? "告白されると" : $"「{current.BondName}」を聞くと")、特別な画像が@(current.SpecialCount)枚見られるようになります。@(current.RewardStamps.Count > 0 ? "対局で使えるスタンプももらえます。" : "")</p>
             </div>
         }
         <button class="primary" @onclick="OnClose">閉じる</button>

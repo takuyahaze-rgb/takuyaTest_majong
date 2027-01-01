@@ -51,6 +51,8 @@ static class Voicevox
         ("zundamon", "ずんだもん", "ずんだもん_あまあま"),
         ("metan", "四国めたん_あまあま（月城玲奈）", "四国めたん_あまあま（月城玲奈）"),
         ("tsumugi", "春日部つむぎ_ノーマル（天野ひより）", "春日部つむぎ_ノーマル（天野ひより）"),
+        ("himari", "冥鳴ひまり_ノーマル（水無瀬冬華）", "冥鳴ひまり_ノーマル（水無瀬冬華）"),
+        ("bii", "猫使ビィ_ノーマル（美優）", "猫使ビィ_ノーマル（美優）"),
     ];
 
     public static void Copy(string repoRoot, string soundsDir)
@@ -84,10 +86,11 @@ static class Voicevox
                 foreach (string f in Directory.GetFiles(Path.Combine(repoRoot, "HerionImage", name, "voice"), "*.wav"))
                     File.Copy(f, Path.Combine(store, Path.GetFileName(f)), overwrite: true);
             }
-            // 天野ひよりの声(HerionImage/HiyoriVoice。春日部つむぎ)は、対応表も含めて保管フォルダ mahjong_hiyori_route/voice/ にも置く
-            if (v.HeroineId == "hiyori")
+            // 天野ひより(春日部つむぎ)・水無瀬 冬華(冥鳴ひまり)・未羽(猫使ビィ)の声(HerionImage/{名前}Voice)は、
+            // 対応表も含めて保管フォルダ mahjong_{ID}_route/voice/ にも置く
+            if (v.HeroineId is "hiyori" or "mitsuki" or "miu" && Directory.Exists(Path.Combine(repoRoot, "HerionImage", name + "Voice")))
             {
-                string store = Path.Combine(repoRoot, "mahjong_hiyori_route", "voice");
+                string store = Path.Combine(repoRoot, $"mahjong_{v.HeroineId}_route", "voice");
                 Directory.CreateDirectory(store);
                 foreach (string f in Directory.GetFiles(Path.Combine(repoRoot, "HerionImage", name + "Voice")).Where(f => f.EndsWith(".wav") || f.EndsWith(".txt")))
                     File.Copy(f, Path.Combine(store, Path.GetFileName(f)), overwrite: true);
@@ -156,10 +159,12 @@ static class Voicevox
             Console.WriteLine($"{Path.GetFileName(f)} は、どのセリフの声か分かりません(使いません)。");
         Directory.CreateDirectory(outDir);
         // 対応表(VoicevoxMake.LineMapName。声と中身を比べて決めたもの)に書いてあるセリフは、それをいちばん優先する
-        var lineMap = VoicevoxMake.ReadLineMap(sourceDirs);
+        // (対応表の文は ？ ！ が全角のことがあるので、全角と半角の違いをなくして比べる)
+        var lineMap = new Dictionary<string, string>();
+        foreach (var (key, path) in VoicevoxMake.ReadLineMap(sourceDirs)) lineMap[Normalize(key)] = path;
         foreach (var (text, id) in lines)
         {
-            string? source = lineMap.TryGetValue(text, out var mapped) && File.Exists(mapped) ? mapped : matched.LastOrDefault(m => m.Best.Id == id).File;
+            string? source = lineMap.TryGetValue(Normalize(text), out var mapped) && File.Exists(mapped) ? mapped : matched.LastOrDefault(m => m.Best.Id == id).File;
             if (source is null)
             {
                 Console.WriteLine($"{heroine.Name}の「{text[..Math.Min(12, text.Length)]}…」({id})の声がありません(前に写した声があれば、それがそのまま残ります)。");

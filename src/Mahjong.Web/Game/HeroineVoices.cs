@@ -49,11 +49,12 @@ public static class HeroineVoices
         // HerionImage/RenaVoice の音声(VOICEVOX の四国めたん あまあま)。利用規約により「VOICEVOX:四国めたん」と表記する。
         // 元のファイルは tools/VoiceGen -- --voicevox で前後の無音を削って写す
         new("metan", "四国めたん", "rena", "sounds/voices/metan/rena", "VOICEVOX:四国めたん"),
-        // まだ音声の無い子のオリジナルの声の枠。音声ができたら、名前(声の名前)・クレジットを入れて Ready を true にする(フォルダ名は変えてもよい)
-        new("original", "オリジナル", "mitsuki", "sounds/voices/original/mitsuki", null, Ready: false),
+        // HerionImage/MitsukiVoice の音声(VOICEVOX の冥鳴ひまり ノーマル。水無瀬 冬華の声)。利用規約により「VOICEVOX:冥鳴ひまり」と表記する
+        new("himari", "冥鳴ひまり", "mitsuki", "sounds/voices/himari/mitsuki", "VOICEVOX:冥鳴ひまり"),
         // HerionImage/HiyoriVoice の音声(VOICEVOX の春日部つむぎ ノーマル)。利用規約により「VOICEVOX:春日部つむぎ」と表記する
         new("tsumugi", "春日部つむぎ", "hiyori", "sounds/voices/tsumugi/hiyori", "VOICEVOX:春日部つむぎ"),
-        new("original", "オリジナル", "miu", "sounds/voices/original/miu", null, Ready: false),
+        // HerionImage/MiuVoice の音声(VOICEVOX の猫使ビィ ノーマル。未羽(妹)の声)。利用規約により「VOICEVOX:猫使ビィ」と表記する
+        new("bii", "猫使ビィ", "miu", "sounds/voices/bii/miu", "VOICEVOX:猫使ビィ"),
         // ゲストのずんだもん(VOICEVOX のずんだもん ノーマル。tools/VoiceGen -- --voicevox-heroine zundamon で HerionImage/ZundamonVoice に作り、-- --voicevox で写す)
         new("zundamon", "ずんだもん", "zundamon", "sounds/voices/zundamon/zundamon", "VOICEVOX:ずんだもん"),
         }.OrderBy(v => HeroineCatalog.OrderOf(v.HeroineId)),

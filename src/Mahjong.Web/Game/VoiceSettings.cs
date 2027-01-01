@@ -54,6 +54,10 @@ public static class VoiceSettings
         // 春日部つむぎ(ノーマル。天野ひよりの声)。素材は mahjong_effects/voice・mahjong_yaku_effects/voice の「春日部つむぎ_ノーマル(天野ひより)」。
         // 役はすべてそろっている(最長 1.1 秒ほど)
         new("tsumugi", "春日部つむぎ(天野ひより)", "sounds/voices/tsumugi", "VOICEVOX:春日部つむぎ", ZundamonYaku, YakuMs: 1450),
+        // 冥鳴ひまり(ノーマル。水無瀬 冬華の声)。素材は mahjong_effects/voice・mahjong_yaku_effects/voice の「冥鳴ひまり_ノーマル(水無瀬冬華)」
+        new("himari", "冥鳴ひまり(水無瀬冬華)", "sounds/voices/himari", "VOICEVOX:冥鳴ひまり", ZundamonYaku, YakuMs: 1450),
+        // 猫使ビィ(ノーマル。未羽(妹)の声)。素材は mahjong_effects/voice・mahjong_yaku_effects/voice の「猫使ビィ_ノーマル(美優)」(フォルダ名は前の表記のまま)
+        new("bii", "猫使ビィ(未羽)", "sounds/voices/bii", "VOICEVOX:猫使ビィ", ZundamonYaku, YakuMs: 1450),
     ];
 
     /// <summary>標準の声(Windows の音声合成で作ったもの。URL では voice=standard と書く)。</summary>

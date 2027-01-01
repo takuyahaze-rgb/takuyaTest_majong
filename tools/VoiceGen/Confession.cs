@@ -13,9 +13,9 @@ static class Confession
     private static readonly Dictionary<string, (string Voice, double Pitch, double Rate)> Voices = new()
     {
         ["rena"] = ("Haruka", 1.12, 0.95),     // 甘えた小悪魔: 少し高く、ゆっくりめ
-        ["mitsuki"] = ("Ayumi", 0.92, 0.88),   // クール: 低めで落ち着いて
+        ["mitsuki"] = ("Ayumi", 0.92, 0.88),   // 水無瀬 冬華(クール・毒舌): 低めで落ち着いて、ゆっくり
         ["hiyori"] = ("Haruka", 1.35, 1.12),   // 元気: 高く、早口
-        ["miu"] = ("Ayumi", 1.22, 0.80),       // おっとり: 高めで、とてもゆっくり
+        ["miu"] = ("Ayumi", 1.22, 0.80),       // 未羽(妹。引っ込み思案): 高めで小さく、とてもゆっくり
         ["zundamon"] = ("Haruka", 1.4, 1.1),  // ゲストのずんだもん: とても高く、少し早口
     };
 
@@ -23,10 +23,11 @@ static class Confession
     private static readonly (string From, string To)[] Readings =
     [
         ("月城玲奈", "つきしろれな"),
-        ("白河美月", "しらかわみつき"),
+        ("水無瀬冬華", "みなせふゆか"),
+        ("冬華", "ふゆか"),
         ("天野ひより", "あまのひより"),
-        ("望月美羽", "もちづきみう"),
-        ("美羽", "みう"),
+        ("未羽", "みう"),
+        ("和了", "あがり"),
         ("緑一色", "りゅーいーそー"),
         ("發", "はつ"),
         ("大船", "おおぶね"),

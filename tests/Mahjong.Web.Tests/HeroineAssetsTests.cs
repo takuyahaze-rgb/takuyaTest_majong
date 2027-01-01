@@ -101,8 +101,8 @@ public class HeroineAssetsTests
             ["zundamon_1", "zundamon_1", "zundamon_1", "zundamon_2", "zundamon_2", "zundamon_3", "zundamon_3", "zundamon_4", "zundamon_5"],
             Enumerable.Range(0, z.ConfessionSceneCount).Select(i => Path.GetFileNameWithoutExtension(z.ConfessionPicture(i))));
         Assert.Equal(7, z.SpecialCount);   // アルバムには場面の絵 5 枚と立ち絵 2 枚
-        // ほかの子は今までどおり「告白」で、ゲストではない
-        Assert.All(HeroineCatalog.All.Where(h => h.Id != "zundamon"), h => { Assert.False(h.IsGuest); Assert.Equal("告白", h.BondName); });
+        // ほかの子はゲストではない。恋愛の相手の子は「告白」、実の妹の未羽は「妹の本音」
+        Assert.All(HeroineCatalog.All.Where(h => h.Id != "zundamon"), h => { Assert.False(h.IsGuest); Assert.Equal(h.Id == "miu" ? "妹の本音" : "告白", h.BondName); });
     }
 }
 
