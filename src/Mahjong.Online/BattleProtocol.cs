@@ -155,7 +155,15 @@ public sealed record SeatStamp(string Id, int Serial)
 /// <param name="FinalScores">席 0〜3 の終局の持ち点。</param>
 /// <param name="StartingPoints">その対局の持ち点の初期値(4 人打ち 25000・3 人打ち 35000)。記録帳の「+」「−」はここからの増減。</param>
 /// <param name="RoundsPlayed">その対局の局数。</param>
-public sealed record ScoreBookEntry(IReadOnlyList<string> Names, IReadOnlyList<int> FinalScores, int StartingPoints, int RoundsPlayed);
+public sealed record ScoreBookEntry(IReadOnlyList<string> Names, IReadOnlyList<int> FinalScores, int StartingPoints, int RoundsPlayed)
+{
+    /// <summary>
+    /// 席 0〜3 の人を見分ける印(記録帳の列を分けるのに使う)。人は部屋に初めて入った順の番号(「p1」など。抜けて入り直しても同じ)、
+    /// CPU は「cpu:」と名前。名前だけで分けると、抜けた人と同じ名前の人が後から入ったときに同じ列になってしまうため。
+    /// つなぎ直しに使う ID は送らない。古いサーバーからは届かない(null なら名前で分ける)。
+    /// </summary>
+    public IReadOnlyList<string>? Keys { get; init; }
+}
 
 /// <summary>演出 1 回分(Mahjong.Web の EffectInfo と同じ意味)。</summary>
 public sealed record BattleEffect(int Id, string Name, int Seat, bool IsBig);

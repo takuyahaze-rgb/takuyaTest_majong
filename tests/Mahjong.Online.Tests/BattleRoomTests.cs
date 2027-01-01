@@ -435,6 +435,7 @@ public class BattleRoomTests
         await WaitUntilAsync(() => !room.IsPlaying);
         var first = Assert.Single(sender.Snapshots["b"].ScoreBook);
         Assert.Equal(["A", "B", "CPU1", "CPU2"], first.Names);   // 席の順のまま(受け取る人に合わせて回さない)
+        Assert.Equal(["p1", "p2", "cpu:CPU1", "cpu:CPU2"], first.Keys);   // 人は入った順の番号(つなぎ直しの ID は送らない)
         Assert.Equal(25000, first.StartingPoints);
         Assert.Equal(100000, first.FinalScores.Sum());
 
@@ -444,6 +445,7 @@ public class BattleRoomTests
         Assert.Equal(2, sender.Snapshots["a"].ScoreBook.Count);
         Assert.Equal(2, room.ScoreBook.Count);
         Assert.Equal(sender.Snapshots["a"].FinalResult!.RoundsPlayed, room.ScoreBook[1].RoundsPlayed);
+        Assert.Equal(["p1", "p2", "cpu:CPU1", "cpu:CPU2"], room.ScoreBook[1].Keys);   // 同じ人は同じ番号のまま
     }
 
     [Fact]

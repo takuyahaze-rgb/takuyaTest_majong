@@ -11,6 +11,8 @@
     <div class="dialog score-book-dialog">
         <h2 class="score-book-title">📒 スコア記録帳 <small>(@book.Games.Count 戦)</small></h2>
         <div class="score-book-sheet">@((MarkupString)svg)</div>
+        @* 説明・保存・ボタン(背の低い画面では表の右の列に並べる) *@
+        <div class="score-book-side">
         <p class="score-book-note">点は持ち点(@StartingText)からの増減を 1000 点単位にしたものです。</p>
         <div class="score-book-save">
             <span class="label">保存</span>
@@ -23,6 +25,7 @@
             <p class="score-book-note">@saveMessage</p>
         }
         <div class="final-buttons">@ChildContent</div>
+        </div>
     </div>
     @* 画像にするための部品(見えない所に置く) *@
     <img @ref="image" class="score-book-work" src="@svgUrl" alt="" />

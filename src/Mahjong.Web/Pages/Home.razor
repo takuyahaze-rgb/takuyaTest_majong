@@ -679,7 +679,7 @@ else
             }
 
             @* ───── 演出(リーチ・鳴き・和了・流局) ───── *@
-            <EffectView Effect="Play.Effect" SoundOn="Play.SoundOn" Voice="EffectVoice" PlayerCount="n" />
+            <EffectView Effect="Play.Effect" SoundOn="Play.SoundOn" Voice="EffectVoice" PlayerCount="n" SilentName="@(DateTime.UtcNow < silentStartUntil ? "battle_start" : null)" />
 
             @* ───── 和了の勝利演出(誰が・誰の捨て牌で和了したか)。結果ダイアログが出るまで ───── *@
             @if (ShowingWin)
@@ -1748,7 +1748,8 @@ else
         if (int.TryParse(query["auto"], out int auto)) autoDiscards = auto;
 
         // モード選択画面に「リアルで麻雀大会を主催する」を出すか(管理者画面で決める)。出すときは、遊べるモードが 1 つでもモード選択画面を出す
-        meetupOn = GameModes.ParseMeetup(query[GameModes.MeetupKey]);
+        // (対戦の招待 URL で開いた人は対戦モードだけ遊ぶので出さない)
+        meetupOn = GameModes.ParseMeetup(query[GameModes.MeetupKey]) && query["room"] is null;
         bool chosenAllowed = GameModes.TryParse(chosen, out var chosenMode) && allowedModes.Contains(chosenMode);
         if (GameModes.InitialMode(allowedModes, chosen) is { } initial && (!meetupOn || chosenAllowed)) await EnterModeAsync(initial);
         else choosingMode = true;
@@ -1840,6 +1841,7 @@ else
 
     private Heroine? profileHeroine;   // 紹介画面を開いている女の子
     private bool justSelected;         // 紹介画面で選んだ直後か(選んだときのセリフを出す)
+    private DateTime silentStartUntil; // この時刻までに出た「バトルスタート」は声を鳴らさない(「この子と打つ!」ですぐ始めたとき)
 
     private void OpenProfile(Heroine h)
     {
@@ -1857,7 +1859,9 @@ else
         // 選んだときのセリフ(選び直すたびに最初から流す。音の部品(SoundBus)で流し、ページから離れたらブラウザが止める)
         StopHeroineVoice();
         if (Play.SoundOn) heroineVoiceId = Sounds.Play(VoiceOf(h)?.Select ?? h.SelectVoice);
-        // 「この子と打つ!」を押したら、開始画面に戻らずにすぐ対局を始める(選んだときのセリフはそのまま流す)
+        // 「この子と打つ!」を押したら、開始画面に戻らずにすぐ対局を始める(選んだときのセリフはそのまま流す)。
+        // セリフと重ならないよう、この対局の最初の「バトルスタート」は声を鳴らさず絵だけにする
+        silentStartUntil = DateTime.UtcNow.AddSeconds(3);
         StartGame(fromUser: true);
     }
 
@@ -2171,7 +2175,10 @@ else
         try { started = await Battle.StartGameAsync(seed); }
         catch (Exception) { started = false; }
         continuingBattle = false;
-        if (!started) continueError = "次の対局を始められませんでした。「待機画面へ」から人数と席を確かめてください。";
+        if (!started)
+            continueError = Battle.ScoreBook.Count >= ScoreBook.ShowFromGames
+                ? "次の対局を始められませんでした。少し待ってからもう一度押してください(人数が変わったときは、退局して部屋を作り直してください)。"   // スコア記録帳には「待機画面へ」が無い
+                : "次の対局を始められませんでした。「待機画面へ」から人数と席を確かめてください。";
     }
 
     private bool quitConfirmOpen;   // 対戦の「退局する」の確認を出しているか

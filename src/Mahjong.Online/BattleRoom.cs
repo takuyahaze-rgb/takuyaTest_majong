@@ -137,6 +137,8 @@ public sealed class BattleRoom
     private PlayerView?[] _views = new PlayerView?[4];
     private PlayerView?[] _endOfRoundViews = new PlayerView?[4];
     private string[] _seatNames = ["", "", "", ""];
+    private string[] _seatKeys = ["", "", "", ""];   // 席ごとの、記録帳で人を見分ける印(ScoreBookEntry.Keys)
+    private readonly Dictionary<string, int> _playerNumbers = new();   // 部屋に入った人の番号(入った順。抜けて入り直しても同じ)
     private int[] _scores = new int[4];
     private int[] _scoresBeforeRound = new int[4];
     private RoundResult? _roundResult;
@@ -310,6 +312,7 @@ public sealed class BattleRoom
             _log.Clear();
             int n = Settings.PlayerCount;
             _seatNames = new string[n];
+            _seatKeys = new string[n];
             _scores = new int[n];
             _scoresBeforeRound = new int[n];
             int cpuNumber = 0;
@@ -327,6 +330,8 @@ public sealed class BattleRoom
                     member.Agent = new RemotePlayerAgent(this, member, _factory.Create(AiLevel.Efficiency), level => _factory.Create(level));
                     agents[seat] = member.Agent;
                     _seatNames[seat] = member.Name;
+                    if (!_playerNumbers.TryGetValue(member.PlayerId, out int number)) _playerNumbers[member.PlayerId] = number = _playerNumbers.Count + 1;
+                    _seatKeys[seat] = $"p{number}";
                 }
                 else
                 {
@@ -337,6 +342,7 @@ public sealed class BattleRoom
                     do cpuName = $"CPU{++cpuNumber}";
                     while (_members.Any(m => m.Name == cpuName));   // 「CPU1」という名前の人がいても見分けられるように
                     _seatNames[seat] = cpuName;
+                    _seatKeys[seat] = "cpu:" + cpuName;
                 }
             }
             _engine = new GameEngine(agents, _seed, Settings.CreateRules(), _calculator);
@@ -748,7 +754,7 @@ public sealed class BattleRoom
                 case GameEnded g:
                     _finalResult = g.Result;
                     // スコア記録帳に 1 行足す(多すぎたら古いものから消す)
-                    _scoreBook.Add(new ScoreBookEntry(_seatNames.ToArray(), g.Result.FinalScores.ToArray(), Settings.CreateRules().StartingPoints, g.Result.RoundsPlayed));
+                    _scoreBook.Add(new ScoreBookEntry(_seatNames.ToArray(), g.Result.FinalScores.ToArray(), Settings.CreateRules().StartingPoints, g.Result.RoundsPlayed) { Keys = _seatKeys.ToArray() });
                     if (_scoreBook.Count > MaxScoreBook) _scoreBook.RemoveAt(0);
                     ResumeLocked();   // 終局したら止めない(終局の画面は誰でも操作できる)
                     break;

@@ -21,7 +21,7 @@
     <style>@@media print { body * { visibility: hidden !important; } html, body { background: #000 !important; } }</style>
     @if (shielded)
     {
-        <div class="screen-shield" @onclick="TryRestoreAsync"></div>
+        <div class="screen-shield" @onclick="Restore"></div>
     }
 }
 
@@ -78,12 +78,11 @@
     /// <summary>ページに戻ってきた。</summary>
     private void OnBack() => shielded = false;
 
-    /// <summary>黒い画面を押した。ページに戻っていれば元に戻す。</summary>
-    private async Task TryRestoreAsync()
-    {
-        try { shielded = !await JS.InvokeAsync<bool>("document.hasFocus"); }
-        catch (JSException) { shielded = false; }
-    }
+    /// <summary>
+    /// 黒い画面を押した。押せたのはページに戻ってきているからなので、必ず元に戻す
+    /// (アプリの中のブラウザ(LINE など)には document.hasFocus が正しく返らないものがあり、それで確かめると戻れなくなるため)。
+    /// </summary>
+    private void Restore() => shielded = false;
 
     /// <summary>
     /// キーを離した(MainLayout から呼ぶ)。PrintScreen なら黒くし、クリップボードに入った画面の画像を空の文字で上書きする

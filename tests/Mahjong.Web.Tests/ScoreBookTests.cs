@@ -26,6 +26,19 @@ public class ScoreBookTests
     }
 
     [Fact]
+    public void サーバーの印で人を見分け_抜けた人と同じ名前の人が入っても別の列にし_名前を変えた人は同じ列にする()
+    {
+        var book = new ScoreBook([
+            Entry(["ゲスト", "B", "CPU1", "CPU2"], [40000, 20000, 25000, 15000]) with { Keys = ["p1", "p2", "cpu:CPU1", "cpu:CPU2"] },
+            // p1 が抜けて、新しく入った p3 も「ゲスト」。p2 は名前を「ビー」に変えた
+            Entry(["ゲスト", "ビー", "CPU1", "CPU2"], [30000, 30000, 20000, 20000]) with { Keys = ["p3", "p2", "cpu:CPU1", "cpu:CPU2"] },
+        ]);
+        Assert.Equal(["ゲスト", "ビー", "CPU1", "CPU2", "ゲスト(2)"], book.Players);
+        Assert.Equal([null, 5.0, -5.0, -5.0, 5.0], book.Games[1]);
+        Assert.Equal([15.0, 0.0, -5.0, -15.0, 5.0], book.Totals);
+    }
+
+    [Fact]
     public void 三人打ちは持ち点35000点からの増減にする()
     {
         var book = new ScoreBook([Entry(["A", "B", "C"], [50000, 30000, 25000], start: 35000)]);

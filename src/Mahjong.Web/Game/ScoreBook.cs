@@ -7,7 +7,8 @@ namespace Mahjong.Web.Game;
 /// <summary>
 /// 対戦で同じ部屋で続けて対局したときの「スコア記録帳」。サーバーが終局のたびに足す記録(<see cref="ScoreBookEntry"/>)を、
 /// 人ごとの列・対局ごとの行の表にする。点は持ち点の初期値からの増減を 1000 点単位にしたもの(+12.3 など。全員の合計は 0)。
-/// 途中で人が入れ替わっても分かるよう、列は名前で分ける(初めて出てきた順)。
+/// 途中で人が入れ替わっても分かるよう、列は人ごとに分ける(初めて出てきた順。サーバーが付ける印 <see cref="ScoreBookEntry.Keys"/> で見分け、
+/// 無ければ名前で分ける)。列の名前は最後の対局のときの名前で、違う人が同じ名前なら後ろに (2) などを付ける。
 /// </summary>
 public sealed class ScoreBook
 {
@@ -19,22 +20,38 @@ public sealed class ScoreBook
 
     public ScoreBook(IReadOnlyList<ScoreBookEntry> entries)
     {
-        var players = new List<string>();
+        // 席の人を見分ける印(サーバーが付けていなければ名前)
+        static string KeyOf(ScoreBookEntry e, int seat) =>
+            e.Keys is { } keys && seat < keys.Count && !string.IsNullOrEmpty(keys[seat]) ? keys[seat] : "name:" + e.Names[seat];
+        var keys = new List<string>();
+        var names = new Dictionary<string, string>();
         foreach (var e in entries)
-            foreach (var name in e.Names)
-                if (!players.Contains(name)) players.Add(name);
+            for (int seat = 0; seat < e.Names.Count; seat++)
+            {
+                string key = KeyOf(e, seat);
+                if (!keys.Contains(key)) keys.Add(key);
+                names[key] = e.Names[seat];   // 名前を変えていたら、最後の対局のときの名前にする
+            }
+        // 違う人が同じ名前なら、2 人目から (2)・(3)… を付けて見分けられるようにする
+        var players = new List<string>();
+        foreach (var key in keys)
+        {
+            string name = names[key];
+            int same = keys.TakeWhile(k => k != key).Count(k => names[k] == name);
+            players.Add(same == 0 ? name : $"{name}({same + 1})");
+        }
         Players = players;
         Games = entries.Select(e =>
         {
-            var points = new double?[players.Count];
+            var points = new double?[keys.Count];
             for (int seat = 0; seat < e.Names.Count && seat < e.FinalScores.Count; seat++)
-                points[players.IndexOf(e.Names[seat])] = (e.FinalScores[seat] - e.StartingPoints) / 1000.0;
+                points[keys.IndexOf(KeyOf(e, seat))] = (e.FinalScores[seat] - e.StartingPoints) / 1000.0;
             return (IReadOnlyList<double?>)points;
         }).ToList();
-        Totals = Enumerable.Range(0, players.Count).Select(p => Math.Round(Games.Sum(g => g[p] ?? 0), 1)).ToList();
+        Totals = Enumerable.Range(0, keys.Count).Select(p => Math.Round(Games.Sum(g => g[p] ?? 0), 1)).ToList();
     }
 
-    /// <summary>列の名前(初めて出てきた順)。</summary>
+    /// <summary>列の名前(初めて出てきた順。違う人が同じ名前なら (2) などを付けたもの)。</summary>
     public IReadOnlyList<string> Players { get; }
 
     /// <summary>対局ごとの、列の順の点(その対局にいなかった人は null)。</summary>
