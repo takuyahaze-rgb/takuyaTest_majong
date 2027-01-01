@@ -191,6 +191,12 @@
       "createdAt": "2026-12-31T16:58:30.285+09:00",
       "enabled": true,
       "query": "modes=normal,heroine,battle&heroines=zundamon&stamps=zundamon_1,zundamon_2&icons=zundamon"
+    },
+    {
+      "id": "dy4zn7hrea",
+      "createdAt": "2027-01-02T05:06:16.478+09:00",
+      "enabled": true,
+      "query": "modes=normal,heroine,battle&heroines=zundamon&stamps=zundamon_1,zundamon_2&icons=zundamon&meetup=1"
     }
   ]
 }
