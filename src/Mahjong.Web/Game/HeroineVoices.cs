@@ -45,7 +45,8 @@ public static class HeroineVoices
         new("metan", "四国めたん", "rena", "sounds/voices/metan/rena", "VOICEVOX:四国めたん"),
         // まだ音声の無い子のオリジナルの声の枠。音声ができたら、名前(声の名前)・クレジットを入れて Ready を true にする(フォルダ名は変えてもよい)
         new("original", "オリジナル", "mitsuki", "sounds/voices/original/mitsuki", null, Ready: false),
-        new("original", "オリジナル", "hiyori", "sounds/voices/original/hiyori", null, Ready: false),
+        // HerionImage/HiyoriVoice の音声(VOICEVOX の春日部つむぎ ノーマル)。利用規約により「VOICEVOX:春日部つむぎ」と表記する
+        new("tsumugi", "春日部つむぎ", "hiyori", "sounds/voices/tsumugi/hiyori", "VOICEVOX:春日部つむぎ"),
         new("original", "オリジナル", "miu", "sounds/voices/original/miu", null, Ready: false),
         // ゲストのずんだもん(VOICEVOX のずんだもん ノーマル。tools/VoiceGen -- --voicevox-heroine zundamon で HerionImage/ZundamonVoice に作り、-- --voicevox で写す)
         new("zundamon", "ずんだもん", "zundamon", "sounds/voices/zundamon/zundamon", "VOICEVOX:ずんだもん"),

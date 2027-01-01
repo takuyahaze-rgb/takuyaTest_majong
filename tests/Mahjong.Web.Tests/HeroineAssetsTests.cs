@@ -148,6 +148,7 @@ public class HeroineRewardPickTests
         // スタンプの絵がある子だけ(ID は一覧にあるキャラクタースタンプ)
         Assert.Equal(["rena_1", "rena_2"], rena.RewardStamps);
         Assert.Equal(["zundamon_1", "zundamon_2"], zundamon.RewardStamps);
+        Assert.Equal(["hiyori_1", "hiyori_2", "hiyori_3", "hiyori_4"], HeroineCatalog.Find("hiyori")!.RewardStamps);
         Assert.Empty(HeroineCatalog.Find("miu")!.RewardStamps);
         Assert.All(HeroineCatalog.All.SelectMany(h => h.RewardStamps), id => Assert.Contains(Stamps.CharacterStamps, s => s.Id == id));
         Assert.Equal(new HashSet<string> { "rena_1", "rena_2" }, HeroineCatalog.RewardStamps(id => id is "rena" or "miu"));

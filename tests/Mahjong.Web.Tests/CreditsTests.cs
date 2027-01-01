@@ -5,7 +5,7 @@ namespace Mahjong.Web.Tests;
 /// <summary>クレジットは、いまのモードで使う声のものだけを出す。</summary>
 public class CreditsTests
 {
-    private static readonly IReadOnlyDictionary<string, HeroineVoice> DefaultHeroineVoices = HeroineVoices.Parse(null);   // 玲奈は四国めたん
+    private static readonly IReadOnlyDictionary<string, HeroineVoice> DefaultHeroineVoices = HeroineVoices.Parse(null);   // 玲奈は四国めたん、ひよりは春日部つむぎ
 
     [Fact]
     public void 通常モードではずんだもんだけで四国めたんは出さない()
@@ -25,15 +25,16 @@ public class CreditsTests
     public void ヒロインモードでは月城玲奈の声の四国めたんも出す()
     {
         var credits = Credits.For(GameMode.Heroine, VoiceSettings.Default, VoiceSettings.Default, DefaultHeroineVoices);
-        Assert.Equal(["VOICEVOX:ずんだもん", "VOICEVOX:四国めたん"], credits.Select(e => e.Credit));
+        Assert.Equal(["VOICEVOX:ずんだもん", "VOICEVOX:四国めたん", "VOICEVOX:春日部つむぎ"], credits.Select(e => e.Credit));
         Assert.Equal("月城 玲奈の声".Replace(" ", ""), credits[1].Usage.Replace(" ", ""));
+        Assert.Equal("天野 ひよりの声", credits[2].Usage);
     }
 
     [Fact]
     public void 標準の声だけならクレジットは無い()
     {
         Assert.Empty(Credits.For(GameMode.Normal, VoiceSettings.Standard, VoiceSettings.Standard, DefaultHeroineVoices));
-        Assert.Empty(Credits.For(GameMode.Heroine, VoiceSettings.Standard, VoiceSettings.Standard, HeroineVoices.Parse("rena:standard,zundamon:standard")));
+        Assert.Empty(Credits.For(GameMode.Heroine, VoiceSettings.Standard, VoiceSettings.Standard, HeroineVoices.Parse("rena:standard,hiyori:standard,zundamon:standard")));
     }
 
     [Fact]

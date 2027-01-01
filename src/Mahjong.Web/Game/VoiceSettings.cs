@@ -24,7 +24,7 @@ public static class VoiceSettings
     /// <summary>「ヤクハイ」と読む役(白・發・中・自風牌・場風牌)。</summary>
     private static readonly HashSet<string> YakuhaiIds = ["haku", "hatsu", "chun", "jikaze", "bakaze"];
 
-    /// <summary>ずんだもん・四国めたんで用意してある役の掛け声(すべての役・ドラ・満貫〜トリプル役満の区切り。ここに無い役は標準の声で読む)。</summary>
+    /// <summary>ずんだもん・四国めたん・春日部つむぎで用意してある役の掛け声(すべての役・ドラ・満貫〜トリプル役満の区切り。ここに無い役は標準の声で読む)。</summary>
     private static readonly HashSet<string> ZundamonYaku =
     [
         "riichi", "ippatsu", "menzen_tsumo", "yakuhai", "tanyao", "pinfu", "iipeikou", "rinshan", "chankan", "haitei", "houtei",
@@ -51,6 +51,9 @@ public static class VoiceSettings
         // 四国めたん(あまあま。月城玲奈の声)。素材は mahjong_effects/voice・mahjong_yaku_effects/voice の「四国めたん_あまあま(月城玲奈)」。
         // 役はずんだもんと同じくすべてそろっている(最長 1.2 秒ほど)。バトルスタートは元のファイルが壊れて読めないので、差し替え版(…_バトルスターート(差し替え版).wav)を使う
         new("metan", "四国めたん あまあま(月城玲奈)", "sounds/voices/metan", "VOICEVOX:四国めたん", ZundamonYaku, YakuMs: 1450),
+        // 春日部つむぎ(ノーマル。天野ひよりの声)。素材は mahjong_effects/voice・mahjong_yaku_effects/voice の「春日部つむぎ_ノーマル(天野ひより)」。
+        // 役はすべてそろっている(最長 1.1 秒ほど)
+        new("tsumugi", "春日部つむぎ(天野ひより)", "sounds/voices/tsumugi", "VOICEVOX:春日部つむぎ", ZundamonYaku, YakuMs: 1450),
     ];
 
     /// <summary>標準の声(Windows の音声合成で作ったもの。URL では voice=standard と書く)。</summary>

@@ -10,10 +10,11 @@ public class HeroineVoicesTests
     [Fact]
     public void 女の子の声をURLの設定で読み書きする()
     {
-        // 指定なしなら、オリジナルの声がある子(玲奈・ずんだもん)はその声。ほかの子は標準
+        // 指定なしなら、オリジナルの声がある子(玲奈・ひより・ずんだもん)はその声。ほかの子は標準
         var defaults = HeroineVoices.Parse(null);
-        Assert.Equal(2, defaults.Count);
+        Assert.Equal(3, defaults.Count);
         Assert.Equal("四国めたん", defaults["rena"].Name);
+        Assert.Equal("春日部つむぎ", defaults["hiyori"].Name);
         Assert.Equal("ずんだもん", defaults["zundamon"].Name);
         Assert.Equal("", HeroineVoices.ToQuery(defaults));             // 既定と同じなら付けない
         Assert.Equal("metan", HeroineVoices.DefaultFor("rena")!.Id);
@@ -21,16 +22,16 @@ public class HeroineVoicesTests
 
         // 知らない子・声は無視する(玲奈は既定の声のまま)
         var voices = HeroineVoices.Parse("rena:metan, miu:metan,xyz:metan,mitsuki:abc");
-        Assert.Equal(["rena", "zundamon"], voices.Keys.Order());
+        Assert.Equal(["hiyori", "rena", "zundamon"], voices.Keys.Order());
         Assert.Equal("metan", voices["rena"].Id);
         Assert.Equal("", HeroineVoices.ToQuery(voices));
 
         // 標準の声にした子は rena:standard と書く
         var standard = HeroineVoices.Parse("rena:standard");
-        Assert.Equal(["zundamon"], standard.Keys);
+        Assert.Equal(["hiyori", "zundamon"], standard.Keys.Order());
         Assert.Equal("rena:standard", HeroineVoices.ToQuery(standard));
-        Assert.Empty(HeroineVoices.Parse("rena:standard,zundamon:standard"));
-        Assert.Equal("rena:standard,zundamon:standard", HeroineVoices.ToQuery(new Dictionary<string, HeroineVoice>()));
+        Assert.Empty(HeroineVoices.Parse("rena:standard,hiyori:standard,zundamon:standard"));
+        Assert.Equal("rena:standard,hiyori:standard,zundamon:standard", HeroineVoices.ToQuery(new Dictionary<string, HeroineVoice>()));
         Assert.Equal("", HeroineVoices.ToQuery(null));
         Assert.Single(HeroineVoices.For("rena"));
         Assert.Empty(HeroineVoices.For("miu"));
@@ -54,7 +55,7 @@ public class HeroineVoicesTests
         var link = new ShareLink("abc234defg", DateTimeOffset.Now, true, "modes=normal,heroine&hearts=rena:3");
         Assert.Equal("metan", ShareLinks.HeroineVoicesOf(link)["rena"].Id);   // 指定なしはオリジナルの声
         var list = ShareLinkList.Empty.Add(link).SetHeroineVoices(link.Id, new Dictionary<string, HeroineVoice>());
-        Assert.Equal("modes=normal,heroine&hearts=rena:3&hvoice=rena:standard,zundamon:standard", list.Find(link.Id)!.Query);
+        Assert.Equal("modes=normal,heroine&hearts=rena:3&hvoice=rena:standard,hiyori:standard,zundamon:standard", list.Find(link.Id)!.Query);
         Assert.Empty(ShareLinks.HeroineVoicesOf(list.Find(link.Id)!));
         Assert.Equal(link.Query, list.SetHeroineVoices(link.Id, HeroineVoices.Parse("rena:metan")).Find(link.Id)!.Query);
     }

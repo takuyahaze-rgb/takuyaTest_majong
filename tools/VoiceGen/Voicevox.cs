@@ -1,5 +1,5 @@
 // VOICEVOX で作った声を、アプリで鳴らすファイルに写す。
-// - 掛け声(mahjong_effects/voice/{声})と役(mahjong_yaku_effects/voice/{声})→ wwwroot/sounds/voices/{Id}/(ずんだもん → zundamon、四国めたん あまあま → metan)
+// - 掛け声(mahjong_effects/voice/{声})と役(mahjong_yaku_effects/voice/{声})→ wwwroot/sounds/voices/{Id}/(ずんだもん → zundamon、四国めたん あまあま → metan、春日部つむぎ → tsumugi)
 // - 女の子の声: HerionImage/{名前}Voice(月城玲奈は RenaVoice。四国めたん)→ HeroineVoices の声のフォルダ(玲奈は wwwroot/sounds/voices/metan/rena/)。
 //   ほかの子(MitsukiVoice・HiyoriVoice・MiuVoice)も、フォルダに声を置けば同じように写す(まだ無ければ飛ばす)
 // 元のファイルは素材フォルダのまま変えず、前後の無音を削って、アプリで使う名前を付けて書き出す。
@@ -50,6 +50,7 @@ static class Voicevox
     [
         ("zundamon", "ずんだもん", "ずんだもん_あまあま"),
         ("metan", "四国めたん_あまあま（月城玲奈）", "四国めたん_あまあま（月城玲奈）"),
+        ("tsumugi", "春日部つむぎ_ノーマル（天野ひより）", "春日部つむぎ_ノーマル（天野ひより）"),
     ];
 
     public static void Copy(string repoRoot, string soundsDir)
@@ -79,6 +80,14 @@ static class Voicevox
                 string store = Path.Combine(repoRoot, "mahjong_zundamon_route", "voice_app");
                 Directory.CreateDirectory(store);
                 foreach (string f in Directory.GetFiles(Path.Combine(repoRoot, "HerionImage", name, "voice"), "*.wav"))
+                    File.Copy(f, Path.Combine(store, Path.GetFileName(f)), overwrite: true);
+            }
+            // 天野ひよりの声(HerionImage/HiyoriVoice。春日部つむぎ)は、対応表も含めて保管フォルダ mahjong_hiyori_route/voice/ にも置く
+            if (v.HeroineId == "hiyori")
+            {
+                string store = Path.Combine(repoRoot, "mahjong_hiyori_route", "voice");
+                Directory.CreateDirectory(store);
+                foreach (string f in Directory.GetFiles(Path.Combine(repoRoot, "HerionImage", name + "Voice")).Where(f => f.EndsWith(".wav") || f.EndsWith(".txt")))
                     File.Copy(f, Path.Combine(store, Path.GetFileName(f)), overwrite: true);
             }
             CopyHeroine(sources, Path.Combine(soundsDir, v.Folder.Replace('/', Path.DirectorySeparatorChar)["sounds/".Length..]), v.HeroineId);

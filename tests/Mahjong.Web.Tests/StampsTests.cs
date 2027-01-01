@@ -11,7 +11,7 @@ public class StampsTests
     public void IDは対戦サーバーに送れる形で重ならず_画像があり_キャラクタースタンプには声もある()
     {
         Assert.Equal(8, Stamps.TextStamps.Count);
-        Assert.Equal(4, Stamps.CharacterStamps.Count);
+        Assert.Equal(8, Stamps.CharacterStamps.Count);
         Assert.Equal(Stamps.All.Count, Stamps.All.Select(s => s.Id).Distinct().Count());
         foreach (var s in Stamps.All)
         {

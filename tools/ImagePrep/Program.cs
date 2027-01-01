@@ -43,6 +43,13 @@ if (args.Contains("--zundamon"))
     return;
 }
 
+// --hiyori を付けると、天野ひよりの告白の場面の絵・特別な画像だけを作り直す(告白の絵を差し替えたときに使う)
+if (args.Contains("--hiyori"))
+{
+    SaveHiyoriPictures(root, dst);
+    return;
+}
+
 using (var sheet = new Bitmap(icons))
 {
     foreach (var (name, x, y) in faces)
@@ -59,6 +66,7 @@ using (var sheet = new Bitmap(icons))
 }
 SaveZundamonIcon(root, dst);
 SaveZundamonPictures(root, dst);
+SaveHiyoriPictures(root, dst);
 
 // ───── 背景(開始画面): 横 1600 に縮める ─────
 (string Source, string Name)[] backgrounds =
@@ -238,6 +246,27 @@ static void SaveZundamonIcon(string root, string dst, int size = 128)
         g.DrawImage(art, new Rectangle(0, 0, size, size), crop, GraphicsUnit.Pixel);
     }
     SaveCircle(square, Path.Combine(dst, "icons", "zundamon.png"));
+}
+
+/// <summary>
+/// 天野ひよりの告白の絵(HerionImage/HiyoriAmano/split_hiyori_{番号}.png。1 枚 506×506 ほど)。保管フォルダ mahjong_hiyori_route/images/ にも同じものを置く。
+/// - 3〜8: 「神社に咲く告白の瞬間」の 6 コマ(左上から右へ、上から下へ)。告白の場面の挿絵(confession/hiyori_{番号}.jpg)と特別な画像(specials/hiyori_{番号}.jpg)
+/// - 9〜14: 「神社で出会う彼女の六つの表情」の 6 コマ。特別な画像だけ
+/// どの場面にどの番号を出すかは Heroine.ConfessionSceneNumbers で決める。絵を差し替えるときは、同じ名前で置き直して -- --hiyori を実行する
+/// </summary>
+static void SaveHiyoriPictures(string root, string dst)
+{
+    string dir = Path.Combine(root, "HerionImage", "HiyoriAmano");
+    string assetDir = Path.Combine(root, "mahjong_hiyori_route", "images");
+    Directory.CreateDirectory(assetDir);
+    for (int n = 3; n <= 14; n++)
+    {
+        using var part = new Bitmap(Path.Combine(dir, $"split_hiyori_{n}.png"));
+        var targets = n <= 8 ? new[] { "confession", "specials" } : new[] { "specials" };
+        foreach (string kind in targets)
+            Save(Resize(part, Math.Min(700, part.Width)), Path.Combine(dst, kind, $"hiyori_{n}.jpg"));
+        Save(Resize(part, Math.Min(700, part.Width)), Path.Combine(assetDir, $"hiyori_{n}.jpg"));
+    }
 }
 
 /// <summary>
