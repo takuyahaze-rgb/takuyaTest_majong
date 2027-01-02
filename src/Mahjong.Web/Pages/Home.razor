@@ -1621,20 +1621,28 @@ else
             if (!await JS.InvokeAsync<bool>("Reflect.get", portrait, "matches")) return;
         }
         catch (JSException) { return; }
+        bool locked = false;
         try
         {
             await JS.InvokeVoidAsync("screen.orientation.lock", "landscape");
-            return;
+            locked = true;
         }
         catch (JSException) { }
-        try
+        if (!locked)
         {
-            await JS.InvokeVoidAsync("document.documentElement.requestFullscreen", new { navigationUI = "hide" });
-            await JS.InvokeVoidAsync("screen.orientation.lock", "landscape");
+            try
+            {
+                await JS.InvokeVoidAsync("document.documentElement.requestFullscreen", new { navigationUI = "hide" });
+                await JS.InvokeVoidAsync("screen.orientation.lock", "landscape");
+                locked = true;
+            }
+            catch (JSException) { }   // 向きを変えられない端末では何もしない
         }
-        catch (JSException) { }   // 向きを変えられない端末では何もしない
-        try { await JS.InvokeVoidAsync("HTMLElement.prototype.focus.call", ownerKeyBox); }   // 全画面にしたときに外れた入力欄を戻す
-        catch (JSException) { }
+        if (!locked) return;
+        // 画面が回るとキーボードが閉じる端末・全画面にしたときに入力欄が外れる端末があるので、回り終わってから入力欄を押し直す
+        await Task.Delay(300);
+        try { if (ownerKeyOpen) await JS.InvokeVoidAsync("HTMLElement.prototype.focus.call", ownerKeyBox); }
+        catch (Exception e) when (e is JSException or InvalidOperationException) { }
     }
 
     /// <summary>
