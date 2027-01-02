@@ -79,7 +79,7 @@
     private string svg = "";
     private string svgUrl = "";
     private DateTime date = DateTime.Now;
-    private IReadOnlyList<ScoreBookEntry>? builtFor;
+    private string? builtFor;   // 表を作ったときの記録の中身(Key)
     private string? saveMessage;
     private ElementReference image, canvas, link;
 
@@ -89,16 +89,24 @@
     private IJSObjectReference? pngFile;   // 共有の画面に渡す画像のファイル(iPhone・iPad だけ)
     private bool useShare;                  // 写真を共有の画面で保存するか(iPhone・iPad)
     private bool isAndroid;
-    private IReadOnlyList<ScoreBookEntry>? preparedFor;
+    private string? preparedFor;   // 画像・PDF を作ったときの記録の中身(Key)
 
-    private bool Ready => pngUrl is not null && pdfUrl is not null && ReferenceEquals(preparedFor, Entries);
+    /// <summary>
+    /// 記録の中身を表す文字列。対戦の画面は届くたびに新しい並びになる(ほかの人の操作でも届く)ので、並びそのものではなく中身で比べる
+    /// (並びで比べると、保存の選択を開いているあいだに画面が届いたとき、ボタンが「準備しています…」のまま押せなくなっていた)。
+    /// </summary>
+    private static string Key(IReadOnlyList<ScoreBookEntry> entries) =>
+        string.Join(";", entries.Select(e => string.Join(",", e.Names) + "|" + string.Join(",", e.FinalScores) + "|" + string.Join(",", e.Keys ?? []) + "|" + e.StartedUtc?.Ticks + "|" + e.EndedUtc?.Ticks));
+
+    private bool Ready => pngUrl is not null && pdfUrl is not null && preparedFor == Key(Entries);
 
     private string StartingText => string.Join("・", Entries.Select(e => e.StartingPoints).Distinct().Select(p => p.ToString("N0") + "点"));
 
     protected override void OnParametersSet()
     {
-        if (ReferenceEquals(builtFor, Entries)) return;
-        builtFor = Entries;
+        string key = Key(Entries);
+        if (builtFor == key) return;
+        builtFor = key;
         date = DateTime.Now;
         book = new ScoreBook(Entries);
         svg = book.ToSvg(date, Number, animate: true);   // 画面は演出つき
@@ -155,7 +163,7 @@
     /// <summary>表を画像にして、PNG・PDF と(iPhone・iPad なら)共有の画面に渡すファイルを作る。</summary>
     private async Task PrepareAsync()
     {
-        var entries = Entries;
+        string key = Key(Entries);
         await JS.InvokeVoidAsync("HTMLImageElement.prototype.decode.call", image);   // 表の絵を読み終わるまで待つ
         var ctx = await JS.InvokeAsync<IJSObjectReference>("HTMLCanvasElement.prototype.getContext.call", canvas, "2d");
         await ctx.InvokeVoidAsync("drawImage", image, 0, 0, book.Width * Scale, book.Height * Scale);
@@ -197,7 +205,7 @@
         }
         pngUrl = png;
         pdfUrl = pdf;
-        preparedFor = entries;
+        preparedFor = key;
     }
 
     private async Task SavePdfAsync()

@@ -70,7 +70,12 @@ public sealed class ScoreBook
         var day = StartedUtc is DateTime s0 ? Local(s0) : now;
         string text = string.Create(CultureInfo.InvariantCulture, $"{day.Year}年{day.Month}月{day.Day}日");
         if (StartedUtc is DateTime s && EndedUtc is DateTime e)
-            text += string.Create(CultureInfo.InvariantCulture, $" {Local(s):H:mm}～{Local(e):H:mm}");
+        {
+            DateTime ls = Local(s), le = Local(e);
+            // 日をまたいだら、終わりにも日付を付ける(「23:30～1月3日 0:40」)
+            string endDay = le.Date != ls.Date ? string.Create(CultureInfo.InvariantCulture, $"{le.Month}月{le.Day}日 ") : "";
+            text += string.Create(CultureInfo.InvariantCulture, $" {ls:H:mm}～{endDay}{le:H:mm}");
+        }
         return text;
     }
 
@@ -212,7 +217,7 @@ public sealed class ScoreBook
     }
 
     /// <summary>長い名前は字を小さくして欄に収める。</summary>
-    private static int NameFontSize(string name) => name.Length <= 6 ? 17 : name.Length <= 9 ? 14 : 11;
+    private static int NameFontSize(string name) => name.Length <= 6 ? 17 : name.Length <= 9 ? 14 : name.Length <= 12 ? 11 : 9;   // 名前は 12 文字まで。同じ名前の (2) が付くと 15 文字になる
 
     private static void HLine(StringBuilder sb, int x1, int x2, int y, double width) =>
         sb.Append(CultureInfo.InvariantCulture, $"<line x1=\"{x1}\" y1=\"{y}\" x2=\"{x2}\" y2=\"{y}\" stroke=\"{Line}\" stroke-width=\"{width}\"/>");

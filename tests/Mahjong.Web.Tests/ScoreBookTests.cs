@@ -76,6 +76,8 @@ public class ScoreBookTests
         Assert.Equal("2027年1月2日 9:05～10:30", book.DateText(new DateTime(2030, 5, 5), tokyo));
         string svg = book.ToSvg(new DateTime(2030, 5, 5), "1234", tokyo);
         Assert.Contains(">2027年1月2日 9:05～10:30<", svg);
+        var overnight = new ScoreBook([Entry(["A", "B", "C", "D"], [25000, 25000, 25000, 25000]) with { StartedUtc = new DateTime(2027, 1, 2, 14, 30, 0, DateTimeKind.Utc), EndedUtc = new DateTime(2027, 1, 2, 15, 40, 0, DateTimeKind.Utc) }]);
+        Assert.Equal("2027年1月2日 23:30～1月3日 0:40", overnight.DateText(new DateTime(2030, 5, 5), tokyo));   // 日をまたいだら終わりにも日付
         Assert.Equal("2030年5月5日", new ScoreBook([Entry(["A", "B", "C"], [35000, 35000, 35000], 35000)]).DateText(new DateTime(2030, 5, 5), tokyo));
     }
 
