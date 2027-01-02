@@ -185,10 +185,41 @@ public class ScoreBookTests
     }
 
     [Fact]
-    public void 多く対局すると行を増やす()
+    public void 対局が8行を超えたら次のページに入り_行の番号は続き_合計はそのページまでの合計にする()
     {
-        var entries = Enumerable.Range(0, 11).Select(_ => Entry(["A", "B", "C", "D"], [25000, 25000, 25000, 25000])).ToList();
-        Assert.Equal(11, new ScoreBook(entries).Rows);
+        var entries = Enumerable.Range(0, 11).Select(i => Entry(["A", "B", "C", "D"], [26000, 24000, 25000, 25000])).ToList();
+        var book = new ScoreBook(entries);
+        Assert.Equal(2, book.PageCount);
+        Assert.Equal(1, book.LastPage);
+        Assert.Equal(ScoreBook.RowsPerPage, book.Rows);   // どのページも 8 行
+        Assert.Equal([8.0, -8.0, 0.0, 0.0], book.PageTotals(0));
+        Assert.Equal([11.0, -11.0, 0.0, 0.0], book.PageTotals(1));
+        var page2 = book.Shapes(new DateTime(2027, 1, 2), "1", page: 1).OfType<SheetText>().Select(t => t.Text).ToList();
+        Assert.Contains("スコアシート (2/2)", page2);
+        Assert.Contains("9", page2);
+        Assert.Contains("16", page2);   // 空の行にも番号を付ける
+        Assert.Contains("11.0", page2);
+        Assert.Equal(3 * 4 + 4, book.Shapes(new DateTime(2027, 1, 2), "1", page: 1).OfType<SheetText>().Count(t => t.Size is 18 or 19 && t.Anchor == SheetAnchor.End));   // 3 行 + 合計
+        Assert.Equal(8 * 4 + 4, book.Shapes(new DateTime(2027, 1, 2), "1", page: 0).OfType<SheetText>().Count(t => t.Size is 18 or 19 && t.Anchor == SheetAnchor.End));
+        Assert.DoesNotContain("sheet-", book.ToSvg(new DateTime(2027, 1, 2), "1", animate: true, page: 0));   // 演出は最後のページだけ
+        Assert.Contains("class=\"sheet-pen\"", book.ToSvg(new DateTime(2027, 1, 2), "1", animate: true));
+        Assert.Equal(1, new ScoreBook(entries.Take(8).ToList()).PageCount);   // 8 行ちょうどなら 1 ページ
+        Assert.Equal("score_20270102_1_p2.png", ScoreBook.FileName(new DateTime(2027, 1, 2), "1", "png", 1));
+    }
+
+    [Fact]
+    public void PDFは画像ごとに1ページにする()
+    {
+        byte[] jpeg = [0xFF, 0xD8, 0xFF, 0xE0, 1, 2, 3, 0xFF, 0xD9];
+        string s = Encoding.Latin1.GetString(ImagePdf.FromJpegs([(jpeg, 1200, 600), (jpeg, 1200, 600)]));
+        Assert.Contains("/Kids [3 0 R 6 0 R] /Count 2", s);
+        Assert.Equal(2, System.Text.RegularExpressions.Regex.Matches(s, "/Type /Page /Parent").Count);
+        // 相互参照の位置が合っている
+        int xref = int.Parse(s[(s.LastIndexOf("startxref\n", StringComparison.Ordinal) + 10)..].Split('\n')[0]);
+        Assert.StartsWith("xref", s[xref..]);
+        var offsets = s[xref..].Split('\n').Skip(3).TakeWhile(l => l.EndsWith(" n ", StringComparison.Ordinal)).Select(l => int.Parse(l[..10])).ToList();
+        Assert.Equal(8, offsets.Count);
+        for (int i = 0; i < offsets.Count; i++) Assert.StartsWith($"{i + 1} 0 obj", s[offsets[i]..]);
     }
 
     [Fact]

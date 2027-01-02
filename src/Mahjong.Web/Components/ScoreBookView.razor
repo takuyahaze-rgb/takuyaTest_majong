@@ -19,9 +19,25 @@
 <div class="overlay score-book-overlay">
     <div class="dialog score-book-dialog">
         <h2 class="score-book-title">📒 スコアシート <small>(@book.Games.Count 戦)</small></h2>
-        <div class="score-book-sheet">@((MarkupString)svg)</div>
+        @* 表(8 行を超えたらページに分ける。ページは横に並べ、横にスライドして切り替える。どのページも描いたままにして、演出をやり直さない) *@
+        <div class="score-book-sheet @(book.PageCount > 1 ? "paged" : "")" @onpointerdown="SwipeStart" @onpointerup="SwipeEndAsync" @onpointercancel="() => swipeFrom = null">
+            <div class="score-book-pages" style="transform: translateX(-@(page * 100)%)">
+                @for (int i = 0; i < pages.Count; i++)
+                {
+                    <div class="score-book-page" aria-hidden="@(i != page ? "true" : "false")">@((MarkupString)pages[i])</div>
+                }
+            </div>
+        </div>
         @* 説明・保存・ボタン(背の低い画面では表の右の列に並べる) *@
         <div class="score-book-side">
+        @if (book.PageCount > 1)
+        {
+            <div class="score-book-pager">
+                <button class="@(page == 0 ? "none" : "")" disabled="@(page == 0)" @onclick="() => GoTo(page - 1)">◀ @(page)ページ目へ</button>
+                <span class="score-book-page-no">@(page + 1) / @book.PageCount</span>
+                <button class="@(page >= book.LastPage ? "none" : "")" disabled="@(page >= book.LastPage)" @onclick="() => GoTo(page + 1)">@(page + 2)ページ目へ ▶</button>
+            </div>
+        }
         <p class="score-book-leader @(leaderShown ? "on" : "")" aria-live="polite">👑 現在総合1位は<strong>@string.Join("・", book.Leaders)</strong>です!</p>
         <p class="score-book-note">点は持ち点(@StartingText)からの増減を 1000 点単位にしたものです。</p>
         <div class="score-book-save">
@@ -108,7 +124,38 @@
     private const int Scale = 2;
 
     private ScoreBook book = new([]);
-    private string svg = "";
+    private List<string> pages = [];   // ページごとの表の SVG(最後のページだけ演出つき)
+    private int page;                  // 見ているページ(0 から。開いたときは今回の対局の行があるページ)
+    private (double X, double Y)? swipeFrom;   // 表を横にスライドし始めた所
+
+    /// <summary>そのページへ(範囲の外なら何もしない)。</summary>
+    private void GoTo(int p)
+    {
+        if (p < 0 || p > book.LastPage) return;
+        page = p;
+        saveMessage = null;
+    }
+
+    private void SwipeStart(PointerEventArgs e) => swipeFrom = (e.ClientX, e.ClientY);
+
+    /// <summary>
+    /// 表を横にスライドしたら、ページを切り替える(左へスライドで次のページ、右へで前のページ)。
+    /// スマホを縦向きにしているときは対局の画面ごと 90 度回しているので、画面の縦の動きが表の横の動きになる。
+    /// </summary>
+    private async Task SwipeEndAsync(PointerEventArgs e)
+    {
+        if (swipeFrom is not var (x0, y0) || book.PageCount <= 1) return;
+        swipeFrom = null;
+        double dx = e.ClientX - x0, dy = e.ClientY - y0;
+        try
+        {
+            var portrait = await JS.InvokeAsync<IJSObjectReference>("matchMedia", "(orientation: portrait)");
+            if (await JS.InvokeAsync<bool>("Reflect.get", portrait, "matches")) (dx, dy) = (dy, -dx);
+        }
+        catch (JSException) { }
+        if (Math.Abs(dx) < 40 || Math.Abs(dx) < Math.Abs(dy) * 1.5) return;   // 短い動き・縦の動きは押しただけとみなす
+        GoTo(dx < 0 ? page + 1 : page - 1);
+    }
 
     private DateTime date = DateTime.Now;
     private string? builtFor;   // 表を作ったときの記録の中身(Key)
@@ -130,7 +177,7 @@
     private static string Key(IReadOnlyList<ScoreBookEntry> entries) =>
         string.Join(";", entries.Select(e => string.Join(",", e.Names) + "|" + string.Join(",", e.FinalScores) + "|" + string.Join(",", e.Keys ?? []) + "|" + e.StartedUtc?.Ticks + "|" + e.EndedUtc?.Ticks));
 
-    private bool Ready => pngUrl is not null && pdfUrl is not null && preparedFor == Key(Entries);
+    private bool Ready => pngUrl is not null && pdfUrl is not null && preparedFor == Key(Entries) + "#" + page;
 
     private string StartingText => string.Join("・", Entries.Select(e => e.StartingPoints).Distinct().Select(p => p.ToString("N0") + "点"));
 
@@ -141,7 +188,9 @@
         builtFor = key;
         date = DateTime.Now;
         book = new ScoreBook(Entries);
-        svg = book.ToSvg(date, Number, animate: true);   // 画面は演出つき(保存する画像は、演出なしで全部書いた状態を canvas に描く)
+        // 画面は演出つき(演出は最後のページだけ。保存する画像は、演出なしで全部書いた状態を canvas に描く)
+        pages = Enumerable.Range(0, book.PageCount).Select(p => book.ToSvg(date, Number, animate: true, page: p)).ToList();
+        page = book.LastPage;
         // 保存の選択を開いているあいだに記録が変わったら、描き直したあとで画像・PDF を作り直す
         if (saveOpen && preparedFor is not null) rebuildAfterRender = true;
     }
@@ -219,13 +268,20 @@
     /// <summary>表を画像にして、PNG・PDF と(iPhone・iPad なら)共有の画面に渡すファイルを作る。</summary>
     private async Task PrepareAsync()
     {
-        string key = Key(Entries);
+        string key = Key(Entries) + "#" + page;
+        int shown = page;
         var ctx = await JS.InvokeAsync<IJSObjectReference>("HTMLCanvasElement.prototype.getContext.call", canvas, "2d");
-        await PaintAsync(ctx, book.Shapes(date, Number));
-        string png = await JS.InvokeAsync<string>("HTMLCanvasElement.prototype.toDataURL.call", canvas, "image/png");
-        string jpeg = await JS.InvokeAsync<string>("HTMLCanvasElement.prototype.toDataURL.call", canvas, "image/jpeg", 0.92);
-        var bytes = Convert.FromBase64String(jpeg[(jpeg.IndexOf(',') + 1)..]);
-        string pdf = "data:application/pdf;base64," + Convert.ToBase64String(ImagePdf.FromJpeg(bytes, book.Width * Scale, book.Height * Scale));
+        // PDF は全部のページ、写真は見ているページ
+        var jpegs = new List<(byte[], int, int)>();
+        string png = "";
+        for (int p = 0; p < book.PageCount; p++)
+        {
+            await PaintAsync(ctx, book.Shapes(date, Number, page: p));
+            if (p == shown) png = await JS.InvokeAsync<string>("HTMLCanvasElement.prototype.toDataURL.call", canvas, "image/png");
+            string jpeg = await JS.InvokeAsync<string>("HTMLCanvasElement.prototype.toDataURL.call", canvas, "image/jpeg", 0.92);
+            jpegs.Add((Convert.FromBase64String(jpeg[(jpeg.IndexOf(',') + 1)..]), book.Width * Scale, book.Height * Scale));
+        }
+        string pdf = "data:application/pdf;base64," + Convert.ToBase64String(ImagePdf.FromJpegs(jpegs));
 
         // どの端末か(ユーザーエージェントとタッチの点の数。iPad は Mac と同じ名乗りをするので、タッチできる Mac を iPad とみなす)
         var doc = await JS.InvokeAsync<IJSObjectReference>("Reflect.get", link, "ownerDocument");
@@ -248,7 +304,7 @@
                 // window の File の説明(getOwnPropertyDescriptor)の値の並び [File, …] の 2 つ目から後ろを、引数の並びに差し替える
                 var desc = await JS.InvokeAsync<IJSObjectReference>("Object.getOwnPropertyDescriptor", win, "File");
                 var args = await JS.InvokeAsync<IJSObjectReference>("Object.values", desc);
-                await args.InvokeVoidAsync("splice", 1, 3, new object[] { new object[] { blob }, ScoreBook.FileName(date, Number, "png"), new { type = "image/png" } });
+                await args.InvokeVoidAsync("splice", 1, 3, new object[] { new object[] { blob }, PngName, new { type = "image/png" } });
                 if (pngFile is not null) await pngFile.DisposeAsync();
                 pngFile = await JS.InvokeAsync<IJSObjectReference>("Reflect.construct.apply", null, args);
                 useShare = await JS.InvokeAsync<bool>("navigator.canShare", new { files = new[] { pngFile } });
@@ -308,6 +364,9 @@
         }
     }
 
+    /// <summary>写真のファイル名(2 ページ以上なら、見ているページの番号を付ける)。</summary>
+    private string PngName => ScoreBook.FileName(date, Number, "png", book.PageCount > 1 ? page : null);
+
     private async Task SavePdfAsync()
     {
         if (!Ready) return;
@@ -321,7 +380,7 @@
     private async Task SavePhotoAsync()
     {
         if (!Ready) return;
-        string name = ScoreBook.FileName(date, Number, "png");
+        string name = PngName;
         saveOpen = false;
         if (useShare && pngFile is not null)
         {

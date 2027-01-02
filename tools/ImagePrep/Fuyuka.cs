@@ -65,7 +65,7 @@ static class Fuyuka
     /// 線の両側のコマを線に掛からないように切る。コマごとに線の位置が少し違うことがあるので、横の線は全体で、縦の線は段ごとに探す。
     /// 最後に、コマの縁に残った白っぽい列・行を削り、にじみが残らないよう 2px 内側にする。
     /// </summary>
-    static List<Rectangle> SplitRects(Bitmap img, int cols, int rows)
+    internal static List<Rectangle> SplitRects(Bitmap img, int cols, int rows)
     {
         var data = Pixels(img);
         int w = img.Width, h = img.Height;
@@ -208,7 +208,7 @@ static class Fuyuka
     }
 
     /// <summary>[ ] で囲んだ所を強調として取り出す(文字と、強調する文字の範囲)。</summary>
-    static (string Text, List<(int Start, int Length)> Spans) Parse(string line)
+    internal static (string Text, List<(int Start, int Length)> Spans) Parse(string line)
     {
         var spans = new List<(int, int)>();
         var text = new System.Text.StringBuilder();
@@ -223,7 +223,7 @@ static class Fuyuka
     }
 
     /// <summary>文字の幅が <paramref name="maxWidth"/> に入る大きさ(<paramref name="size"/> より大きくしない)。</summary>
-    static float FitSize(FontFamily family, string text, float size, float maxWidth)
+    internal static float FitSize(FontFamily family, string text, float size, float maxWidth)
     {
         using var path = new GraphicsPath();
         path.AddString(text, family, (int)FontStyle.Regular, size, PointF.Empty, StringFormat.GenericTypographic);
@@ -232,7 +232,7 @@ static class Fuyuka
     }
 
     /// <summary>真ん中が <paramref name="centerX"/> になるように置いた文字の形。</summary>
-    static GraphicsPath TextPath(FontFamily family, string text, float size, float centerX, float top)
+    internal static GraphicsPath TextPath(FontFamily family, string text, float size, float centerX, float top)
     {
         var path = new GraphicsPath();
         path.AddString(text, family, (int)FontStyle.Regular, size, PointF.Empty, StringFormat.GenericTypographic);
@@ -244,7 +244,7 @@ static class Fuyuka
     }
 
     /// <summary>文字を 1 文字ずつ塗る(強調の範囲はピンク、ほかは濃い色)。文字の並びは <see cref="TextPath"/> と同じ。</summary>
-    static void FillSpans(Graphics g, FontFamily family, string text, List<(int Start, int Length)> spans, float size, float centerX, float top, Color normal, Color accent)
+    internal static void FillSpans(Graphics g, FontFamily family, string text, List<(int Start, int Length)> spans, float size, float centerX, float top, Color normal, Color accent)
     {
         using var whole = TextPath(family, text, size, centerX, top);
         var b = whole.GetBounds();
@@ -287,7 +287,7 @@ static class Fuyuka
     }
 
     /// <summary>4 本の光の筋の星。</summary>
-    static void Sparkle(Graphics g, PointF c, float r, Color color)
+    internal static void Sparkle(Graphics g, PointF c, float r, Color color)
     {
         var pts = new List<PointF>();
         for (int i = 0; i < 8; i++)
@@ -302,7 +302,7 @@ static class Fuyuka
         using (var brush = new SolidBrush(color)) g.FillPath(brush, path);
     }
 
-    static GraphicsPath RoundRect(RectangleF r, float radius)
+    internal static GraphicsPath RoundRect(RectangleF r, float radius)
     {
         var p = new GraphicsPath();
         float d = radius * 2;
@@ -324,7 +324,7 @@ static class Fuyuka
         return bytes;   // B, G, R, A の順(幅 × 4 = Stride)
     }
 
-    static Bitmap Resize(Bitmap img, int width)
+    internal static Bitmap Resize(Bitmap img, int width)
     {
         int height = (int)Math.Round(img.Height * (double)width / img.Width);
         var result = new Bitmap(width, height);
@@ -335,7 +335,7 @@ static class Fuyuka
         return result;
     }
 
-    static void SaveJpeg(Bitmap img, string path)
+    internal static void SaveJpeg(Bitmap img, string path)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         var jpeg = ImageCodecInfo.GetImageEncoders().First(c => c.FormatID == ImageFormat.Jpeg.Guid);

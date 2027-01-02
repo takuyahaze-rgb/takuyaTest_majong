@@ -2127,6 +2127,16 @@ button.heroine-gear.on { background: var(--accent); color: #3a2600; }
 /* 表は、残りの場所に全体が収まるよう縦横の比を保って縮める(スクロールしなくても全部の行と合計が見える) */
 .score-book-sheet { flex: 1 1 0; min-height: 0; border-radius: 8px; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25); background: #fff; overflow: hidden; }
 .score-book-sheet svg { display: block; width: 100%; height: 100%; }
+/* ページ(8 行ごと)を横に並べ、見ているページへ横にスライドする。2 ページ以上なら指・マウスで横にスライドしても切り替わる */
+.score-book-pages { display: flex; width: 100%; height: 100%; transition: transform 0.35s ease; }
+.score-book-page { flex: 0 0 100%; width: 100%; height: 100%; }
+.score-book-sheet.paged { touch-action: none; cursor: grab; user-select: none; }
+.score-book-pager { display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; }
+.score-book-pager button { margin: 0; padding: 6px 12px; font-size: max(2.8cqh, 13px); background: #1f5fbf; color: #fff; font-weight: bold; border: 0; border-radius: 8px; }
+/* 前・次のページが無いときのボタンは見えなくする(場所は残して、ページ番号の位置を動かさない) */
+.score-book-pager button.none { visibility: hidden; }
+.score-book-page-no { font-weight: bold; color: #1f5fbf; font-size: max(3cqh, 14px); }
+@media (prefers-reduced-motion: reduce) { .score-book-pages { transition: none; } }
 .score-book-note { margin: 0; font-size: max(2.6cqh, 12px); color: #555; }
 .score-book-save { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; }
 .score-book-save .save-open { font-size: max(3cqh, 14px); padding: 8px 18px; border-radius: 10px; background: #1f5fbf; color: #fff; font-weight: bold; border: 0; }

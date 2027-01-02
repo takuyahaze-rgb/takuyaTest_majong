@@ -149,9 +149,10 @@ public class HeroineRewardPickTests
         Assert.Equal(["rena_1", "rena_2"], rena.RewardStamps);
         Assert.Equal(["zundamon_1", "zundamon_2"], zundamon.RewardStamps);
         Assert.Equal(["hiyori_1", "hiyori_2", "hiyori_3", "hiyori_4"], HeroineCatalog.Find("hiyori")!.RewardStamps);
-        Assert.Empty(HeroineCatalog.Find("miu")!.RewardStamps);
+        Assert.Equal(["miu_1", "miu_2", "miu_3", "miu_4"], HeroineCatalog.Find("miu")!.RewardStamps);
         Assert.All(HeroineCatalog.All.SelectMany(h => h.RewardStamps), id => Assert.Contains(Stamps.CharacterStamps, s => s.Id == id));
-        Assert.Equal(new HashSet<string> { "rena_1", "rena_2" }, HeroineCatalog.RewardStamps(id => id is "rena" or "miu"));
+        Assert.Equal(new HashSet<string> { "rena_1", "rena_2", "miu_1", "miu_2", "miu_3", "miu_4" }, HeroineCatalog.RewardStamps(id => id is "rena" or "miu"));
+        Assert.Equal(new HashSet<string> { "rena_1", "rena_2" }, HeroineCatalog.RewardStamps(id => id is "rena"));
         Assert.Empty(HeroineCatalog.RewardStamps(_ => false));
     }
 
@@ -182,8 +183,8 @@ public class HeroineRewardPickTests
         Assert.Equal(order, OwnerIcons.All.Select(i => i.Id).Where(order.Contains));
         // 声の枠・キャラクタースタンプも同じ順
         Assert.Equal(order, HeroineVoices.Slots.Select(v => v.HeroineId).Distinct());
-        Assert.Equal(["zundamon", "hiyori", "rena", "mitsuki"], Stamps.Characters.Select(c => c.Id));
-        Assert.Equal(["zundamon", "hiyori", "rena", "mitsuki"], Stamps.CharacterStamps.Select(s => s.Character).Distinct());
+        Assert.Equal(order, Stamps.Characters.Select(c => c.Id));
+        Assert.Equal(order, Stamps.CharacterStamps.Select(s => s.Character).Distinct());
         // URL に遊べる子を書くときも同じ順
         Assert.Equal("hiyori,rena", GameModes.ToHeroinesQuery(["rena", "hiyori"]));
     }

@@ -57,6 +57,13 @@ if (args.Contains("--fuyuka"))
     return;
 }
 
+// --miu を付けると、未羽(妹)(ID miu)の絵(HerionImage/Miu_imouto のコマ。妹の本音の場面の絵・特別な画像・スタンプ)だけを作り直す
+if (args.Contains("--miu"))
+{
+    Miu.Run(root, dst);
+    return;
+}
+
 using (var sheet = new Bitmap(icons))
 {
     foreach (var (name, x, y) in faces)
