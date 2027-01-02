@@ -141,19 +141,3 @@ public class MeetupTests
         Assert.StartsWith("https://atsumaru-curo.onrender.com", GameModes.MeetupUrl);
     }
 }
-
-public class WatermarkTests
-{
-    [Fact]
-    public void 透かしにはURLのIDと名前と日時を書き_名前の記号は書き換える()
-    {
-        var now = new DateTime(2027, 1, 2, 5, 30, 0);
-        Assert.Equal(("ID abc123 ・ ゲスト", "2027/01/02 05:30 ・ 無断転載禁止"), Watermark.Lines("abc123", "ゲスト", now));
-        Assert.Equal("ID なし", Watermark.Lines(null, " ", now).First);   // 手元など ID の無い URL・名前を入れていない人
-        var doc = System.Xml.Linq.XDocument.Parse(Watermark.Svg("abc", "<A&B>", now));   // 正しい XML
-        Assert.Contains("<A&B>", doc.Root!.Value);
-        string css = Watermark.CssBackground("abc", "\"x\"", now);
-        Assert.StartsWith("url(\"data:image/svg+xml,", css);
-        Assert.DoesNotContain("\"", css[5..^2]);   // 中の " は書き換えてある(CSS の url("…") が途中で切れない)
-    }
-}

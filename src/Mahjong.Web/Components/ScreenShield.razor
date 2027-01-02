@@ -6,8 +6,6 @@
    ブラウザはスクリーンショット・録画を止める方法も知らせる方法も持っていないので、スマホの電源ボタンなどでのスクリーンショット・画面の録画は防げない。
    JavaScript は書かず、ブラウザ標準の関数だけを使う: 見えないボタンに、標準の click を handleEvent として持たせ(Object.defineProperty)、
    そのボタンを window・document のイベントの受け手にする。イベントが来るとブラウザがボタンを押し、C# の @onclick が呼ばれる。
-   さらに、スクリーンショットそのものは止められないので、撮られて広まったときに誰の画面か分かるよう、
-   URL の ID・名前・日時の透かしを薄く斜めに並べて、画面の全体にいつも重ねておく(Watermark。押した操作は下の画面に通す)。
    管理者(合言葉が合っている人)と、管理者画面(/admin)では何もしない *@
 @using Mahjong.Web.Game
 @inject IJSRuntime JS
@@ -21,8 +19,6 @@
 {
     @* 印刷するときは、画面の代わりに真っ黒にする *@
     <style>@@media print { body * { visibility: hidden !important; } html, body { background: #000 !important; } }</style>
-    @* 透かし(URL の ID・名前・日時)。押しても下の画面に届く(pointer-events: none) *@
-    <div class="screen-watermark" aria-hidden="true" style="background-image:@Watermark.CssBackground(LinkId, Battle.Name, DateTime.Now)"></div>
     @if (shielded)
     {
         <div class="screen-shield" @onclick="Restore"></div>
@@ -44,16 +40,10 @@
         return path == "admin" || path.StartsWith("admin/", StringComparison.OrdinalIgnoreCase);
     }
 
-    /// <summary>開いた URL の ID(?t=…。無ければ null)。</summary>
-    private string? LinkId => System.Web.HttpUtility.ParseQueryString(new Uri(Nav.Uri).Query)["t"];
-
-    private System.Threading.Timer? clock;   // 透かしの時刻を進める(30 秒ごとに描き直す)
-
     protected override void OnInitialized()
     {
         Battle.Changed += OnChanged;
         Nav.LocationChanged += OnLocationChanged;
-        clock = new System.Threading.Timer(_ => _ = InvokeAsync(StateHasChanged), null, TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(30));
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -113,7 +103,6 @@
 
     public void Dispose()
     {
-        clock?.Dispose();
         Battle.Changed -= OnChanged;
         Nav.LocationChanged -= OnLocationChanged;
     }

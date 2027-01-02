@@ -2167,9 +2167,6 @@ button.heroine-gear.on { background: var(--accent); color: #3a2600; }
     .score-book-dialog .final-buttons { flex-direction: column; align-items: stretch; margin-top: auto; gap: 1.6cqh; }
     .score-book-dialog .final-buttons button { font-size: 4.6cqh; padding: 2cqh 2cqh; }
 }
-/* 透かし(管理者以外。URL の ID・名前・日時を斜めに敷き詰める)。黒い膜よりは下、ほかのすべてより上。押した操作は下に通す */
-.screen-watermark { position: fixed; inset: 0; z-index: 2147483646; pointer-events: none; background-repeat: repeat; background-position: 0 0; }
-@media print { .screen-watermark { display: none; } }
 
 /* ───── モード選択画面: 4 つのモード(「リアルで麻雀大会を主催する」を含む)を、スクロールなしで 1 画面に収める ─────
    画面の高さいっぱいの枠にして、カードの段を残りの高さで等分する。幅の広い画面は 2 列、狭い画面(スマホの縦)は 1 列で、
