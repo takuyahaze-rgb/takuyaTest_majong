@@ -15,14 +15,21 @@ static class Fuyuka
     /// </summary>
     public static readonly (string File, int Cols, int Rows, int First)[] Sheets =
     [
-        ("銀髪少女の桜色告白譚.png", 2, 3, 3),          // 3〜8: 告白の場面の挿絵(と特別な画像)
+        ("銀髪少女の桜色告白譚.png", 2, 3, 3),          // 3〜8: 特別な画像
         ("水無瀬冬華、六つの恋模様.png", 2, 3, 9),       // 9〜14: 特別な画像
         ("銀髪少女の冬景色ロマンス六景.png", 3, 2, 15),  // 15〜20: 特別な画像
-        ("e9ebb3f1-69c6-4236-b6b1-ced12efddfd4.png", 3, 2, 21),   // 21〜26: 特別な画像(雀荘とノートの 6 コマ)
+        ("e9ebb3f1-69c6-4236-b6b1-ced12efddfd4.png", 3, 2, 21),   // 21〜26: 告白の場面の挿絵(雀荘とノートの 6 コマ)と特別な画像
     ];
 
-    /// <summary>告白の場面の挿絵に使う番号(「銀髪少女の桜色告白譚」の 6 コマ)。</summary>
-    public const int ConfessionFirst = 3, ConfessionLast = 8;
+    /// <summary>告白の場面の挿絵に使う番号(雀荘とノートの 6 コマ)。</summary>
+    public const int ConfessionFirst = 21, ConfessionLast = 26;
+
+    /// <summary>告白の場面の挿絵の幅。コマが縦長で小さい(幅 411 ほど)ので、PC でも小さく見えないように広げる。</summary>
+    const int ConfessionWidth = 560;
+
+    /// <summary>切り分けたコマのファイル。番号のあとに場面の説明を付けたもの(split_mitsuki_21_雀荘で頬づえをつく.png)があれば、それを使う。</summary>
+    static string SplitPath(string dir, int n) =>
+        Directory.GetFiles(dir, $"split_mitsuki_{n}_*.png").FirstOrDefault() ?? Path.Combine(dir, $"split_mitsuki_{n}.png");
 
     /// <summary>
     /// スタンプ(stamp/Mitsuki/スタンプの文言.txt の 4 つ)。文言は 2 行で、[ ] で囲んだ言葉をピンクにする。
@@ -49,11 +56,11 @@ static class Fuyuka
             {
                 int n = first + i;
                 using var part = sheet.Clone(rects[i], PixelFormat.Format32bppArgb);
-                string split = Path.Combine(dir, $"split_mitsuki_{n}.png");
+                string split = SplitPath(dir, n);
                 part.Save(split, ImageFormat.Png);
                 Console.WriteLine($"{split} {rects[i].Width}×{rects[i].Height} (x={rects[i].X}, y={rects[i].Y})");
                 var kinds = n is >= ConfessionFirst and <= ConfessionLast ? new[] { "confession", "specials" } : new[] { "specials" };
-                foreach (string kind in kinds) SaveJpeg(Resize(part, Math.Min(700, part.Width)), Path.Combine(dst, kind, $"mitsuki_{n}.jpg"));
+                foreach (string kind in kinds) SaveJpeg(Resize(part, kind == "confession" ? ConfessionWidth : Math.Min(700, part.Width)), Path.Combine(dst, kind, $"mitsuki_{n}.jpg"));
                 SaveJpeg(Resize(part, Math.Min(700, part.Width)), Path.Combine(assetDir, $"mitsuki_{n}.jpg"));
             }
         }
@@ -139,7 +146,7 @@ static class Fuyuka
         for (int k = 0; k < StampDefs.Length; k++)
         {
             var (line1, line2, piece, cx, cy, cw) = StampDefs[k];
-            using var part = new Bitmap(Path.Combine(dir, $"split_mitsuki_{piece}.png"));
+            using var part = new Bitmap(SplitPath(dir, piece));
             using var large = new Bitmap(740, 640, PixelFormat.Format32bppArgb);
             using (var g = Graphics.FromImage(large))
             {
