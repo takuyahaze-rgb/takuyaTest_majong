@@ -1020,7 +1020,7 @@ else
     private IReadOnlyList<Stamp> CharacterStampPalette => Stamps.Palette(OwnerStyles.CharacterStampsOn(MyStamps, SeatStylesNow)).Where(s => s.IsCharacter).ToArray();
 
     /// <summary>スタンプの一覧を開く・閉じる(開くときは吹き出しのページから。吹き出しを使えなければキャラクタースタンプ)。</summary>
-    private void ToggleStampPanel() { iconPickerOpen = false; stampPanel = stampPanel is not null ? null : TextStampsOn ? "text" : "chara"; }
+    private void ToggleStampPanel() { iconPickerOpen = false; if (stampPanel is null) detailOpen = false; stampPanel = stampPanel is not null ? null : TextStampsOn ? "text" : "chara"; }   // 開くときは詳細設定を閉じる(重ならないように。詳細設定を開くとスタンプの一覧も閉じる)
 
     /// <summary>新しく出たキャラクタースタンプの声を鳴らす(描き直したあとに呼ぶ。対戦ではほかの人が出したものも)。</summary>
     private void PlayStampVoices()
@@ -1642,6 +1642,7 @@ else
         await Task.Delay(900);
         ownerKeyOpen = false;
         detailOpen = true;
+        stampPanel = null;   // 詳細設定とスタンプの一覧は重ねない
         StateHasChanged();
     }
 
