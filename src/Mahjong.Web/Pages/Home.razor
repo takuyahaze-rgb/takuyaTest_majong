@@ -875,8 +875,8 @@ else
                 }
                 else if (mode == GameMode.Battle && Battle.ScoreBook.Count >= ScoreBook.ShowFromGames)
                 {
-                    @* 同じ部屋の 2 戦目からは、終局の画面のあとにスコア記録帳を出し、連戦するか退局するかはそこで選ぶ *@
-                    <button class="primary" @onclick="() => scoreBookFor = g">📒 スコア記録帳へ</button>
+                    @* 同じ部屋の 2 戦目からは、終局の画面のあとにスコアシートを出し、連戦するか退局するかはそこで選ぶ *@
+                    <button class="primary" @onclick="() => scoreBookFor = g">📒 スコアシートへ</button>
                 }
                 else if (mode == GameMode.Battle)
                 {
@@ -897,8 +897,8 @@ else
         </FinalResultView>
         @if (mode == GameMode.Battle && ReferenceEquals(scoreBookFor, g) && Battle.ScoreBook.Count >= ScoreBook.ShowFromGames)
         {
-            @* スコア記録帳(前の対局からの点の表。画像・PDF で保存できる)。連戦する・退局するはここで選ぶ *@
-            <ScoreBookView Entries="Battle.ScoreBook" Number="@Battle.Room?.Code">
+            @* スコアシート(前の対局からの点の表。画像・PDF で保存できる)。連戦する・退局するはここで選ぶ *@
+            <ScoreBookView Entries="Battle.ScoreBook" Number="@Battle.Room?.Code" SoundOn="Play.SoundOn">
                 @if (Battle.NextGameStarting)
                 {
                     <p class="continue-note"><span class="spinner"></span>次の対局を始めています…</p>
@@ -2177,12 +2177,12 @@ else
         continuingBattle = false;
         if (!started)
             continueError = Battle.ScoreBook.Count >= ScoreBook.ShowFromGames
-                ? "次の対局を始められませんでした。少し待ってからもう一度押してください(人数が変わったときは、退局して部屋を作り直してください)。"   // スコア記録帳には「待機画面へ」が無い
+                ? "次の対局を始められませんでした。少し待ってからもう一度押してください(人数が変わったときは、退局して部屋を作り直してください)。"   // スコアシートには「待機画面へ」が無い
                 : "次の対局を始められませんでした。「待機画面へ」から人数と席を確かめてください。";
     }
 
     private bool quitConfirmOpen;   // 対戦の「退局する」の確認を出しているか
-    private GameResult? scoreBookFor;   // スコア記録帳を出している終局の結果(次の対局が始まれば結果が変わるので、自然に閉じる)
+    private GameResult? scoreBookFor;   // スコアシートを出している終局の結果(次の対局が始まれば結果が変わるので、自然に閉じる)
 
     // ───── 配牌を見せるタイミング ─────
     // 局の最初は「バトルスタート」、2 局目からは牌を積み直す演出(RoundIntro)が終わって 1 秒たってから手牌を出す

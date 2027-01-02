@@ -134,6 +134,29 @@ static class ResultEffects
         return ToPcm(buf);
     }
 
+    /// <summary>
+    /// スコアシートの合計を 1 人ずつ発表するときの音: 明るい「ジャン!」(ソとドの和音を短く。約 0.6 秒。1 秒ごとに鳴らすので短くする)。
+    /// </summary>
+    public static short[] SheetRevealSound()
+    {
+        var buf = new float[(int)(Rate * 0.6)];
+        AddNote(buf, 392.0, 0, 0.05, 0.35, bright: true);   // 頭に短い前打ち(G4)
+        foreach (double f in new[] { 523.25, 783.99, 1046.5 }) AddNote(buf, f, 0.05, 0.5, 0.35, bright: true);   // C5・G5・C6
+        return ToPcm(buf);
+    }
+
+    /// <summary>
+    /// 「現在総合1位は〇〇です!」を出すときのファンファーレ: ソ・ソ・ソ・ド〜と上がり、最後の和音を伸ばす(約 1.8 秒)。
+    /// </summary>
+    public static short[] SheetTopSound()
+    {
+        var buf = new float[(int)(Rate * 1.9)];
+        double[] lead = [392.0, 392.0, 392.0];   // G4 G4 G4
+        for (int i = 0; i < lead.Length; i++) AddNote(buf, lead[i], i * 0.13, 0.11, 0.4, bright: true);
+        foreach (double f in new[] { 523.25, 659.25, 783.99, 1046.5 }) AddNote(buf, f, 0.42, 1.4, 0.3, bright: true);   // C メジャーの和音を伸ばす
+        return ToPcm(buf);
+    }
+
     /// <summary>音を 1 つ足す。bright は倍音の多い明るい音(WIN)、そうでなければ丸い音(LOSE)。</summary>
     private static void AddNote(float[] buf, double freq, double start, double length, double volume, bool bright, bool vibrato = false)
     {

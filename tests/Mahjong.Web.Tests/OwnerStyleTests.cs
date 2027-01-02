@@ -134,7 +134,7 @@ public class OwnerStyleTests
         Assert.Equal(["zundamon", "rena"], OwnerIcons.ParseAllowed("zundamon,nobody,rena"));
         Assert.Empty(OwnerIcons.ParseAllowed(null));
         Assert.Equal("zundamon,rena", OwnerIcons.ToQuery(["zundamon", "rena", "x"]));
-        Assert.Equal(["zundamon"], OwnerIcons.DefaultAllowed);
+        Assert.Empty(OwnerIcons.DefaultAllowed);   // ずんだもんのアイコンも最初は選ばない(おでかけモードで手に入れる)
         string url = GameModes.ShareUrl("https://example/", [GameMode.Normal], icons: ["zundamon"]);
         Assert.Equal("https://example/?icons=zundamon", url);
         Assert.Equal("https://example/", GameModes.ShareUrl("https://example/", [GameMode.Normal], icons: []));

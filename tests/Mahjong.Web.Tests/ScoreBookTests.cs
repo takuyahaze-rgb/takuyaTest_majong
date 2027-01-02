@@ -22,7 +22,7 @@ public class ScoreBookTests
         Assert.Equal([-6.3, 7.3, 5.0, null, -6.0], book.Games[1]);
         Assert.Equal([8.7, 2.3, 5.0, -10.0, -6.0], book.Totals);
         Assert.Equal("6.3", ScoreBook.Format(-6.3));
-        Assert.Equal(ScoreBook.MinRows, book.Rows);   // 8 戦までは 8 行の紙のように描く
+        Assert.Equal(ScoreBook.MinRows, book.Rows);   // 5 戦までは 5 行の紙のように描く
     }
 
     [Fact]
@@ -55,14 +55,51 @@ public class ScoreBookTests
         string svg = book.ToSvg(new DateTime(2027, 1, 2), "1234");
         var doc = XDocument.Parse(svg);   // 正しい XML(名前の < & > が書き換えてある)
         string text = string.Concat(doc.Descendants().Where(e => e.Name.LocalName == "text").Select(e => e.Value + "|"));
-        Assert.Contains("SCORE記録帳|", text);
-        Assert.Contains("1 月 2 日|", text);
-        Assert.Contains("No. 1234|", text);
+        Assert.Contains("スコアシート|", text);
+        Assert.Contains("2027年1月2日|", text);   // 古いサーバーで時刻が届かないときは日付だけ
+        Assert.Contains("部屋番号：1234|", text);
         Assert.Contains("<A&B>|", text);
         Assert.Contains("合計|", text);
         Assert.Contains("20.0|", text);   // <A&B> の合計 +20.0
         Assert.Equal(book.Width.ToString(), doc.Root!.Attribute("width")!.Value);
         Assert.Equal(book.Height.ToString(), doc.Root!.Attribute("height")!.Value);
+    }
+
+    [Fact]
+    public void 日付は1戦目を始めた時刻から最後の対局が終わった時刻までを_端末のタイムゾーンで書く()
+    {
+        var tokyo = TimeZoneInfo.CreateCustomTimeZone("JST", TimeSpan.FromHours(9), "JST", "JST");
+        var book = new ScoreBook([
+            Entry(["A", "B", "C", "D"], [25000, 25000, 25000, 25000]) with { StartedUtc = new DateTime(2027, 1, 2, 0, 5, 0, DateTimeKind.Utc), EndedUtc = new DateTime(2027, 1, 2, 0, 50, 0, DateTimeKind.Utc) },
+            Entry(["A", "B", "C", "D"], [25000, 25000, 25000, 25000]) with { StartedUtc = new DateTime(2027, 1, 2, 0, 52, 0, DateTimeKind.Utc), EndedUtc = new DateTime(2027, 1, 2, 1, 30, 0, DateTimeKind.Utc) },
+        ]);
+        Assert.Equal("2027年1月2日 9:05～10:30", book.DateText(new DateTime(2030, 5, 5), tokyo));
+        string svg = book.ToSvg(new DateTime(2030, 5, 5), "1234", tokyo);
+        Assert.Contains(">2027年1月2日 9:05～10:30<", svg);
+        Assert.Equal("2030年5月5日", new ScoreBook([Entry(["A", "B", "C"], [35000, 35000, 35000], 35000)]).DateText(new DateTime(2030, 5, 5), tokyo));
+    }
+
+    [Fact]
+    public void 画面の演出は_ペンが今回の行を左から書き_合計を低い順に1秒ごとに出し_最後に総合1位を出す()
+    {
+        var book = new ScoreBook([
+            Entry(["A", "B", "C", "D"], [40000, 20000, 25000, 15000]),
+            Entry(["A", "B", "C", "D"], [20000, 40000, 25000, 15000]),
+        ]);   // 合計 A +10.0・B +10.0・C 0.0・D −20.0
+        Assert.Equal([3, 2, 0, 1], book.RevealOrder);   // 低い順(同じ点なら左の列から)
+        Assert.Equal(["A", "B"], book.Leaders);   // 同じ点の 1 位は全員
+        Assert.True(book.InkSeconds(0) < book.InkSeconds(1));   // 1P から書く
+        double afterPen = ScoreBook.PenStartSeconds + book.PenSeconds;
+        Assert.Equal(afterPen + 1, book.TotalSeconds(3), 3);
+        Assert.Equal(afterPen + 4, book.TotalSeconds(1), 3);
+        Assert.Equal(afterPen + 5, book.LeaderSeconds, 3);
+        string animated = book.ToSvg(new DateTime(2027, 1, 2), "1", animate: true);
+        XDocument.Parse(animated);
+        Assert.Contains("class=\"sheet-pen\"", animated);
+        Assert.Equal(4, System.Text.RegularExpressions.Regex.Matches(animated, "class=\"sheet-ink\"").Count);   // 今回(2 戦目)の行だけ
+        Assert.Equal(4, System.Text.RegularExpressions.Regex.Matches(animated, "class=\"sheet-total\"").Count);
+        string saved = book.ToSvg(new DateTime(2027, 1, 2), "1");
+        Assert.DoesNotContain("sheet-", saved);   // 保存する画像は演出なし
     }
 
     [Fact]

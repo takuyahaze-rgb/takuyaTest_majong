@@ -579,7 +579,7 @@ public sealed class BattleClient(IKeyValueStorage storage) : IGameSession, IAsyn
     public bool IsResultReady => _snapshot?.IsResultReady ?? false;
     public IReadOnlyList<int> ScoresBeforeRound => _snapshot?.ScoresBeforeRound ?? [];
 
-    /// <summary>この部屋で終わった対局の記録(スコア記録帳。古い順)。</summary>
+    /// <summary>この部屋で終わった対局の記録(スコアシート。古い順)。</summary>
     public IReadOnlyList<ScoreBookEntry> ScoreBook => _snapshot?.ScoreBook ?? [];
     public GameResult? FinalResult => _snapshot?.FinalResult;
     public IReadOnlyList<string> Log => _snapshot?.Log ?? [];

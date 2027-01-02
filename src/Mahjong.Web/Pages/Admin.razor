@@ -411,8 +411,8 @@
     }
 
     // URL を開いた人を告白済みにする女の子(最初はなし)
-    private readonly HashSet<string> allowedStamps = ["zundamon_1", "zundamon_2"];   // この URL で使えるキャラクタースタンプ(最初はずんだもんの 2 つ)
-    private readonly HashSet<string> allowedIcons = [.. OwnerIcons.DefaultAllowed];   // この URL で選べるアイコン(最初はずんだもん)
+    private readonly HashSet<string> allowedStamps = [];   // この URL で使えるキャラクタースタンプ(最初はなし。ずんだもんのもおでかけモードで手に入れる)
+    private readonly HashSet<string> allowedIcons = [.. OwnerIcons.DefaultAllowed];   // この URL で選べるアイコン(最初はなし)
     private bool textStamps = true;   // 吹き出しのスタンプ(文字のスタンプ)を使えるか(最初は使える。使えないときだけ URL に tstamp=0)
     private string? stampPreview;   // 試聴するスタンプの声
     private int stampPreviewCount;

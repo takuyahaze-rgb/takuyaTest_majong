@@ -26,8 +26,8 @@ public static class OwnerIcons
     /// <summary>URL のキー(選べるアイコン。icons=zundamon,rena)。付いていなければアイコンは選べない。</summary>
     public const string Key = "icons";
 
-    /// <summary>管理者画面で最初に選んでおくアイコン(ずんだもん)。</summary>
-    public static IReadOnlyList<string> DefaultAllowed { get; } = ["zundamon"];
+    /// <summary>管理者画面で最初に選んでおくアイコン(なし。ずんだもんのアイコンもおでかけモードで手に入れる)。</summary>
+    public static IReadOnlyList<string> DefaultAllowed { get; } = [];
 
     /// <summary>アイコンの ID の並びから、知っているアイコンの ID だけを残す(並びは <see cref="All"/> の順)。</summary>
     public static IReadOnlyList<string> KnownIds(IEnumerable<string>? ids)

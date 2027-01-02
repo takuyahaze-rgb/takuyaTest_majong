@@ -119,7 +119,7 @@ public sealed class BattleRoom
 {
     public const int MaxNameLength = 12;
 
-    /// <summary>スコア記録帳に残す対局の数(これより多くなったら古いものから消す)。</summary>
+    /// <summary>スコアシートに残す対局の数(これより多くなったら古いものから消す)。</summary>
     public const int MaxScoreBook = 100;
 
     /// <summary>この部屋で終わった対局の記録(古い順)。</summary>
@@ -137,14 +137,15 @@ public sealed class BattleRoom
     private PlayerView?[] _views = new PlayerView?[4];
     private PlayerView?[] _endOfRoundViews = new PlayerView?[4];
     private string[] _seatNames = ["", "", "", ""];
-    private string[] _seatKeys = ["", "", "", ""];   // 席ごとの、記録帳で人を見分ける印(ScoreBookEntry.Keys)
+    private string[] _seatKeys = ["", "", "", ""];   // 席ごとの、スコアシートで人を見分ける印(ScoreBookEntry.Keys)
     private readonly Dictionary<string, int> _playerNumbers = new();   // 部屋に入った人の番号(入った順。抜けて入り直しても同じ)
     private int[] _scores = new int[4];
     private int[] _scoresBeforeRound = new int[4];
     private RoundResult? _roundResult;
     private bool _resultReady;
     private GameResult? _finalResult;
-    private readonly List<ScoreBookEntry> _scoreBook = new();   // この部屋で終わった対局の記録(スコア記録帳。部屋があるあいだ残す)
+    private DateTime? _gameStartedUtc;   // いまの対局を始めた時刻(スコアシートに書く)
+    private readonly List<ScoreBookEntry> _scoreBook = new();   // この部屋で終わった対局の記録(スコアシート。部屋があるあいだ残す)
     private BattleEffect? _effect;
     private int _effectId;
     private int _stampSerial;
@@ -712,6 +713,7 @@ public sealed class BattleRoom
             {
                 case GameStarted g:
                     _scores = g.Scores.ToArray();
+                    _gameStartedUtc = DateTime.UtcNow;   // スコアシートの日付の「〇:〇〇～」
                     break;
                 case RoundStarted r:
                     _scores = r.Scores.ToArray();
@@ -753,8 +755,8 @@ public sealed class BattleRoom
                     break;
                 case GameEnded g:
                     _finalResult = g.Result;
-                    // スコア記録帳に 1 行足す(多すぎたら古いものから消す)
-                    _scoreBook.Add(new ScoreBookEntry(_seatNames.ToArray(), g.Result.FinalScores.ToArray(), Settings.CreateRules().StartingPoints, g.Result.RoundsPlayed) { Keys = _seatKeys.ToArray() });
+                    // スコアシートに 1 行足す(多すぎたら古いものから消す)
+                    _scoreBook.Add(new ScoreBookEntry(_seatNames.ToArray(), g.Result.FinalScores.ToArray(), Settings.CreateRules().StartingPoints, g.Result.RoundsPlayed) { Keys = _seatKeys.ToArray(), StartedUtc = _gameStartedUtc, EndedUtc = DateTime.UtcNow });
                     if (_scoreBook.Count > MaxScoreBook) _scoreBook.RemoveAt(0);
                     ResumeLocked();   // 終局したら止めない(終局の画面は誰でも操作できる)
                     break;
@@ -896,7 +898,7 @@ public sealed class BattleRoom
             IsResultReady = _resultReady,
             ScoresBeforeRound = rot.List(_scoresBeforeRound),
             FinalResult = _finalResult is null ? null : rot.Game(_finalResult),
-            // スコア記録帳は終局の画面でしか使わないので、終局したときだけ付ける(対局中の 1 手ごとの画面を軽くする)
+            // スコアシートは終局の画面でしか使わないので、終局したときだけ付ける(対局中の 1 手ごとの画面を軽くする)
             ScoreBook = _finalResult is null ? [] : _scoreBook.ToArray(),
             IsRunning = IsPlaying,
             WaitingForOthers = m.IsReady && _roundResult is not null,

@@ -422,7 +422,7 @@ public class BattleRoomTests
     }
 
     [Fact]
-    public async Task 同じ部屋で続けて対局すると_終局のたびにスコア記録帳に1行ずつ足される()
+    public async Task 同じ部屋で続けて対局すると_終局のたびにスコアシートに1行ずつ足される()
     {
         var (room, sender) = NewRoom();
         sender.AutoPlay.Add("a");
@@ -438,6 +438,7 @@ public class BattleRoomTests
         Assert.Equal(["p1", "p2", "cpu:CPU1", "cpu:CPU2"], first.Keys);   // 人は入った順の番号(つなぎ直しの ID は送らない)
         Assert.Equal(25000, first.StartingPoints);
         Assert.Equal(100000, first.FinalScores.Sum());
+        Assert.True(first.StartedUtc is DateTime s0 && first.EndedUtc is DateTime e0 && s0 <= e0);   // スコアシートの日付の「〇:〇〇～〇:〇〇」
 
         Assert.True(room.Start("b", seed: null));
         Assert.Empty(sender.Snapshots["a"].ScoreBook);   // 対局中の画面には付けない(1 手ごとの画面を軽くする)

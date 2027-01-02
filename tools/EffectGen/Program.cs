@@ -72,6 +72,23 @@ if (args.Contains("--stamps"))
     return;
 }
 
+// --sheet を付けると、対戦のスコアシートの合計を発表する音と、総合 1 位を出すときのファンファーレだけを作る(ResultEffects.cs)
+if (args.Contains("--sheet"))
+{
+    string repo = FindRepoRoot();
+    string assetDir = Path.Combine(repo, "mahjong_score_sheet_reveal", "sounds");
+    Directory.CreateDirectory(assetDir);
+    foreach (var (name, samples) in new[] { ("sheet_reveal", ResultEffects.SheetRevealSound()), ("sheet_top", ResultEffects.SheetTopSound()) })
+    {
+        foreach (var p in new[] { Path.Combine(assetDir, name + ".wav"), Path.Combine(repo, "src", "Mahjong.Web", "wwwroot", "sounds", "se", name + ".wav") })
+        {
+            ResultEffects.WriteWav(p, samples);
+            Console.WriteLine($"{p} ({samples.Length / 22050.0:0.00} 秒)");
+        }
+    }
+    return;
+}
+
 // --result を付けると、和了したときの WIN・LOSE の演出の画像と効果音だけを作る(ほかの画像は書き換えない。ResultEffects.cs)
 if (args.Contains("--result"))
 {

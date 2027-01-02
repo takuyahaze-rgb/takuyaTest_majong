@@ -1,32 +1,57 @@
-@* 対戦で同じ部屋で続けて対局したとき、2 戦目からの終局のあとに出す「スコア記録帳」。前の対局からの点を、紙の記録帳のような表で見せる。
-   参加者はだれでも、画像(PNG)か PDF を選んで保存できる。JavaScript は書かず、ブラウザ標準の関数を C# から直接呼ぶ:
+@* 対戦で同じ部屋で続けて対局したとき、2 戦目からの終局のあとに出す「スコアシート」。前の対局からの点を、紙のスコアシートのような表で見せる。
+   参加者はだれでも「スコアシートを保存する」から、PDF か写真(画像)を選んで保存できる。JavaScript は書かず、ブラウザ標準の関数を C# から直接呼ぶ:
    表の SVG を画像の部品に読み込み(decode で読み終わるのを待つ)、canvas に描いて toDataURL で画像にする。
-   PDF は JPEG にした画像を C# で PDF に包む(ImagePdf)。保存はリンクの部品に href と download を入れて click する。
+   PDF は JPEG にした画像を C# で PDF に包む(ImagePdf)。
+   写真は、iPhone・iPad では共有の画面(navigator.share)に画像のファイルを渡し、「画像を保存」で写真アプリに入れてもらう
+   (ウェブページから写真アプリへ直接は入れられないため。共有の画面はボタンを押してすぐに開かないと断られるので、画像は保存の選択を開いたときに先に作っておく)。
+   そのほか(Android・PC)は、リンクの部品に href と download を入れて click し、ダウンロードする(Android は写真・ギャラリーの「Download」に入る)。
+   画面の表には演出を付ける(ScoreBook.ToSvg の animate): ペンが今回の行を左から右へ通って 1P から点を書き、合計を低い順に 1 秒ごとに
+   発表の音と共に出し、全員を出したら「現在総合1位は〇〇です!」をファンファーレと共に出す(音の時刻は C# で CSS の animation-delay に合わせる)。
+   保存する画像は演出なし(全部書いた状態)で作る。
    ボタン(連戦を行う・退局する)は ChildContent で受け取る *@
 @using Mahjong.Online
 @using Mahjong.Web.Game
 @inject IJSRuntime JS
+@inject SoundBus Sounds
+@implements IAsyncDisposable
 
 <div class="overlay score-book-overlay">
     <div class="dialog score-book-dialog">
-        <h2 class="score-book-title">📒 スコア記録帳 <small>(@book.Games.Count 戦)</small></h2>
+        <h2 class="score-book-title">📒 スコアシート <small>(@book.Games.Count 戦)</small></h2>
         <div class="score-book-sheet">@((MarkupString)svg)</div>
         @* 説明・保存・ボタン(背の低い画面では表の右の列に並べる) *@
         <div class="score-book-side">
+        <p class="score-book-leader @(leaderShown ? "on" : "")" aria-live="polite">👑 現在総合1位は<strong>@string.Join("・", book.Leaders)</strong>です!</p>
         <p class="score-book-note">点は持ち点(@StartingText)からの増減を 1000 点単位にしたものです。</p>
         <div class="score-book-save">
-            <span class="label">保存</span>
-            <button class="toggle @(format == Format.Png ? "on" : "")" @onclick="() => format = Format.Png">🖼 画像</button>
-            <button class="toggle @(format == Format.Pdf ? "on" : "")" @onclick="() => format = Format.Pdf">📄 PDF</button>
-            <button class="primary" disabled="@saving" @onclick="SaveAsync">@if (saving) { <span class="spinner"></span><text>作っています…</text> } else { <text>ダウンロード</text> }</button>
+            <button class="save-open" @onclick="OpenSaveAsync">💾 スコアシートを保存する</button>
         </div>
         @if (saveMessage is not null)
         {
-            <p class="score-book-note">@saveMessage</p>
+            <p class="score-book-note score-book-message">@saveMessage</p>
         }
         <div class="final-buttons">@ChildContent</div>
         </div>
     </div>
+    @if (saveOpen)
+    {
+        @* 保存の形を選ぶ(PDF・写真・キャンセル) *@
+        <div class="overlay score-save-choice">
+            <div class="dialog">
+                <h2>スコアシートを保存する</h2>
+                <p>保存の形を選んでください。</p>
+                <div class="score-save-buttons">
+                    <button class="primary" disabled="@(!Ready)" @onclick="SavePdfAsync">📄 PDF で保存</button>
+                    <button class="primary" disabled="@(!Ready)" @onclick="SavePhotoAsync">🖼 写真として保存</button>
+                    <button class="cancel" @onclick="CloseSave">キャンセル</button>
+                </div>
+                @if (!Ready)
+                {
+                    <p class="score-save-wait"><span class="spinner"></span> 準備しています…</p>
+                }
+            </div>
+        </div>
+    }
     @* 画像にするための部品(見えない所に置く) *@
     <img @ref="image" class="score-book-work" src="@svgUrl" alt="" />
     <canvas @ref="canvas" class="score-book-work" width="@(book.Width * Scale)" height="@(book.Height * Scale)"></canvas>
@@ -35,11 +60,17 @@
 
 @code {
     [Parameter, EditorRequired] public IReadOnlyList<ScoreBookEntry> Entries { get; set; } = [];
-    /// <summary>「No.」の欄に入れる部屋番号。</summary>
+    /// <summary>右上の「部屋番号：」の欄に入れる部屋番号。</summary>
     [Parameter] public string? Number { get; set; }
     [Parameter] public RenderFragment? ChildContent { get; set; }
+    /// <summary>発表の音・ファンファーレを鳴らすか(「声・効果音」の ON/OFF)。</summary>
+    [Parameter] public bool SoundOn { get; set; } = true;
 
-    private enum Format { Png, Pdf }
+    /// <summary>合計を 1 人ずつ出すときの音と、総合 1 位を出すときのファンファーレ(tools/EffectGen -- --sheet で作る)。</summary>
+    public const string RevealSound = "sounds/se/sheet_reveal.wav", TopSound = "sounds/se/sheet_top.wav";
+
+    private bool leaderShown;
+    private readonly CancellationTokenSource cts = new();
 
     /// <summary>画像にするときの倍率(スマホで拡大しても字がにじまないよう 2 倍で描く)。</summary>
     private const int Scale = 2;
@@ -49,10 +80,18 @@
     private string svgUrl = "";
     private DateTime date = DateTime.Now;
     private IReadOnlyList<ScoreBookEntry>? builtFor;
-    private Format format = Format.Png;
-    private bool saving;
     private string? saveMessage;
     private ElementReference image, canvas, link;
+
+    // 保存の選択を開いたときに先に作っておくもの
+    private bool saveOpen;
+    private string? pngUrl, pdfUrl;
+    private IJSObjectReference? pngFile;   // 共有の画面に渡す画像のファイル(iPhone・iPad だけ)
+    private bool useShare;                  // 写真を共有の画面で保存するか(iPhone・iPad)
+    private bool isAndroid;
+    private IReadOnlyList<ScoreBookEntry>? preparedFor;
+
+    private bool Ready => pngUrl is not null && pdfUrl is not null && ReferenceEquals(preparedFor, Entries);
 
     private string StartingText => string.Join("・", Entries.Select(e => e.StartingPoints).Distinct().Select(p => p.ToString("N0") + "点"));
 
@@ -62,45 +101,170 @@
         builtFor = Entries;
         date = DateTime.Now;
         book = new ScoreBook(Entries);
-        svg = book.ToSvg(date, Number);
-        svgUrl = "data:image/svg+xml;charset=utf-8," + Uri.EscapeDataString(svg);
+        svg = book.ToSvg(date, Number, animate: true);   // 画面は演出つき
+        svgUrl = "data:image/svg+xml;charset=utf-8," + Uri.EscapeDataString(book.ToSvg(date, Number));   // 保存は全部書いた状態
     }
 
-    private async Task SaveAsync()
+    protected override void OnAfterRender(bool firstRender)
     {
-        saving = true;
-        saveMessage = null;
+        if (firstRender) _ = RevealAsync(cts.Token);
+    }
+
+    /// <summary>合計を出す時刻ごとに発表の音を鳴らし、全員のあとに「現在総合1位は〇〇です!」を出す(表の CSS の演出と同じ時刻)。</summary>
+    private async Task RevealAsync(CancellationToken token)
+    {
+        var started = DateTime.UtcNow;
+        async Task WaitUntil(double seconds)
+        {
+            var wait = started.AddSeconds(seconds) - DateTime.UtcNow;
+            if (wait > TimeSpan.Zero) await Task.Delay(wait, token);
+        }
         try
         {
-            await JS.InvokeVoidAsync("HTMLImageElement.prototype.decode.call", image);   // 表の絵を読み終わるまで待つ
-            var ctx = await JS.InvokeAsync<IJSObjectReference>("HTMLCanvasElement.prototype.getContext.call", canvas, "2d");
-            await ctx.InvokeVoidAsync("drawImage", image, 0, 0, book.Width * Scale, book.Height * Scale);
-            string url;
-            string name;
-            if (format == Format.Png)
+            foreach (int p in book.RevealOrder)
             {
-                url = await JS.InvokeAsync<string>("HTMLCanvasElement.prototype.toDataURL.call", canvas, "image/png");
-                name = ScoreBook.FileName(date, Number, "png");
+                await WaitUntil(book.TotalSeconds(p));
+                if (SoundOn) Sounds.Play(RevealSound);
             }
-            else
-            {
-                string jpeg = await JS.InvokeAsync<string>("HTMLCanvasElement.prototype.toDataURL.call", canvas, "image/jpeg", 0.92);
-                var bytes = Convert.FromBase64String(jpeg[(jpeg.IndexOf(',') + 1)..]);
-                url = "data:application/pdf;base64," + Convert.ToBase64String(ImagePdf.FromJpeg(bytes, book.Width * Scale, book.Height * Scale));
-                name = ScoreBook.FileName(date, Number, "pdf");
-            }
-            await JS.InvokeVoidAsync("Reflect.set", link, "href", url);
-            await JS.InvokeVoidAsync("Reflect.set", link, "download", name);
-            await JS.InvokeVoidAsync("HTMLElement.prototype.click.call", link);
-            saveMessage = $"{name} を保存しました(ブラウザのダウンロードに入ります)。";
+            await WaitUntil(book.LeaderSeconds);
+            leaderShown = true;
+            if (SoundOn) Sounds.Play(TopSound);
+            StateHasChanged();
+        }
+        catch (TaskCanceledException) { }
+    }
+
+    /// <summary>「スコアシートを保存する」: 選択の画面を開き、そのあいだに画像・PDF を作っておく。</summary>
+    private async Task OpenSaveAsync()
+    {
+        saveOpen = true;
+        saveMessage = null;
+        if (Ready) return;
+        StateHasChanged();
+        try
+        {
+            await PrepareAsync();
         }
         catch (Exception e) when (e is JSException or InvalidOperationException or FormatException)
         {
-            saveMessage = "この端末のブラウザでは保存できませんでした。もう一方の形式か、ほかの端末でお試しください。";
+            saveOpen = false;
+            saveMessage = "この端末のブラウザでは保存の準備ができませんでした。ほかの端末でお試しください。";
         }
-        finally
+    }
+
+    /// <summary>表を画像にして、PNG・PDF と(iPhone・iPad なら)共有の画面に渡すファイルを作る。</summary>
+    private async Task PrepareAsync()
+    {
+        var entries = Entries;
+        await JS.InvokeVoidAsync("HTMLImageElement.prototype.decode.call", image);   // 表の絵を読み終わるまで待つ
+        var ctx = await JS.InvokeAsync<IJSObjectReference>("HTMLCanvasElement.prototype.getContext.call", canvas, "2d");
+        await ctx.InvokeVoidAsync("drawImage", image, 0, 0, book.Width * Scale, book.Height * Scale);
+        string png = await JS.InvokeAsync<string>("HTMLCanvasElement.prototype.toDataURL.call", canvas, "image/png");
+        string jpeg = await JS.InvokeAsync<string>("HTMLCanvasElement.prototype.toDataURL.call", canvas, "image/jpeg", 0.92);
+        var bytes = Convert.FromBase64String(jpeg[(jpeg.IndexOf(',') + 1)..]);
+        string pdf = "data:application/pdf;base64," + Convert.ToBase64String(ImagePdf.FromJpeg(bytes, book.Width * Scale, book.Height * Scale));
+
+        // どの端末か(ユーザーエージェントとタッチの点の数。iPad は Mac と同じ名乗りをするので、タッチできる Mac を iPad とみなす)
+        var doc = await JS.InvokeAsync<IJSObjectReference>("Reflect.get", link, "ownerDocument");
+        var win = await JS.InvokeAsync<IJSObjectReference>("Reflect.get", doc, "defaultView");
+        var nav = await JS.InvokeAsync<IJSObjectReference>("Reflect.get", win, "navigator");
+        string ua = await JS.InvokeAsync<string?>("Reflect.get", nav, "userAgent") ?? "";
+        int touch = await JS.InvokeAsync<int>("Reflect.get", nav, "maxTouchPoints");
+        isAndroid = ua.Contains("Android", StringComparison.Ordinal);
+        bool apple = ua.Contains("iPhone", StringComparison.Ordinal) || ua.Contains("iPad", StringComparison.Ordinal)
+            || (ua.Contains("Macintosh", StringComparison.Ordinal) && touch > 1);
+        useShare = false;
+        if (apple)
         {
-            saving = false;
+            try
+            {
+                // 画像のファイル(File)を作り、共有の画面に渡せるか確かめておく
+                var response = await JS.InvokeAsync<IJSObjectReference>("fetch", png);
+                var blob = await response.InvokeAsync<IJSObjectReference>("blob");
+                // File の作り方(関数)は C# から直接は持てないので、[File, 引数] の配列を作って Reflect.construct.apply に渡す:
+                // window の File の説明(getOwnPropertyDescriptor)の値の並び [File, …] の 2 つ目から後ろを、引数の並びに差し替える
+                var desc = await JS.InvokeAsync<IJSObjectReference>("Object.getOwnPropertyDescriptor", win, "File");
+                var args = await JS.InvokeAsync<IJSObjectReference>("Object.values", desc);
+                await args.InvokeVoidAsync("splice", 1, 3, new object[] { new object[] { blob }, ScoreBook.FileName(date, Number, "png"), new { type = "image/png" } });
+                if (pngFile is not null) await pngFile.DisposeAsync();
+                pngFile = await JS.InvokeAsync<IJSObjectReference>("Reflect.construct.apply", null, args);
+                useShare = await JS.InvokeAsync<bool>("navigator.canShare", new { files = new[] { pngFile } });
+            }
+            catch (JSException)
+            {
+                useShare = false;   // 共有の画面が使えないブラウザはダウンロードにする
+            }
         }
+        pngUrl = png;
+        pdfUrl = pdf;
+        preparedFor = entries;
+    }
+
+    private async Task SavePdfAsync()
+    {
+        if (!Ready) return;
+        string name = ScoreBook.FileName(date, Number, "pdf");
+        saveOpen = false;
+        saveMessage = await DownloadAsync(pdfUrl!, name)
+            ? $"{name} を保存しました(ブラウザのダウンロード・「ファイル」に入ります)。"
+            : "この端末のブラウザでは保存できませんでした。写真として保存するか、ほかの端末でお試しください。";
+    }
+
+    private async Task SavePhotoAsync()
+    {
+        if (!Ready) return;
+        string name = ScoreBook.FileName(date, Number, "png");
+        saveOpen = false;
+        if (useShare && pngFile is not null)
+        {
+            try
+            {
+                // ボタンを押してすぐに共有の画面を開く(間が空くとブラウザに断られる)
+                await JS.InvokeVoidAsync("navigator.share", new { files = new[] { pngFile } });
+                saveMessage = "共有の画面で「画像を保存」を選ぶと、写真アプリに保存されます。";
+                return;
+            }
+            catch (JSException e) when (e.Message.Contains("AbortError", StringComparison.Ordinal))
+            {
+                saveMessage = null;   // 共有の画面を閉じただけ
+                return;
+            }
+            catch (JSException)
+            {
+                // 共有の画面を開けなかったときは、ダウンロードにする
+            }
+        }
+        saveMessage = await DownloadAsync(pngUrl!, name)
+            ? isAndroid
+                ? $"{name} を保存しました(写真・ギャラリーの「Download」に入ります)。"
+                : $"{name} を保存しました(ブラウザのダウンロードに入ります)。"
+            : "この端末のブラウザでは保存できませんでした。PDF で保存するか、ほかの端末でお試しください。";
+    }
+
+    /// <summary>リンクの部品に href と download を入れて押し、ファイルを保存する。</summary>
+    private async Task<bool> DownloadAsync(string url, string name)
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("Reflect.set", link, "href", url);
+            await JS.InvokeVoidAsync("Reflect.set", link, "download", name);
+            await JS.InvokeVoidAsync("HTMLElement.prototype.click.call", link);
+            return true;
+        }
+        catch (Exception e) when (e is JSException or InvalidOperationException)
+        {
+            return false;
+        }
+    }
+
+    private void CloseSave() => saveOpen = false;
+
+    public async ValueTask DisposeAsync()
+    {
+        cts.Cancel();
+        cts.Dispose();
+        if (pngFile is null) return;
+        try { await pngFile.DisposeAsync(); }
+        catch (JSDisconnectedException) { }
     }
 }
