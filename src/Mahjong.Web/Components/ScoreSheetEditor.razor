@@ -11,7 +11,7 @@
 <div class="overlay sheet-edit-overlay">
     <div class="dialog sheet-edit-dialog">
         <h2>📒 スコアシートに前回の点を入力する</h2>
-        <p class="sheet-edit-help">セルを押すと入力できます。点は持ち点からの増減を 1000 点単位で入れます(例: 12.3・−8.9)。「保存する」で確定すると、この部屋での対局はその続きから記録されます。</p>
+        <p class="sheet-edit-help">セルを押すと入力できます。点は持ち点からの増減を 1000 点単位で入れます(例: 12.3・−8.9)。「保存する」で確定すると、この部屋での対局はその続きから記録されます。前回この端末で打った部屋なら、「部屋番号」を押して番号を入れると、保存したスコアシートを呼び出せます。</p>
 
         <div class="sheet-edit-head">
             <button class="sheet-edit-date" @onclick="OpenDate">📅 @DateLabel</button>
@@ -92,6 +92,23 @@
                         break;
                     case EditKind.Label:
                         <input class="sheet-edit-field" maxlength="@ManualScoreBook.MaxLabelLength" @bind="editText" @bind:event="oninput" @onkeydown="OnKeyAsync" />
+                        var found = ScoreSheetStore.Find(savedSheets, editText);
+                        if (found.Count > 0)
+                        {
+                            @* この端末に保存した、同じ部屋番号のスコアシート(新しい順)。押すと表に入れる *@
+                            <p class="sheet-edit-found-head">この端末に保存したスコアシートがあります。押すと表に入れます。</p>
+                            <div class="sheet-edit-found">
+                                @foreach (var s in found)
+                                {
+                                    var ss = s;
+                                    <button @onclick="() => LoadSheet(ss)">📒 @SheetLabel(ss)</button>
+                                }
+                            </div>
+                        }
+                        else if (editText.Trim().Length > 0)
+                        {
+                            <p class="sheet-edit-found-none">この部屋番号のスコアシートは、この端末に保存されていません(前回その部屋にいた端末でだけ呼び出せます)。</p>
+                        }
                         break;
                     case EditKind.Date:
                         <div class="sheet-edit-dates">
@@ -146,8 +163,15 @@
     private string? editError;
     private DateOnly? editDate;
     private TimeOnly? editStart, editEnd;
+    private IReadOnlyList<SavedScoreSheet> savedSheets = [];   // この端末に保存したスコアシート(部屋番号から呼び出す)
 
-    protected override void OnInitialized()
+    protected override async Task OnInitializedAsync()
+    {
+        Setup();
+        savedSheets = await Client.Sheets.LoadAsync();
+    }
+
+    private void Setup()
     {
         int n = Room.Settings.PlayerCount;
         var saved = Room.ManualScoreBook;
@@ -326,6 +350,65 @@
             case EditKind.Date: day = null; start = end = null; break;
         }
         edit = null;
+    }
+
+    /// <summary>保存したスコアシートの一覧に出す文字(日時・対局の数・名前)。</summary>
+    private static string SheetLabel(SavedScoreSheet s)
+    {
+        var book = new ScoreBook(s.Entries);
+        return $"{book.DateText(TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(s.SavedUtc, DateTimeKind.Utc), TimeZoneInfo.Local))}・{book.Games.Count} 戦・{string.Join("・", book.Players)}";
+    }
+
+    /// <summary>保存したスコアシートを表に入れる(名前・各回の点・日時・部屋番号)。人数が違うときは入れない。</summary>
+    private void LoadSheet(SavedScoreSheet s)
+    {
+        if (FromSaved(s.Entries, names.Length) is not { } loaded)
+        {
+            editError = $"この部屋は {names.Length} 人打ちですが、保存したスコアシートは {new ScoreBook(s.Entries).Players.Count} 人分なので入れられません。";
+            return;
+        }
+        names = loaded.Names;
+        int loadedRows = loaded.Rows.Count;   // 空の行を足す前の行の数(知らせに出す)
+        rows = loaded.Rows;
+        while (rows.Count < InitialRows) rows.Add(new double?[names.Length]);
+        totals = new double?[names.Length];
+        var zone = TimeZoneInfo.Local;
+        day = null; start = end = null;
+        if (s.Entries[0].StartedUtc is DateTime s0)
+        {
+            var ls = TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(s0, DateTimeKind.Utc), zone);
+            day = DateOnly.FromDateTime(ls);
+            start = TimeOnly.FromDateTime(ls);
+        }
+        if (s.Entries[^1].EndedUtc is DateTime e0)
+        {
+            var le = TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(e0, DateTimeKind.Utc), zone);
+            day ??= DateOnly.FromDateTime(le);
+            end = TimeOnly.FromDateTime(le);
+        }
+        string l = editText.Trim();
+        label = l.Length > ManualScoreBook.MaxLabelLength ? l[..ManualScoreBook.MaxLabelLength] : l;
+        edit = null;
+        message = $"保存したスコアシート({loadedRows} 行)を入れました。よければ「保存する」で確定してください。";
+    }
+
+    /// <summary>
+    /// 保存したスコアシートの記録から、表の名前と各回の点を作る(列の分け方はスコアシートの画面と同じ)。人数が違えば null。
+    /// 行が入れられる数(20 行)より多いときは、古い行をまとめて 1 行目にする(合計は変わらない)。
+    /// </summary>
+    public static (string[] Names, List<double?[]> Rows)? FromSaved(IReadOnlyList<ScoreBookEntry> entries, int players)
+    {
+        var book = new ScoreBook(entries);
+        if (book.Players.Count != players) return null;
+        var names = book.Players.Select(n => n.Length > ManualScoreBook.MaxNameLength ? n[..ManualScoreBook.MaxNameLength] : n).ToArray();
+        var rows = book.Games.Select(g => g.ToArray()).ToList();
+        if (rows.Count > ManualScoreBook.MaxRows)
+        {
+            int merge = rows.Count - ManualScoreBook.MaxRows + 1;
+            var first = Enumerable.Range(0, players).Select(p => rows.Take(merge).Any(r => r[p] is not null) ? Math.Round(rows.Take(merge).Sum(r => r[p] ?? 0), 1) : (double?)null).ToArray();
+            rows = [first, .. rows.Skip(merge)];
+        }
+        return (names, rows);
     }
 
     private void AddRow()

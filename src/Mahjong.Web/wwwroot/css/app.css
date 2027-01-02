@@ -1843,6 +1843,14 @@ img.tile.wait-tile { width: 5cqh; }
     border-radius: 1.6cqh; background: rgba(0, 0, 0, 0.9); border: 0.25cqh solid rgba(255, 255, 255, 0.35);   /* 後ろの卓が透けて読みにくくならないよう濃いめ */
 }
 .stage .stamp-grid { display: grid; gap: 1cqh; align-content: start; }
+/* スタンプが多くて一覧が卓の下(自分の手牌の段)まで伸びるときは、一覧の高さをそこまでにして、スタンプの並びを縦にスクロールする */
+.stage .stamp-palette { max-height: calc(100cqh - max(9cqh, 46px) - 20cqh); }
+.stage .stamp-palette .stamp-grid {
+    min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; touch-action: pan-x pan-y;
+    padding-right: 0.6cqh; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.55) transparent;
+}
+.stage .stamp-palette .stamp-grid::-webkit-scrollbar { width: 6px; }
+.stage .stamp-palette .stamp-grid::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.55); border-radius: 3px; }
 .stage .stamp-grid.text { grid-template-columns: repeat(4, 16cqh); }    /* 吹き出し 8 個: 4 列 × 2 段(押しやすいように大きめ) */
 .stage .stamp-grid.chara { grid-template-columns: repeat(var(--stamp-cols, 3), 18cqh); }   /* キャラクタースタンプ: 使えるものだけを詰めて 1 段に 3 個まで。4 個目からは次の段(絵が 370×320 なので横長の枠) */
 .stage .stamp-pick { width: 16cqh; height: 16cqh; padding: 0.4cqh; border-radius: 1.2cqh; background: rgba(255, 255, 255, 0.08); }
@@ -2415,6 +2423,11 @@ button.heroine-gear.on { background: var(--accent); color: #3a2600; }
 .sheet-edit-dates { display: flex; flex-direction: column; gap: 6px; }
 .sheet-edit-dates label { display: flex; align-items: center; gap: 8px; font-weight: bold; color: #1f5fbf; white-space: nowrap; }
 .sheet-edit-now { background: #eef4fd; color: #1f5fbf; font-weight: bold; border: 1px solid #6f9ade; border-radius: 8px; padding: 8px; font-size: 15px; }
+/* 部屋番号を入れたときに出す、この端末に保存した同じ部屋番号のスコアシートの一覧(押すと表に入れる) */
+.sheet-edit-found-head, .sheet-edit-found-none { margin: 8px 0 4px; font-size: 13px; color: #1f5fbf; text-align: left; }
+.sheet-edit-found-none { color: #666; }
+.sheet-edit-found { display: flex; flex-direction: column; gap: 6px; max-height: 40vh; overflow-y: auto; }
+.sheet-edit-found button { margin: 0; text-align: left; background: #fffbe8; color: #1d2b4a; border: 1px solid #e0b93b; border-radius: 8px; padding: 8px 10px; font-size: 14px; line-height: 1.4; }
 @media (max-width: 480px) {
     .sheet-edit-table th.num { width: 34px; font-size: 13px; }
     .sheet-edit-table .cell { font-size: 14px; padding: 0 4px; }

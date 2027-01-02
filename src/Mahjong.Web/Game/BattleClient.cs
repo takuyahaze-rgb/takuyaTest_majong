@@ -545,6 +545,7 @@ public sealed class BattleClient(IKeyValueStorage storage) : IGameSession, IAsyn
         bool joined = _snapshot is null;   // 部屋に入って(入り直して・読み込み直して)最初に届いた対局の画面か
         snapshot = KeepSameResults(snapshot, _snapshot);
         _snapshot = snapshot;
+        SaveScoreSheet(snapshot);
         _sentTurn = _sentCall = false;
         if (snapshot.RoundResult is null) _sentReady = false;
         Deadline = snapshot.RemainingMs is int ms ? DateTime.UtcNow.AddMilliseconds(ms) : null;
@@ -592,6 +593,27 @@ public sealed class BattleClient(IKeyValueStorage storage) : IGameSession, IAsyn
 
     /// <summary>この部屋で終わった対局の記録(スコアシート。古い順)。</summary>
     public IReadOnlyList<ScoreBookEntry> ScoreBook => _snapshot?.ScoreBook ?? [];
+
+    /// <summary>この端末に保存したスコアシート(別の日に、部屋番号から前回の点を呼び出すため)。</summary>
+    public ScoreSheetStore Sheets { get; } = new(storage);
+
+    private string? _savedSheetKey;   // 最後に保存したスコアシート(部屋の番号と行の数)
+
+    /// <summary>終局して新しい行が増えたスコアシートを、この端末に保存する(保存を待たない。失敗しても対局は続ける)。</summary>
+    private void SaveScoreSheet(BattleSnapshot snapshot)
+    {
+        if (snapshot.FinalResult is null || snapshot.ScoreBook is not { Count: > 0 } entries || Room is not { } room) return;
+        string key = room.Code + "#" + entries.Count;
+        if (key == _savedSheetKey) return;
+        _savedSheetKey = key;
+        _ = SaveScoreSheetAsync(snapshot.ScoreBookLabel ?? room.ScoreBookLabel ?? room.Code, room.Code, entries);
+    }
+
+    private async Task SaveScoreSheetAsync(string label, string code, IReadOnlyList<ScoreBookEntry> entries)
+    {
+        try { await Sheets.SaveAsync(label, code, entries, DateTime.UtcNow); }
+        catch (Exception e) when (e is System.Text.Json.JsonException or InvalidOperationException or NotSupportedException) { }
+    }
     public GameResult? FinalResult => _snapshot?.FinalResult;
     public IReadOnlyList<string> Log => _snapshot?.Log ?? [];
     public EffectInfo? Effect { get; private set; }
