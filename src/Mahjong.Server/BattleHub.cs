@@ -118,6 +118,10 @@ public sealed class BattleHub(RoomRegistry rooms, OwnerKey ownerKey) : Hub
     public bool SendStamp(string stampId) =>
         rooms.Current(Context.ConnectionId) is var (room, id) && room.SendStamp(id, stampId);
 
+    /// <summary>待機画面で、部屋主が手で入れたスコアシート(別の日の対局の点など)を部屋に預ける。返り値は預けられたか(部屋主だけ。対局中・中身がおかしいときは断る)。</summary>
+    public bool SetManualScoreBook(ManualScoreBook book) =>
+        rooms.Current(Context.ConnectionId) is var (room, id) && room.SetManualScoreBook(id, book);
+
     public void LeaveRoom() => rooms.Leave(Context.ConnectionId);
 
     public override Task OnDisconnectedAsync(Exception? exception)

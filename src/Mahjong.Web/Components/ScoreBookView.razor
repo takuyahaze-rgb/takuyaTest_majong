@@ -1,12 +1,13 @@
 @* 対戦で同じ部屋で続けて対局したとき、2 戦目からの終局のあとに出す「スコアシート」。前の対局からの点を、紙のスコアシートのような表で見せる。
    参加者はだれでも「スコアシートを保存する」から、PDF か写真(画像)を選んで保存できる。JavaScript は書かず、ブラウザ標準の関数を C# から直接呼ぶ:
-   表の SVG を画像の部品に読み込み(decode で読み終わるのを待つ)、canvas に描いて toDataURL で画像にする。
+   表の部品(ScoreBook.Shapes)を canvas に直接描いて toDataURL で画像にする(SVG を画像の部品に読み込んで描くと、iPhone などで点の字が抜けることがあったため)。
    PDF は JPEG にした画像を C# で PDF に包む(ImagePdf)。
    写真は、iPhone・iPad では共有の画面(navigator.share)に画像のファイルを渡し、「画像を保存」で写真アプリに入れてもらう
    (ウェブページから写真アプリへ直接は入れられないため。共有の画面はボタンを押してすぐに開かないと断られるので、画像は保存の選択を開いたときに先に作っておく)。
    そのほか(Android・PC)は、リンクの部品に href と download を入れて click し、ダウンロードする(Android は写真・ギャラリーの「Download」に入る)。
    画面の表には演出を付ける(ScoreBook.ToSvg の animate): ペンが今回の行を左から右へ通って 1P から点を書き、合計を低い順に 1 秒ごとに
-   発表の音と共に出し、全員を出したら「現在総合1位は〇〇です!」をファンファーレと共に出す(音の時刻は C# で CSS の animation-delay に合わせる)。
+   発表の音と共に出し(前にドラムロール。総合 1 位の人は光の大きなはじけと「ジャーン!」、列を金色に光らせ名前に王冠)、全員を出したら
+   「現在総合1位は〇〇です!」を真ん中の大きな帯・紙吹雪・花火とファンファーレで出す(音の時刻は C# で CSS の animation-delay に合わせる)。
    保存する画像は演出なし(全部書いた状態)で作る。
    ボタン(連戦を行う・退局する)は ChildContent で受け取る *@
 @using Mahjong.Online
@@ -33,6 +34,28 @@
         <div class="final-buttons">@ChildContent</div>
         </div>
     </div>
+    @if (leaderShown)
+    {
+        @* 総合 1 位の発表: 真ん中に大きな帯を出し(しばらくして消える)、紙吹雪と花火を散らす(押した操作は下に届く) *@
+        <div class="sheet-celebrate" aria-hidden="true">
+            @for (int i = 0; i < ConfettiCount; i++)
+            {
+                // 場所・速さ・色は決まった並びで散らす(毎回同じでよい)
+                int k = i * 37 % 100;
+                <i class="confetti" style="--x:@(k)%;--d:@Num((i * 53 % 17) / 10.0 + 2.4)s;--w:@Num((i * 29 % 9) / 10.0)s;--c:@ConfettiColors[i % ConfettiColors.Length];--r:@(i * 71 % 360)deg"></i>
+            }
+            @foreach (var (fx, fy, fd) in new[] { (22, 30, 0.0), (78, 26, 0.45), (50, 18, 0.9), (30, 60, 1.35), (70, 58, 1.8) })
+            {
+                <b class="firework" style="--x:@(fx)%;--y:@(fy)%;--d:@Num(fd)s">
+                    @for (int a = 0; a < 12; a++)
+                    {
+                        <i style="--a:@(a * 30)deg;--c:@ConfettiColors[(a + fx) % ConfettiColors.Length]"></i>
+                    }
+                </b>
+            }
+            <div class="sheet-banner"><span class="crown">👑</span><span>現在総合1位は<strong>@string.Join("・", book.Leaders)</strong>です!</span></div>
+        </div>
+    }
     @if (saveOpen)
     {
         @* 保存の形を選ぶ(PDF・写真・キャンセル) *@
@@ -53,7 +76,6 @@
         </div>
     }
     @* 画像にするための部品(見えない所に置く) *@
-    <img @ref="image" class="score-book-work" src="@svgUrl" alt="" />
     <canvas @ref="canvas" class="score-book-work" width="@(book.Width * Scale)" height="@(book.Height * Scale)"></canvas>
     <a @ref="link" class="score-book-work" aria-hidden="true" tabindex="-1"></a>
 </div>
@@ -69,6 +91,16 @@
     /// <summary>合計を 1 人ずつ出すときの音と、総合 1 位を出すときのファンファーレ(tools/EffectGen -- --sheet で作る)。</summary>
     public const string RevealSound = "sounds/se/sheet_reveal.wav", TopSound = "sounds/se/sheet_top.wav";
 
+    /// <summary>発表の前のドラムロールと、総合 1 位の人の合計を出すときの「ジャーン!」(同じく EffectGen -- --sheet)。</summary>
+    public const string DrumSound = "sounds/se/sheet_drum.wav", RevealTopSound = "sounds/se/sheet_reveal_top.wav";
+
+    /// <summary>紙吹雪の数と色。</summary>
+    private const int ConfettiCount = 44;
+    private static readonly string[] ConfettiColors = ["#ffc400", "#ff5a7a", "#4fc3f7", "#7ddc6a", "#ffffff", "#b388ff"];
+
+    /// <summary>CSS の秒数の書き方(端末の言語によらず小数点は「.」)。</summary>
+    private static string Num(double v) => v.ToString("0.0#", System.Globalization.CultureInfo.InvariantCulture);
+
     private bool leaderShown;
     private readonly CancellationTokenSource cts = new();
 
@@ -77,11 +109,11 @@
 
     private ScoreBook book = new([]);
     private string svg = "";
-    private string svgUrl = "";
+
     private DateTime date = DateTime.Now;
     private string? builtFor;   // 表を作ったときの記録の中身(Key)
     private string? saveMessage;
-    private ElementReference image, canvas, link;
+    private ElementReference canvas, link;
 
     // 保存の選択を開いたときに先に作っておくもの
     private bool saveOpen;
@@ -109,14 +141,31 @@
         builtFor = key;
         date = DateTime.Now;
         book = new ScoreBook(Entries);
-        svg = book.ToSvg(date, Number, animate: true);   // 画面は演出つき
-        svgUrl = "data:image/svg+xml;charset=utf-8," + Uri.EscapeDataString(book.ToSvg(date, Number));   // 保存は全部書いた状態
+        svg = book.ToSvg(date, Number, animate: true);   // 画面は演出つき(保存する画像は、演出なしで全部書いた状態を canvas に描く)
+        // 保存の選択を開いているあいだに記録が変わったら、描き直したあとで画像・PDF を作り直す
+        if (saveOpen && preparedFor is not null) rebuildAfterRender = true;
     }
 
-    protected override void OnAfterRender(bool firstRender)
+    private bool rebuildAfterRender;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (firstRender) _ = RevealAsync(cts.Token);
+        if (!rebuildAfterRender) return;
+        rebuildAfterRender = false;
+        if (!saveOpen || Ready) return;
+        try
+        {
+            await PrepareAsync();
+        }
+        catch (Exception e) when (e is JSException or InvalidOperationException or FormatException)
+        {
+            saveOpen = false;
+            saveMessage = "この端末のブラウザでは保存の準備ができませんでした。ほかの端末でお試しください。";
+        }
+        StateHasChanged();
     }
+
 
     /// <summary>合計を出す時刻ごとに発表の音を鳴らし、全員のあとに「現在総合1位は〇〇です!」を出す(表の CSS の演出と同じ時刻)。</summary>
     private async Task RevealAsync(CancellationToken token)
@@ -129,10 +178,16 @@
         }
         try
         {
+            var leaders = book.LeaderColumns;
+            if (book.Players.Count > 0)
+            {
+                await WaitUntil(book.DrumSeconds);
+                if (SoundOn) Sounds.Play(DrumSound);
+            }
             foreach (int p in book.RevealOrder)
             {
                 await WaitUntil(book.TotalSeconds(p));
-                if (SoundOn) Sounds.Play(RevealSound);
+                if (SoundOn) Sounds.Play(leaders.Contains(p) ? RevealTopSound : RevealSound);
             }
             await WaitUntil(book.LeaderSeconds);
             leaderShown = true;
@@ -151,7 +206,8 @@
         StateHasChanged();
         try
         {
-            await PrepareAsync();
+            // 作っているあいだに記録が変わったとき(ほかの人が名前を変えたときなど)は作り直す
+            for (int i = 0; i < 3 && saveOpen && !Ready; i++) await PrepareAsync();
         }
         catch (Exception e) when (e is JSException or InvalidOperationException or FormatException)
         {
@@ -164,9 +220,8 @@
     private async Task PrepareAsync()
     {
         string key = Key(Entries);
-        await JS.InvokeVoidAsync("HTMLImageElement.prototype.decode.call", image);   // 表の絵を読み終わるまで待つ
         var ctx = await JS.InvokeAsync<IJSObjectReference>("HTMLCanvasElement.prototype.getContext.call", canvas, "2d");
-        await ctx.InvokeVoidAsync("drawImage", image, 0, 0, book.Width * Scale, book.Height * Scale);
+        await PaintAsync(ctx, book.Shapes(date, Number));
         string png = await JS.InvokeAsync<string>("HTMLCanvasElement.prototype.toDataURL.call", canvas, "image/png");
         string jpeg = await JS.InvokeAsync<string>("HTMLCanvasElement.prototype.toDataURL.call", canvas, "image/jpeg", 0.92);
         var bytes = Convert.FromBase64String(jpeg[(jpeg.IndexOf(',') + 1)..]);
@@ -206,6 +261,51 @@
         pngUrl = png;
         pdfUrl = pdf;
         preparedFor = key;
+    }
+
+    /// <summary>
+    /// 表の部品を canvas に直接描く(SVG を画像の部品に読み込んで描くと、iPhone などのブラウザで点の字が抜けることがあったため)。
+    /// 字は SVG と同じく、y を字の下の線(alphabetic)に合わせる。
+    /// </summary>
+    private async Task PaintAsync(IJSObjectReference ctx, IReadOnlyList<SheetShape> shapes)
+    {
+        await ctx.InvokeVoidAsync("setTransform", Scale, 0, 0, Scale, 0, 0);
+        await JS.InvokeVoidAsync("Reflect.set", ctx, "textBaseline", "alphabetic");
+        string? fill = null, stroke = null, font = null, align = null;
+        double? width = null, spacing = null;
+        async Task Set(string name, object value) => await JS.InvokeVoidAsync("Reflect.set", ctx, name, value);
+        async Task Fill(string color) { if (fill != color) { fill = color; await Set("fillStyle", color); } }
+        async Task Stroke(string color, double w)
+        {
+            if (stroke != color) { stroke = color; await Set("strokeStyle", color); }
+            if (width != w) { width = w; await Set("lineWidth", w); }
+        }
+        foreach (var shape in shapes)
+        {
+            switch (shape)
+            {
+                case SheetRect r:
+                    if (r.Fill is not null) { await Fill(r.Fill); await ctx.InvokeVoidAsync("fillRect", r.X, r.Y, r.W, r.H); }
+                    if (r.Stroke is not null) { await Stroke(r.Stroke, r.StrokeWidth); await ctx.InvokeVoidAsync("strokeRect", r.X, r.Y, r.W, r.H); }
+                    break;
+                case SheetLine l:
+                    await Stroke(l.Stroke, l.Width);
+                    await ctx.InvokeVoidAsync("beginPath");
+                    await ctx.InvokeVoidAsync("moveTo", l.X1, l.Y1);
+                    await ctx.InvokeVoidAsync("lineTo", l.X2, l.Y2);
+                    await ctx.InvokeVoidAsync("stroke");
+                    break;
+                case SheetText t:
+                    await Fill(t.Fill);
+                    string f = $"{(t.Bold ? "bold " : "")}{t.Size}px {ScoreBook.Font}";
+                    if (font != f) { font = f; await Set("font", f); }
+                    string a = t.Anchor switch { SheetAnchor.Middle => "center", SheetAnchor.End => "right", _ => "left" };
+                    if (align != a) { align = a; await Set("textAlign", a); }
+                    if (spacing != t.LetterSpacing) { spacing = t.LetterSpacing; await Set("letterSpacing", $"{t.LetterSpacing}px"); }   // 使えないブラウザでは何も起きない
+                    await ctx.InvokeVoidAsync("fillText", t.Text, t.X, t.Y);
+                    break;
+            }
+        }
     }
 
     private async Task SavePdfAsync()

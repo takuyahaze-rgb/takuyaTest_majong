@@ -150,11 +150,72 @@ static class ResultEffects
     /// </summary>
     public static short[] SheetTopSound()
     {
-        var buf = new float[(int)(Rate * 1.9)];
+        var buf = new float[(int)(Rate * 2.4)];
         double[] lead = [392.0, 392.0, 392.0];   // G4 G4 G4
         for (int i = 0; i < lead.Length; i++) AddNote(buf, lead[i], i * 0.13, 0.11, 0.4, bright: true);
-        foreach (double f in new[] { 523.25, 659.25, 783.99, 1046.5 }) AddNote(buf, f, 0.42, 1.4, 0.3, bright: true);   // C メジャーの和音を伸ばす
+        foreach (double f in new[] { 523.25, 659.25, 783.99, 1046.5 }) AddNote(buf, f, 0.42, 1.9, 0.3, bright: true);   // C メジャーの和音を伸ばす
+        AddNote(buf, 130.81, 0.42, 1.2, 0.35, bright: false);   // 低い C で厚みを出す
+        AddCymbal(buf, 0.42, 1.8, 0.35, seed: 3);
         return ToPcm(buf);
+    }
+
+    /// <summary>
+    /// スコアシートの合計を発表する前のドラムロール(ペンが書き終わってから 1 人目の発表までの約 1 秒。だんだん速く大きくなる)。
+    /// </summary>
+    public static short[] SheetDrumSound()
+    {
+        var buf = new float[(int)(Rate * 1.0)];
+        var rnd = new Random(7);
+        double t = 0, gap = 0.07;
+        while (t < 0.92)
+        {
+            AddSnare(buf, t, 0.08, 0.25 + 0.6 * t, rnd);
+            t += gap;
+            gap = Math.Max(0.028, gap * 0.9);
+        }
+        return ToPcm(buf);
+    }
+
+    /// <summary>
+    /// 総合 1 位の人の合計を出すときの音: シンバルと大きな和音の「ジャーン!」(約 1 秒)。
+    /// </summary>
+    public static short[] SheetRevealTopSound()
+    {
+        var buf = new float[(int)(Rate * 1.0)];
+        AddSnare(buf, 0, 0.1, 0.8, new Random(11));
+        foreach (double f in new[] { 392.0, 523.25, 783.99, 1046.5, 1318.5 }) AddNote(buf, f, 0.02, 0.95, 0.3, bright: true);
+        AddNote(buf, 98.0, 0.02, 0.8, 0.4, bright: false);
+        AddCymbal(buf, 0.02, 0.95, 0.4, seed: 5);
+        return ToPcm(buf);
+    }
+
+    /// <summary>小太鼓の 1 打(雑音を短く。少し胴の音を混ぜる)。</summary>
+    private static void AddSnare(float[] buf, double start, double length, double volume, Random rnd)
+    {
+        int s0 = (int)(start * Rate), n = (int)(length * Rate);
+        for (int i = 0; i < n && s0 + i < buf.Length; i++)
+        {
+            double t = (double)i / Rate;
+            double v = (rnd.NextDouble() * 2 - 1) * 0.8 + Math.Sin(2 * Math.PI * 190 * t) * 0.4;
+            buf[s0 + i] += (float)(v * Math.Exp(-t * 35) * volume * 0.5);
+        }
+    }
+
+    /// <summary>シンバル(高い雑音をゆっくり消す)。</summary>
+    private static void AddCymbal(float[] buf, double start, double length, double volume, int seed)
+    {
+        var rnd = new Random(seed);
+        int s0 = (int)(start * Rate), n = (int)(length * Rate);
+        double prev = 0;
+        for (int i = 0; i < n && s0 + i < buf.Length; i++)
+        {
+            double t = (double)i / Rate;
+            double noise = rnd.NextDouble() * 2 - 1;
+            double high = noise - prev;   // 低い音を削って、シャーンという高い音にする
+            prev = noise;
+            double env = Math.Min(1, t / 0.004) * Math.Exp(-t * 3.2) * Math.Min(1, (length - t) / 0.08);
+            buf[s0 + i] += (float)(high * env * volume * 0.5);
+        }
     }
 
     /// <summary>音を 1 つ足す。bright は倍音の多い明るい音(WIN)、そうでなければ丸い音(LOSE)。</summary>

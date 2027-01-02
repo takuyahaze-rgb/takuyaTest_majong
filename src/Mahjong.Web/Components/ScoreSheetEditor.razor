@@ -1,0 +1,381 @@
+@* 対戦の待機画面で、部屋主がスコアシートに前回(別の日)の対局の点を手で入れる画面。
+   紙のスコアシートと同じ形の表で、名前・点・合計のセルを押すと入れる画面が出る。日付(「現在の日時を入れる」ボタンあり)と部屋番号も入れられる。
+   「保存する」で確定し、サーバーの部屋に預ける(ManualScoreBook)。この部屋で対局すると、その続きの行として記録され、
+   終局のあとのスコアシートに前回の点も合わせて出る(別の日の対戦の延長戦)。
+   点は持ち点からの増減を 1000 点単位にしたもの(+12.3・−8.9 など)。各回の点を入れると合計は自動で出す。
+   合計だけが分かっているときは、各回を空のまま合計のセルに入れる(1 行目にその点を入れたことにする) *@
+@using System.Globalization
+@using Mahjong.Online
+@using Mahjong.Web.Game
+
+<div class="overlay sheet-edit-overlay">
+    <div class="dialog sheet-edit-dialog">
+        <h2>📒 スコアシートに前回の点を入力する</h2>
+        <p class="sheet-edit-help">セルを押すと入力できます。点は持ち点からの増減を 1000 点単位で入れます(例: 12.3・−8.9)。「保存する」で確定すると、この部屋での対局はその続きから記録されます。</p>
+
+        <div class="sheet-edit-head">
+            <button class="sheet-edit-date" @onclick="OpenDate">📅 @DateLabel</button>
+            <button class="sheet-edit-label" @onclick="OpenLabel">部屋番号：@label</button>
+        </div>
+
+        <div class="sheet-edit-table-wrap">
+            <table class="sheet-edit-table">
+                <thead>
+                    <tr>
+                        <th class="num">氏名</th>
+                        @for (int p = 0; p < names.Length; p++)
+                        {
+                            int col = p;
+                            <th><button class="cell name" @onclick="() => OpenName(col)">@names[col]</button></th>
+                        }
+                    </tr>
+                </thead>
+                <tbody>
+                    @for (int r = 0; r < rows.Count; r++)
+                    {
+                        int row = r;
+                        <tr class="@(r % 2 == 1 ? "stripe" : "")">
+                            <th class="num">@(r + 1)</th>
+                            @for (int p = 0; p < names.Length; p++)
+                            {
+                                int col = p;
+                                <td><button class="cell @(rows[row][col] < 0 ? "minus" : "")" @onclick="() => OpenCell(row, col)">@Show(rows[row][col])</button></td>
+                            }
+                        </tr>
+                    }
+                    <tr class="total">
+                        <th class="num">合計</th>
+                        @for (int p = 0; p < names.Length; p++)
+                        {
+                            int col = p;
+                            double? t = Total(col);
+                            <td><button class="cell @(t < 0 ? "minus" : "")" @onclick="() => OpenTotal(col)">@Show(t)</button></td>
+                        }
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+        @foreach (var warning in Warnings())
+        {
+            <p class="sheet-edit-warn">⚠ @warning</p>
+        }
+        @if (message is not null)
+        {
+            <p class="sheet-edit-error">@message</p>
+        }
+        <div class="sheet-edit-buttons">
+            <button disabled="@(rows.Count >= ManualScoreBook.MaxRows)" @onclick="AddRow">＋ 行を足す</button>
+            <button @onclick="ClearAll">すべて消す</button>
+            <button class="primary" disabled="@saving" @onclick="SaveAsync">@if (saving) { <span class="spinner"></span><text>保存しています…</text> } else { <text>💾 保存する</text> }</button>
+            <button class="cancel" @onclick="() => OnClose.InvokeAsync()">閉じる</button>
+        </div>
+    </div>
+
+    @if (edit is not null)
+    {
+        @* 1 つのセル・名前・日付・部屋番号を入れる小さな画面 *@
+        <div class="overlay sheet-edit-input">
+            <div class="dialog">
+                <h3>@edit.Title</h3>
+                @switch (edit.Kind)
+                {
+                    case EditKind.Point:
+                    case EditKind.Total:
+                        <div class="sheet-edit-sign">
+                            <button class="toggle @(editPlus ? "on" : "")" @onclick="() => editPlus = true">＋(プラス)</button>
+                            <button class="toggle @(!editPlus ? "on" : "")" @onclick="() => editPlus = false">−(マイナス)</button>
+                        </div>
+                        <input class="sheet-edit-field" inputmode="decimal" placeholder="例: 12.3" @bind="editText" @bind:event="oninput" @onkeydown="OnKeyAsync" />
+                        break;
+                    case EditKind.Name:
+                        <input class="sheet-edit-field" maxlength="@ManualScoreBook.MaxNameLength" @bind="editText" @bind:event="oninput" @onkeydown="OnKeyAsync" />
+                        break;
+                    case EditKind.Label:
+                        <input class="sheet-edit-field" maxlength="@ManualScoreBook.MaxLabelLength" @bind="editText" @bind:event="oninput" @onkeydown="OnKeyAsync" />
+                        break;
+                    case EditKind.Date:
+                        <div class="sheet-edit-dates">
+                            <label>日付 <input type="date" class="sheet-edit-field" @bind="editDate" @bind:event="oninput" /></label>
+                            <label>開始 <input type="time" class="sheet-edit-field" @bind="editStart" @bind:event="oninput" /></label>
+                            <label>終了 <input type="time" class="sheet-edit-field" @bind="editEnd" @bind:event="oninput" /></label>
+                        </div>
+                        <button class="sheet-edit-now" @onclick="FillNow">🕒 現在の日時を入れる</button>
+                        break;
+                }
+                @if (editError is not null)
+                {
+                    <p class="sheet-edit-error">@editError</p>
+                }
+                <div class="sheet-edit-buttons">
+                    <button class="primary" @onclick="ApplyEdit">確定</button>
+                    @if (edit.Kind is EditKind.Point or EditKind.Total or EditKind.Date)
+                    {
+                        <button @onclick="ClearEdit">消す</button>
+                    }
+                    <button class="cancel" @onclick="() => edit = null">キャンセル</button>
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public RoomState Room { get; set; } = default!;
+    [Parameter, EditorRequired] public BattleClient Client { get; set; } = default!;
+    [Parameter] public EventCallback OnClose { get; set; }
+    /// <summary>保存できたとき(待機画面に「入れました」を出す)。</summary>
+    [Parameter] public EventCallback OnSaved { get; set; }
+
+    /// <summary>はじめに出す行の数。</summary>
+    public const int InitialRows = 5;
+
+    private string[] names = [];
+    private List<double?[]> rows = [];
+    private double?[] totals = [];   // 各回が空のときに、合計のセルに入れた点
+    private string label = "";
+    private DateOnly? day;
+    private TimeOnly? start, end;
+    private string? message;
+    private bool saving;
+
+    private enum EditKind { Point, Total, Name, Label, Date }
+    private sealed record Edit(EditKind Kind, string Title, int Row = -1, int Col = -1);
+    private Edit? edit;
+    private string editText = "";
+    private bool editPlus = true;
+    private string? editError;
+    private DateOnly? editDate;
+    private TimeOnly? editStart, editEnd;
+
+    protected override void OnInitialized()
+    {
+        int n = Room.Settings.PlayerCount;
+        var saved = Room.ManualScoreBook;
+        if (saved.Count > 0 && saved[0].Names.Count == n)
+        {
+            // 前に入れたものを開く(名前は最後の行のもの)
+            names = saved[^1].Names.ToArray();
+            rows = saved.Select(e => e.FinalScores.Select(s => (double?)Math.Round((s - e.StartingPoints) / 1000.0, 1)).ToArray()).ToList();
+            var zone = TimeZoneInfo.Local;
+            if (saved[0].StartedUtc is DateTime s0)
+            {
+                var ls = TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(s0, DateTimeKind.Utc), zone);
+                day = DateOnly.FromDateTime(ls);
+                start = TimeOnly.FromDateTime(ls);
+            }
+            if (saved[^1].EndedUtc is DateTime e0)
+                end = TimeOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(e0, DateTimeKind.Utc), zone));
+        }
+        else
+        {
+            // 席の人の名前(空席は、対局で CPU に付く名前と同じ CPU1・CPU2…)にしておく
+            int cpu = 0;
+            names = Enumerable.Range(0, n).Select(s => Room.Seats.FirstOrDefault(x => x.Seat == s)?.Name ?? $"CPU{++cpu}").ToArray();
+        }
+        while (rows.Count < InitialRows) rows.Add(new double?[n]);
+        totals = new double?[n];
+        label = Room.ScoreBookLabel ?? Room.Code;
+    }
+
+    private static string Show(double? v) => v is double d ? (d > 0 ? "+" : d < 0 ? "−" : "") + ScoreBook.Format(d) : "";
+
+    private bool HasRows => rows.Any(r => r.Any(v => v is not null));
+
+    /// <summary>その列の合計(各回に点があれば足したもの。各回が空なら、合計のセルに入れた点)。</summary>
+    private double? Total(int col) =>
+        HasRows ? Math.Round(rows.Sum(r => r[col] ?? 0), 1) : totals[col];
+
+    private string DateLabel =>
+        day is DateOnly d
+            ? string.Create(CultureInfo.InvariantCulture, $"{d.Year}年{d.Month}月{d.Day}日") + (start is TimeOnly s ? $" {s:H:mm}～{(end is TimeOnly e ? e.ToString("H:mm", CultureInfo.InvariantCulture) : "")}" : "")
+            : "日時を入れる";
+
+    /// <summary>気をつけること(行の点の合計が 0 でない・名前が重なっている)。保存はできる。</summary>
+    private IEnumerable<string> Warnings()
+    {
+        for (int r = 0; r < rows.Count; r++)
+        {
+            if (rows[r].All(v => v is null)) continue;
+            double sum = Math.Round(rows[r].Sum(v => v ?? 0), 1);
+            if (sum != 0) yield return $"{r + 1} 回目の点の合計が 0 になっていません({Show(sum)})。";
+        }
+        if (!HasRows && totals.Any(t => t is not null))
+        {
+            double sum = Math.Round(totals.Sum(t => t ?? 0), 1);
+            if (sum != 0) yield return $"合計の点を足すと 0 になっていません({Show(sum)})。";
+        }
+        if (names.Distinct().Count() < names.Length) yield return "同じ名前の人がいます。名前で列をつなげるので、別の名前にしてください。";
+    }
+
+    private void OpenCell(int row, int col) => OpenPoint(new Edit(EditKind.Point, $"{names[col]} の {row + 1} 回目", row, col), rows[row][col]);
+
+    private void OpenTotal(int col)
+    {
+        if (HasRows)
+        {
+            message = "合計は各回の点から自動で出します。合計だけを入れるときは、各回の点を空にしてください。";
+            return;
+        }
+        OpenPoint(new Edit(EditKind.Total, $"{names[col]} の合計", -1, col), totals[col]);
+    }
+
+    private void OpenPoint(Edit e, double? value)
+    {
+        message = null;
+        editError = null;
+        edit = e;
+        editPlus = value is not < 0;
+        editText = value is double d ? ScoreBook.Format(d) : "";
+    }
+
+    private void OpenName(int col)
+    {
+        message = null;
+        editError = null;
+        edit = new Edit(EditKind.Name, $"{col + 1} 人目の名前", -1, col);
+        editText = names[col];
+    }
+
+    private void OpenLabel()
+    {
+        message = null;
+        editError = null;
+        edit = new Edit(EditKind.Label, "部屋番号");
+        editText = label;
+    }
+
+    private void OpenDate()
+    {
+        message = null;
+        editError = null;
+        edit = new Edit(EditKind.Date, "日時");
+        editDate = day;
+        editStart = start;
+        editEnd = end;
+    }
+
+    /// <summary>「現在の日時を入れる」: 今日の日付と、今の時刻を開始・終了に入れる。</summary>
+    private void FillNow()
+    {
+        var now = DateTime.Now;
+        editDate = DateOnly.FromDateTime(now);
+        editStart = editEnd = new TimeOnly(now.Hour, now.Minute);
+    }
+
+    private async Task OnKeyAsync(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter") { ApplyEdit(); await Task.Yield(); }
+    }
+
+    /// <summary>入れた点の文字を数にする(全角の数字・符号も読む。1000 点単位・小数 1 桁に丸める)。読めなければ null。</summary>
+    public static double? ParsePoint(string text, bool plus)
+    {
+        string s = new string(text.Trim().Select(c => c switch
+        {
+            >= '０' and <= '９' => (char)('0' + (c - '０')),
+            '．' or '。' => '.',
+            '＋' => '+',
+            '－' or '−' or 'ー' => '-',
+            _ => c,
+        }).ToArray());
+        if (s.StartsWith('+')) { plus = true; s = s[1..]; }
+        else if (s.StartsWith('-')) { plus = false; s = s[1..]; }
+        if (!double.TryParse(s, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out double v) || v > 10000) return null;
+        v = Math.Round(v, 1);
+        return plus ? v : -v;
+    }
+
+    private void ApplyEdit()
+    {
+        if (edit is null) return;
+        editError = null;
+        switch (edit.Kind)
+        {
+            case EditKind.Point or EditKind.Total:
+                if (string.IsNullOrWhiteSpace(editText)) { ClearEdit(); return; }
+                if (ParsePoint(editText, editPlus) is not double v) { editError = "数字で入れてください(例: 12.3)。"; return; }
+                if (edit.Kind == EditKind.Point) rows[edit.Row][edit.Col] = v;
+                else totals[edit.Col] = v;
+                break;
+            case EditKind.Name:
+                string name = editText.Trim();
+                if (name.Length == 0) { editError = "名前を入れてください。"; return; }
+                names[edit.Col] = name.Length > ManualScoreBook.MaxNameLength ? name[..ManualScoreBook.MaxNameLength] : name;
+                break;
+            case EditKind.Label:
+                string l = editText.Trim();
+                label = l.Length > ManualScoreBook.MaxLabelLength ? l[..ManualScoreBook.MaxLabelLength] : l;
+                break;
+            case EditKind.Date:
+                if (editDate is null) { ClearEdit(); return; }
+                day = editDate;
+                start = editStart;
+                end = editEnd;
+                break;
+        }
+        edit = null;
+    }
+
+    private void ClearEdit()
+    {
+        if (edit is null) return;
+        switch (edit.Kind)
+        {
+            case EditKind.Point: rows[edit.Row][edit.Col] = null; break;
+            case EditKind.Total: totals[edit.Col] = null; break;
+            case EditKind.Date: day = null; start = end = null; break;
+        }
+        edit = null;
+    }
+
+    private void AddRow()
+    {
+        if (rows.Count < ManualScoreBook.MaxRows) rows.Add(new double?[names.Length]);
+    }
+
+    private void ClearAll()
+    {
+        message = null;
+        foreach (var r in rows) Array.Clear(r);
+        Array.Clear(totals);
+        while (rows.Count > InitialRows) rows.RemoveAt(rows.Count - 1);
+    }
+
+    /// <summary>
+    /// 入れた表から、部屋に預ける行を作る(空の行は除く。一部だけ空のセルは 0 点。各回が空で合計だけ入れたときは、合計を 1 行にする)。
+    /// 日付は最初の行の開始・最後の行の終了に入れる(終了が開始より前なら次の日)。
+    /// </summary>
+    public static IReadOnlyList<ScoreBookEntry> BuildEntries(IReadOnlyList<string> names, IReadOnlyList<double?[]> rows, IReadOnlyList<double?> totals,
+        DateOnly? day, TimeOnly? start, TimeOnly? end, TimeZoneInfo zone)
+    {
+        int starting = names.Count == 3 ? 35000 : 25000;
+        var filled = rows.Where(r => r.Any(v => v is not null)).ToList();
+        if (filled.Count == 0 && totals.Any(t => t is not null)) filled = [totals.ToArray()];
+        var entries = filled.Select(r => new ScoreBookEntry(names.ToArray(), r.Select(v => starting + (int)Math.Round((v ?? 0) * 1000)).ToArray(), starting, 0) { IsManual = true }).ToList();
+        if (entries.Count > 0 && day is DateOnly d)
+        {
+            DateTime ToUtc(DateOnly dd, TimeOnly t) => TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(dd.ToDateTime(t), DateTimeKind.Unspecified), zone);
+            var s = start ?? new TimeOnly(0, 0);   // 開始の時刻が無ければ、その日の 0:00
+            entries[0] = entries[0] with { StartedUtc = ToUtc(d, s) };
+            if (end is TimeOnly e) entries[^1] = entries[^1] with { EndedUtc = ToUtc(e < s ? d.AddDays(1) : d, e) };
+        }
+        return entries;
+    }
+
+    private async Task SaveAsync()
+    {
+        message = null;
+        if (names.Distinct().Count() < names.Length) { message = "同じ名前の人がいます。名前で列をつなげるので、別の名前にしてください。"; return; }
+        var entries = BuildEntries(names, rows, totals, day, start, end, TimeZoneInfo.Local);
+        saving = true;
+        bool ok = await Client.SetManualScoreBookAsync(new ManualScoreBook(entries, label == Room.Code ? null : label));
+        saving = false;
+        if (!ok)
+        {
+            message = "保存できませんでした。部屋主だけが、対局していないときに保存できます。つながりを確かめてもう一度お試しください。";
+            return;
+        }
+        await OnSaved.InvokeAsync();
+        await OnClose.InvokeAsync();
+    }
+}

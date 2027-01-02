@@ -72,13 +72,13 @@ if (args.Contains("--stamps"))
     return;
 }
 
-// --sheet を付けると、対戦のスコアシートの合計を発表する音と、総合 1 位を出すときのファンファーレだけを作る(ResultEffects.cs)
+// --sheet を付けると、対戦のスコアシートの演出の音(発表前のドラムロール・合計を発表する音・1 位の人を発表する音・総合 1 位のファンファーレ)だけを作る(ResultEffects.cs)
 if (args.Contains("--sheet"))
 {
     string repo = FindRepoRoot();
     string assetDir = Path.Combine(repo, "mahjong_score_sheet_reveal", "sounds");
     Directory.CreateDirectory(assetDir);
-    foreach (var (name, samples) in new[] { ("sheet_reveal", ResultEffects.SheetRevealSound()), ("sheet_top", ResultEffects.SheetTopSound()) })
+    foreach (var (name, samples) in new[] { ("sheet_reveal", ResultEffects.SheetRevealSound()), ("sheet_top", ResultEffects.SheetTopSound()), ("sheet_drum", ResultEffects.SheetDrumSound()), ("sheet_reveal_top", ResultEffects.SheetRevealTopSound()) })
     {
         foreach (var p in new[] { Path.Combine(assetDir, name + ".wav"), Path.Combine(repo, "src", "Mahjong.Web", "wwwroot", "sounds", "se", name + ".wav") })
         {

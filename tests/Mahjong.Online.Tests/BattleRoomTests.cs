@@ -451,6 +451,43 @@ public class BattleRoomTests
     }
 
     [Fact]
+    public async Task 部屋主が手で入れたスコアシートは前に置かれ_対局した行はその後ろに足される()
+    {
+        var (room, sender) = NewRoom();
+        sender.AutoPlay.Add("a");
+        sender.AutoPlay.Add("b");
+        room.Join("a", "A");
+        room.Join("b", "B");
+        room.UpdateSettings("a", new BattleSettings(GameLength.Tonpuu, 0));
+        var manual = new ScoreBookEntry(["A", "B", "CPU1", "CPU2"], [35000, 20000, 25000, 20000], 25000, 0);
+        Assert.False(room.SetManualScoreBook("b", new ManualScoreBook([manual], null)));   // 部屋主だけ
+        Assert.False(room.SetManualScoreBook("a", new ManualScoreBook([manual with { Names = ["A", "", "C", "D"] }], null)));   // 名前が空
+        Assert.False(room.SetManualScoreBook("a", new ManualScoreBook([manual with { Names = ["A", "B"], FinalScores = [1, 2] }], null)));   // 2 人
+        Assert.False(room.SetManualScoreBook("a", new ManualScoreBook(Enumerable.Repeat(manual, ManualScoreBook.MaxRows + 1).ToList(), null)));
+        Assert.False(room.SetManualScoreBook("a", new ManualScoreBook([manual], "1234567890123")));   // 部屋番号が長すぎる
+        Assert.True(room.SetManualScoreBook("a", new ManualScoreBook([manual, manual], "0927")));
+        var state = room.StateFor("b")!;
+        Assert.Equal(2, state.ManualScoreBook.Count);
+        Assert.True(state.ManualScoreBook[0].IsManual);
+        Assert.Equal("0927", state.ScoreBookLabel);
+        Assert.True(room.SetManualScoreBook("a", new ManualScoreBook([manual], null)));   // 入れ直すと、前に手で入れた行と入れ替わる
+        Assert.Single(room.ScoreBook);
+        Assert.Null(room.StateFor("a")!.ScoreBookLabel);
+
+        Assert.True(room.Start("a", seed: 42));
+        Assert.False(room.SetManualScoreBook("a", new ManualScoreBook([], null)));   // 対局中は変えられない
+        await WaitUntilAsync(() => !room.IsPlaying);
+        var book = sender.Snapshots["a"].ScoreBook;
+        Assert.Equal(2, book.Count);   // 1 戦目のあとでもスコアシートが出る(手で入れた行 + 今回)
+        Assert.True(book[0].IsManual);
+        Assert.False(book[1].IsManual);
+
+        Assert.True(room.SetManualScoreBook("a", new ManualScoreBook([], null)));   // 手で入れた行を消しても、対局した行は残る
+        Assert.Single(room.ScoreBook);
+        Assert.False(room.ScoreBook[0].IsManual);
+    }
+
+    [Fact]
     public async Task 操作しなくても制限時間で自動で打って対局が進む()
     {
         var (room, sender) = NewRoom(new BattleTiming

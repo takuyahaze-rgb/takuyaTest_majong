@@ -27,13 +27,27 @@ public sealed class ScoreBook
             e.Keys is { } keys && seat < keys.Count && !string.IsNullOrEmpty(keys[seat]) ? keys[seat] : "name:" + e.Names[seat];
         var keys = new List<string>();
         var names = new Dictionary<string, string>();
+        // 部屋主が手で入れた行(IsManual)の人は名前で分け、あとの対局で同じ名前の人が初めて出てきたら、その列につなげる
+        var manualKeys = new HashSet<string>();
+        var claimed = new HashSet<string>();
+        var alias = new Dictionary<string, string>();
+        var seatKeys = new List<string[]>();
         foreach (var e in entries)
+        {
+            var row = new string[e.Names.Count];
             for (int seat = 0; seat < e.Names.Count; seat++)
             {
                 string key = KeyOf(e, seat);
+                if (alias.TryGetValue(key, out var a)) key = a;
+                else if (e.IsManual) manualKeys.Add(key);
+                else if (!keys.Contains(key) && manualKeys.Contains("name:" + e.Names[seat]) && claimed.Add("name:" + e.Names[seat]))
+                    key = alias[key] = "name:" + e.Names[seat];
+                row[seat] = key;
                 if (!keys.Contains(key)) keys.Add(key);
                 names[key] = e.Names[seat];   // 名前を変えていたら、最後の対局のときの名前にする
             }
+            seatKeys.Add(row);
+        }
         // 違う人が同じ名前なら、2 人目から (2)・(3)… を付けて見分けられるようにする
         var players = new List<string>();
         foreach (var key in keys)
@@ -43,11 +57,11 @@ public sealed class ScoreBook
             players.Add(same == 0 ? name : $"{name}({same + 1})");
         }
         Players = players;
-        Games = entries.Select(e =>
+        Games = entries.Select((e, i) =>
         {
             var points = new double?[keys.Count];
             for (int seat = 0; seat < e.Names.Count && seat < e.FinalScores.Count; seat++)
-                points[keys.IndexOf(KeyOf(e, seat))] = (e.FinalScores[seat] - e.StartingPoints) / 1000.0;
+                points[keys.IndexOf(seatKeys[i][seat])] = (e.FinalScores[seat] - e.StartingPoints) / 1000.0;
             return (IReadOnlyList<double?>)points;
         }).ToList();
         Totals = Enumerable.Range(0, keys.Count).Select(p => Math.Round(Games.Sum(g => g[p] ?? 0), 1)).ToList();
@@ -94,7 +108,7 @@ public sealed class ScoreBook
     // ───── 紙のスコアシートのような絵(SVG) ─────
 
     private const int NumberWidth = 64, HalfWidth = 78, TitleHeight = 70, NameHeight = 44, SignHeight = 26, RowHeight = 40, Margin = 16;
-    private const string Blue = "#1f5fbf", Line = "#6f9ade", Stripe = "#d7e5f8", Font = "'Hiragino Kaku Gothic ProN','Hiragino Sans','Yu Gothic','Meiryo',sans-serif";
+    private const string Blue = "#1f5fbf", Line = "#6f9ade", Stripe = "#d7e5f8";
 
     /// <summary>絵の幅(px)。</summary>
     public int Width => Margin * 2 + NumberWidth + Math.Max(Players.Count, 1) * HalfWidth * 2;
@@ -116,52 +130,34 @@ public sealed class ScoreBook
     {
         int w = Width, h = Height;
         int left = Margin, top = Margin + TitleHeight, right = w - Margin;
+        int bodyTop = top + NameHeight + SignHeight;
         var sb = new StringBuilder();
         sb.Append(CultureInfo.InvariantCulture, $"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{w}\" height=\"{h}\" viewBox=\"0 0 {w} {h}\" font-family=\"{Font}\">");
-        sb.Append(CultureInfo.InvariantCulture, $"<rect width=\"{w}\" height=\"{h}\" fill=\"#ffffff\"/>");
-
-        // 見出し(スコアシート。その下の行の左に日付と時刻、右に部屋番号)
-        sb.Append(CultureInfo.InvariantCulture, $"<text x=\"{w / 2}\" y=\"{Margin + 32}\" text-anchor=\"middle\" font-size=\"28\" font-weight=\"bold\" fill=\"{Blue}\" letter-spacing=\"2\">スコアシート</text>");
-        sb.Append(CultureInfo.InvariantCulture, $"<text x=\"{left + 4}\" y=\"{Margin + 62}\" font-size=\"15\" font-weight=\"bold\" fill=\"{Blue}\">{DateText(now, zone)}</text>");
-        sb.Append(CultureInfo.InvariantCulture, $"<text x=\"{right - 4}\" y=\"{Margin + 62}\" text-anchor=\"end\" font-size=\"15\" font-weight=\"bold\" fill=\"{Blue}\">部屋番号：{Escape(number ?? "")}</text>");
-
-        // 縞(奇数の対局の行を水色にする)と、合計の行
-        int bodyTop = top + NameHeight + SignHeight;
-        for (int r = 0; r < Rows; r++)
-            if (r % 2 == 1) sb.Append(CultureInfo.InvariantCulture, $"<rect x=\"{left + NumberWidth}\" y=\"{bodyTop + r * RowHeight}\" width=\"{right - left - NumberWidth}\" height=\"{RowHeight}\" fill=\"{Stripe}\"/>");
-        sb.Append(CultureInfo.InvariantCulture, $"<rect x=\"{left}\" y=\"{bodyTop + Rows * RowHeight}\" width=\"{right - left}\" height=\"{RowHeight}\" fill=\"#b9d1f2\"/>");
-
-        // 外枠と横線
-        sb.Append(CultureInfo.InvariantCulture, $"<rect x=\"{left}\" y=\"{top}\" width=\"{right - left}\" height=\"{h - Margin - top}\" fill=\"none\" stroke=\"{Blue}\" stroke-width=\"2\"/>");
-        HLine(sb, left, right, top + NameHeight, 1);
-        HLine(sb, left, right, bodyTop, 1.5);
-        for (int r = 1; r <= Rows; r++) HLine(sb, left, right, bodyTop + r * RowHeight, r == Rows ? 2 : 1);
-
-        // 左の欄(氏名・回数・1〜・合計)
-        sb.Append(CultureInfo.InvariantCulture, $"<text x=\"{left + NumberWidth / 2}\" y=\"{top + 28}\" text-anchor=\"middle\" font-size=\"14\" font-weight=\"bold\" fill=\"{Blue}\">氏名</text>");
-        sb.Append(CultureInfo.InvariantCulture, $"<text x=\"{left + NumberWidth / 2}\" y=\"{top + NameHeight + 18}\" text-anchor=\"middle\" font-size=\"12\" font-weight=\"bold\" fill=\"{Blue}\">回数</text>");
-        for (int r = 0; r < Rows; r++)
-            sb.Append(CultureInfo.InvariantCulture, $"<text x=\"{left + NumberWidth / 2}\" y=\"{bodyTop + r * RowHeight + 28}\" text-anchor=\"middle\" font-size=\"20\" font-weight=\"bold\" fill=\"{Blue}\">{r + 1}</text>");
-        sb.Append(CultureInfo.InvariantCulture, $"<text x=\"{left + NumberWidth / 2}\" y=\"{bodyTop + Rows * RowHeight + 27}\" text-anchor=\"middle\" font-size=\"17\" font-weight=\"bold\" fill=\"{Blue}\">合計</text>");
-        VLine(sb, left + NumberWidth, top, h - Margin, 2);
-
-        // 人ごとの列(名前・+・−)
-        for (int p = 0; p < Players.Count; p++)
-        {
-            int x = left + NumberWidth + p * HalfWidth * 2;
-            if (p > 0) VLine(sb, x, top, h - Margin, 2);
-            VLine(sb, x + HalfWidth, top + NameHeight, h - Margin, 1);
-            sb.Append(CultureInfo.InvariantCulture, $"<text x=\"{x + HalfWidth}\" y=\"{top + 29}\" text-anchor=\"middle\" font-size=\"{NameFontSize(Players[p])}\" font-weight=\"bold\" fill=\"#1d2b4a\">{Escape(Players[p])}</text>");
-            sb.Append(CultureInfo.InvariantCulture, $"<text x=\"{x + HalfWidth / 2}\" y=\"{top + NameHeight + 19}\" text-anchor=\"middle\" font-size=\"16\" font-weight=\"bold\" fill=\"{Blue}\">+</text>");
-            sb.Append(CultureInfo.InvariantCulture, $"<text x=\"{x + HalfWidth * 3 / 2}\" y=\"{top + NameHeight + 19}\" text-anchor=\"middle\" font-size=\"16\" font-weight=\"bold\" fill=\"{Blue}\">−</text>");
-            for (int g = 0; g < Games.Count; g++)
-                if (Games[g][p] is double v)
-                    Cell(sb, x, bodyTop + g * RowHeight, v, bold: false,
-                        animate && g == Games.Count - 1 ? Anim("sheet-ink", InkSeconds(p)) : "");
-            Cell(sb, x, bodyTop + Rows * RowHeight, Totals[p], bold: true, animate ? Anim("sheet-total", TotalSeconds(p)) : "");
-        }
+        foreach (var shape in Shapes(now, number, zone, animate)) shape.AppendSvg(sb);
         if (animate && Games.Count > 0)
         {
+            // 合計を出すときに、その欄から光がはじける(総合 1 位の人は大きく金色に)
+            int totalY = bodyTop + Rows * RowHeight + RowHeight / 2;
+            var leaders = LeaderColumns;
+            for (int p = 0; p < Players.Count; p++)
+            {
+                int x = left + NumberWidth + p * HalfWidth * 2;
+                int cx = Totals[p] >= 0 ? x + HalfWidth / 2 : x + HalfWidth * 3 / 2;
+                bool big = leaders.Contains(p);
+                sb.Append(CultureInfo.InvariantCulture, $"<g transform=\"translate({cx},{totalY})\"><g {Anim(big ? "sheet-burst big" : "sheet-burst", TotalSeconds(p))}>");
+                sb.Append($"<polygon points=\"{StarPoints(12, big ? 46 : 30, big ? 14 : 10)}\" fill=\"{(big ? "#ffc400" : "#ffe27a")}\" fill-opacity=\"0.85\"/>");
+                sb.Append($"<circle r=\"{(big ? 16 : 10)}\" fill=\"#ffffff\" fill-opacity=\"0.55\"/>");
+                sb.Append("</g></g>");
+            }
+            // 総合 1 位の人の名前の左上に王冠
+            foreach (int p in leaders)
+            {
+                int x = left + NumberWidth + p * HalfWidth * 2;
+                sb.Append(CultureInfo.InvariantCulture, $"<g transform=\"translate({x + 17},{top + 15}) rotate(-18)\"><g {Anim("sheet-crown", LeaderSeconds)}>");
+                sb.Append("<polygon points=\"-13,7 -14,-7 -6,0 0,-11 6,0 14,-7 13,7\" fill=\"#ffc400\" stroke=\"#a06a00\" stroke-width=\"1.4\" stroke-linejoin=\"round\"/>");
+                sb.Append("<circle cx=\"0\" cy=\"2\" r=\"2.2\" fill=\"#d2384f\"/>");
+                sb.Append("</g></g>");
+            }
             // ペン(先を今回の行の左端に置き、CSS で右へ動かす。外の g で場所を決め、中の g を動かす)
             int penY = bodyTop + (Games.Count - 1) * RowHeight + 30;
             int dx = right - (left + NumberWidth);
@@ -174,6 +170,72 @@ public sealed class ScoreBook
         sb.Append("</svg>");
         return sb.ToString();
     }
+
+    /// <summary>
+    /// 表の絵を、四角・線・字の並びにしたもの(描く順)。SVG(<see cref="ToSvg"/>)と、保存する画像を canvas に直接描くとき(ScoreBookView)の両方で使う
+    /// (SVG を画像の部品に読み込んで canvas に描くと、iPhone などのブラウザで点の字が抜けた画像になることがあったため、保存する画像は canvas に直接描く)。
+    /// <paramref name="animate"/> なら、今回の行の点と合計に画面の演出の class・style を付ける。
+    /// </summary>
+    public IReadOnlyList<SheetShape> Shapes(DateTime now, string? number, TimeZoneInfo? zone = null, bool animate = false)
+    {
+        int w = Width, h = Height;
+        int left = Margin, top = Margin + TitleHeight, right = w - Margin;
+        var list = new List<SheetShape> { new SheetRect(0, 0, w, h, "#ffffff") };
+
+        // 見出し(スコアシート。その下の行の左に日付と時刻、右に部屋番号)
+        list.Add(new SheetText(w / 2, Margin + 32, "スコアシート", 28, true, Blue, SheetAnchor.Middle, LetterSpacing: 2));
+        list.Add(new SheetText(left + 4, Margin + 62, DateText(now, zone), 15, true, Blue));
+        list.Add(new SheetText(right - 4, Margin + 62, "部屋番号：" + (number ?? ""), 15, true, Blue, SheetAnchor.End));
+
+        // 縞(奇数の対局の行を水色にする)と、合計の行
+        int bodyTop = top + NameHeight + SignHeight;
+        for (int r = 0; r < Rows; r++)
+            if (r % 2 == 1) list.Add(new SheetRect(left + NumberWidth, bodyTop + r * RowHeight, right - left - NumberWidth, RowHeight, Stripe));
+        list.Add(new SheetRect(left, bodyTop + Rows * RowHeight, right - left, RowHeight, "#b9d1f2"));
+        if (animate && Games.Count > 0)
+        {
+            // 画面の演出: ペンが通る今回の行を光らせる帯と、総合 1 位の人の列を金色に光らせる帯(字の下に敷く)
+            list.Add(new SheetRect(left + NumberWidth, bodyTop + (Games.Count - 1) * RowHeight, right - left - NumberWidth, RowHeight, "#fff1a8",
+                Attrs: Anim("sheet-row-glow", PenStartSeconds)));
+            foreach (int p in LeaderColumns)
+                list.Add(new SheetRect(left + NumberWidth + p * HalfWidth * 2, top, HalfWidth * 2, h - Margin - top, "#ffd54a",
+                    Attrs: Anim("sheet-gold", LeaderSeconds - RevealIntervalSeconds)));
+        }
+
+        // 外枠と横線
+        list.Add(new SheetRect(left, top, right - left, h - Margin - top, null, Blue, 2));
+        list.Add(new SheetLine(left, top + NameHeight, right, top + NameHeight, Line, 1));
+        list.Add(new SheetLine(left, bodyTop, right, bodyTop, Line, 1.5));
+        for (int r = 1; r <= Rows; r++) list.Add(new SheetLine(left, bodyTop + r * RowHeight, right, bodyTop + r * RowHeight, Line, r == Rows ? 2 : 1));
+
+        // 左の欄(氏名・回数・1〜・合計)
+        list.Add(new SheetText(left + NumberWidth / 2, top + 28, "氏名", 14, true, Blue, SheetAnchor.Middle));
+        list.Add(new SheetText(left + NumberWidth / 2, top + NameHeight + 18, "回数", 12, true, Blue, SheetAnchor.Middle));
+        for (int r = 0; r < Rows; r++)
+            list.Add(new SheetText(left + NumberWidth / 2, bodyTop + r * RowHeight + 28, (r + 1).ToString(CultureInfo.InvariantCulture), 20, true, Blue, SheetAnchor.Middle));
+        list.Add(new SheetText(left + NumberWidth / 2, bodyTop + Rows * RowHeight + 27, "合計", 17, true, Blue, SheetAnchor.Middle));
+        list.Add(new SheetLine(left + NumberWidth, top, left + NumberWidth, h - Margin, Line, 2));
+
+        // 人ごとの列(名前・+・−)
+        for (int p = 0; p < Players.Count; p++)
+        {
+            int x = left + NumberWidth + p * HalfWidth * 2;
+            if (p > 0) list.Add(new SheetLine(x, top, x, h - Margin, Line, 2));
+            list.Add(new SheetLine(x + HalfWidth, top + NameHeight, x + HalfWidth, h - Margin, Line, 1));
+            list.Add(new SheetText(x + HalfWidth, top + 29, Players[p], NameFontSize(Players[p]), true, "#1d2b4a", SheetAnchor.Middle));
+            list.Add(new SheetText(x + HalfWidth / 2, top + NameHeight + 19, "+", 16, true, Blue, SheetAnchor.Middle));
+            list.Add(new SheetText(x + HalfWidth * 3 / 2, top + NameHeight + 19, "−", 16, true, Blue, SheetAnchor.Middle));
+            for (int g = 0; g < Games.Count; g++)
+                if (Games[g][p] is double v)
+                    list.Add(Cell(x, bodyTop + g * RowHeight, v, bold: false,
+                        animate && g == Games.Count - 1 ? Anim("sheet-ink", InkSeconds(p)) : null));
+            list.Add(Cell(x, bodyTop + Rows * RowHeight, Totals[p], bold: true, animate ? Anim("sheet-total", TotalSeconds(p)) : null));
+        }
+        return list;
+    }
+
+    /// <summary>字に使うフォント(SVG の font-family と canvas の font)。</summary>
+    public const string Font = "'Hiragino Kaku Gothic ProN','Hiragino Sans','Yu Gothic','Meiryo',sans-serif";
 
     // ───── 画面の演出の時刻(秒。スコアシートを開いてから) ─────
 
@@ -201,6 +263,21 @@ public sealed class ScoreBook
     /// <summary>「現在総合1位は〇〇です!」を出す時刻(最後の合計を出してから 1 秒あと)。</summary>
     public double LeaderSeconds => PenStartSeconds + PenSeconds + RevealIntervalSeconds * (Players.Count + 1);
 
+    /// <summary>ペンが書き終わり、合計の発表の前のドラムロールを鳴らす時刻。</summary>
+    public double DrumSeconds => PenStartSeconds + PenSeconds;
+
+    /// <summary>合計がいちばん多い人の列(同じ点なら全員。人がいなければ空)。</summary>
+    public IReadOnlyList<int> LeaderColumns =>
+        Players.Count == 0 ? [] : Enumerable.Range(0, Players.Count).Where(p => Totals[p] == Totals.Max()).ToArray();
+
+    /// <summary>光がはじける形(尖りが n 本の星。外の半径 r1、内の半径 r2)の点の並び。</summary>
+    private static string StarPoints(int n, double r1, double r2) =>
+        string.Join(" ", Enumerable.Range(0, n * 2).Select(i =>
+        {
+            double a = Math.PI * i / n, r = i % 2 == 0 ? r1 : r2;
+            return string.Create(CultureInfo.InvariantCulture, $"{Math.Sin(a) * r:0.#},{-Math.Cos(a) * r:0.#}");
+        }));
+
     /// <summary>合計がいちばん多い人(同じ点なら全員。並びは列の順)。</summary>
     public IReadOnlyList<string> Leaders =>
         Players.Count == 0 ? [] : Enumerable.Range(0, Players.Count).Where(p => Totals[p] == Totals.Max()).Select(p => Players[p]).ToArray();
@@ -209,28 +286,56 @@ public sealed class ScoreBook
         string.Create(CultureInfo.InvariantCulture, $"class=\"{cls}\" style=\"animation-delay:{seconds:0.##}s\" ");
 
     /// <summary>点を「+」か「−」の欄に書く(0 は「+」の欄)。<paramref name="attrs"/> は画面の演出の class・style。</summary>
-    private static void Cell(StringBuilder sb, int x, int y, double v, bool bold, string attrs = "")
+    private static SheetText Cell(int x, int y, double v, bool bold, string? attrs)
     {
         int cx = v >= 0 ? x + HalfWidth - 10 : x + HalfWidth * 2 - 10;
         string color = v >= 0 ? "#1d2b4a" : "#d2384f";
-        sb.Append(CultureInfo.InvariantCulture, $"<text {attrs}x=\"{cx}\" y=\"{y + 27}\" text-anchor=\"end\" font-size=\"{(bold ? 19 : 18)}\" {(bold ? "font-weight=\"bold\" " : "")}fill=\"{color}\">{Format(v)}</text>");
+        return new SheetText(cx, y + 27, Format(v), bold ? 19 : 18, bold, color, SheetAnchor.End, Attrs: attrs);
     }
 
     /// <summary>長い名前は字を小さくして欄に収める。</summary>
     private static int NameFontSize(string name) => name.Length <= 6 ? 17 : name.Length <= 9 ? 14 : name.Length <= 12 ? 11 : 9;   // 名前は 12 文字まで。同じ名前の (2) が付くと 15 文字になる
 
-    private static void HLine(StringBuilder sb, int x1, int x2, int y, double width) =>
-        sb.Append(CultureInfo.InvariantCulture, $"<line x1=\"{x1}\" y1=\"{y}\" x2=\"{x2}\" y2=\"{y}\" stroke=\"{Line}\" stroke-width=\"{width}\"/>");
-
-    private static void VLine(StringBuilder sb, int x, int y1, int y2, double width) =>
-        sb.Append(CultureInfo.InvariantCulture, $"<line x1=\"{x}\" y1=\"{y1}\" x2=\"{x}\" y2=\"{y2}\" stroke=\"{Line}\" stroke-width=\"{width}\"/>");
-
-    private static string Escape(string s) =>
+    internal static string Escape(string s) =>
         s.Replace("&", "&amp;").Replace("<", "&lt;").Replace(">", "&gt;").Replace("\"", "&quot;");
 
     /// <summary>画面の SVG を画像にしたときのファイル名(score_20270102_1234.png など)。</summary>
     public static string FileName(DateTime date, string? number, string extension) =>
         $"score_{date:yyyyMMdd}{(string.IsNullOrEmpty(number) ? "" : "_" + number)}.{extension}";
+}
+
+/// <summary>スコアシートの絵の部品(四角・線・字)。</summary>
+public abstract record SheetShape
+{
+    /// <summary>SVG の要素として書き足す。</summary>
+    public abstract void AppendSvg(StringBuilder sb);
+}
+
+/// <summary>四角(<see cref="Fill"/> が null なら塗らない。<see cref="Stroke"/> が null なら枠を描かない)。</summary>
+public sealed record SheetRect(double X, double Y, double W, double H, string? Fill, string? Stroke = null, double StrokeWidth = 0, string? Attrs = null) : SheetShape
+{
+    public override void AppendSvg(StringBuilder sb) =>
+        sb.Append(CultureInfo.InvariantCulture, $"<rect {Attrs}x=\"{X}\" y=\"{Y}\" width=\"{W}\" height=\"{H}\" fill=\"{Fill ?? "none"}\"{(Stroke is null ? "" : string.Create(CultureInfo.InvariantCulture, $" stroke=\"{Stroke}\" stroke-width=\"{StrokeWidth}\""))}/>");
+}
+
+/// <summary>線。</summary>
+public sealed record SheetLine(double X1, double Y1, double X2, double Y2, string Stroke, double Width) : SheetShape
+{
+    public override void AppendSvg(StringBuilder sb) =>
+        sb.Append(CultureInfo.InvariantCulture, $"<line x1=\"{X1}\" y1=\"{Y1}\" x2=\"{X2}\" y2=\"{Y2}\" stroke=\"{Stroke}\" stroke-width=\"{Width}\"/>");
+}
+
+/// <summary>字の横の位置の基準(左端・真ん中・右端)。</summary>
+public enum SheetAnchor { Start, Middle, End }
+
+/// <summary>字(<see cref="Y"/> は字の下の線の位置)。<see cref="Attrs"/> は画面の演出の class・style(SVG だけ)。</summary>
+public sealed record SheetText(double X, double Y, string Text, int Size, bool Bold, string Fill, SheetAnchor Anchor = SheetAnchor.Start, double LetterSpacing = 0, string? Attrs = null) : SheetShape
+{
+    public override void AppendSvg(StringBuilder sb)
+    {
+        string anchor = Anchor switch { SheetAnchor.Middle => " text-anchor=\"middle\"", SheetAnchor.End => " text-anchor=\"end\"", _ => "" };
+        sb.Append(CultureInfo.InvariantCulture, $"<text {Attrs}x=\"{X}\" y=\"{Y}\"{anchor} font-size=\"{Size}\"{(Bold ? " font-weight=\"bold\"" : "")} fill=\"{Fill}\"{(LetterSpacing > 0 ? string.Create(CultureInfo.InvariantCulture, $" letter-spacing=\"{LetterSpacing}\"") : "")}>{ScoreBook.Escape(Text)}</text>");
+    }
 }
 
 /// <summary>

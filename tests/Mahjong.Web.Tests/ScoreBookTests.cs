@@ -105,6 +105,86 @@ public class ScoreBookTests
     }
 
     [Fact]
+    public void 演出では合計の光と_総合1位の人の列の金色と王冠を付ける()
+    {
+        var book = new ScoreBook([
+            Entry(["A", "B", "C", "D"], [35000, 20000, 25000, 20000]),
+            Entry(["A", "B", "C", "D"], [25000, 40000, 25000, 10000]),
+        ]);   // 合計 A +10.0・B +10.0・C 0.0・D −20.0(A と B が 1 位)
+        Assert.Equal([0, 1], book.LeaderColumns);
+        Assert.True(book.DrumSeconds < book.TotalSeconds(book.RevealOrder[0]));   // ドラムロールは最初の発表の前
+        string animated = book.ToSvg(new DateTime(2027, 1, 2), "1", animate: true);
+        XDocument.Parse(animated);
+        Assert.Equal(2, System.Text.RegularExpressions.Regex.Matches(animated, "class=\"sheet-burst big\"").Count);
+        Assert.Equal(2, System.Text.RegularExpressions.Regex.Matches(animated, "class=\"sheet-burst\"").Count);
+        Assert.Equal(2, System.Text.RegularExpressions.Regex.Matches(animated, "class=\"sheet-gold\"").Count);
+        Assert.Equal(2, System.Text.RegularExpressions.Regex.Matches(animated, "class=\"sheet-crown\"").Count);
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(animated, "class=\"sheet-row-glow\""));
+    }
+
+    [Fact]
+    public void 保存する画像に描く部品には_名前と各回の点と合計がすべて入り_演出は付かない()
+    {
+        var book = new ScoreBook([
+            Entry(["A", "B", "C", "D"], [35000, 20000, 25000, 20000]),
+            Entry(["A", "B", "C", "D"], [25000, 35000, 25000, 15000]),
+        ]);
+        var shapes = book.Shapes(new DateTime(2027, 1, 2), "1234");
+        var texts = shapes.OfType<SheetText>().Select(t => t.Text).ToList();
+        foreach (string s in new[] { "A", "B", "C", "D", "10.0", "5.0", "0.0", "15.0", "部屋番号：1234", "スコアシート" })
+            Assert.Contains(s, texts);
+        Assert.Equal(8 + 4, shapes.OfType<SheetText>().Count(t => t.Size is 18 or 19 && t.Anchor == SheetAnchor.End));   // 各回 8 つ + 合計 4 つ
+        Assert.All(shapes.OfType<SheetText>(), t => Assert.Null(t.Attrs));
+        Assert.All(shapes.OfType<SheetRect>(), r => Assert.Null(r.Attrs));
+    }
+
+    [Fact]
+    public void 手で入れた行の人は_あとの対局で同じ名前の人の列につなげる()
+    {
+        var book = new ScoreBook([
+            Entry(["たろう", "はなこ", "CPU1", "CPU2"], [35000, 20000, 25000, 20000]) with { IsManual = true },
+            Entry(["はなこ", "たろう", "CPU1", "じろう"], [30000, 20000, 25000, 25000]) with { Keys = ["p1", "p2", "cpu:CPU1", "p3"] },
+        ]);
+        Assert.Equal(["たろう", "はなこ", "CPU1", "CPU2", "じろう"], book.Players);
+        Assert.Equal([-5.0, 5.0, 0.0, null, 0.0], book.Games[1]);
+        Assert.Equal([5.0, 0.0, 0.0, -5.0, 0.0], book.Totals);
+    }
+
+    [Fact]
+    public void 手で入れる点は全角や符号も読み_1000点単位の小数1桁に丸める()
+    {
+        Assert.Equal(12.3, ScoreSheetEditor.ParsePoint("12.3", plus: true));
+        Assert.Equal(-12.3, ScoreSheetEditor.ParsePoint("12.3", plus: false));
+        Assert.Equal(-8.9, ScoreSheetEditor.ParsePoint("−８．９", plus: true));
+        Assert.Equal(5.0, ScoreSheetEditor.ParsePoint("+5", plus: false));
+        Assert.Equal(1.3, ScoreSheetEditor.ParsePoint("1.26", plus: true));
+        Assert.Null(ScoreSheetEditor.ParsePoint("abc", plus: true));
+        Assert.Null(ScoreSheetEditor.ParsePoint("", plus: true));
+    }
+
+    [Fact]
+    public void 手で入れた表から_空の行を除いた記録と日時を作り_合計だけなら1行にする()
+    {
+        var tokyo = TimeZoneInfo.CreateCustomTimeZone("JST", TimeSpan.FromHours(9), "JST", "JST");
+        string[] names = ["A", "B", "C", "D"];
+        var rows = new List<double?[]> { new double?[] { 10, -5, null, -5 }, new double?[4], new double?[] { -2.5, 2.5, 0, 0 } };
+        var entries = ScoreSheetEditor.BuildEntries(names, rows, new double?[4], new DateOnly(2026, 12, 20), new TimeOnly(23, 0), new TimeOnly(1, 30), tokyo);
+        Assert.Equal(2, entries.Count);
+        Assert.All(entries, e => Assert.True(e.IsManual));
+        Assert.Equal([35000, 20000, 25000, 20000], entries[0].FinalScores);   // 空のセルは 0 点
+        Assert.Equal([22500, 27500, 25000, 25000], entries[1].FinalScores);
+        Assert.Equal(new DateTime(2026, 12, 20, 14, 0, 0, DateTimeKind.Utc), entries[0].StartedUtc);
+        Assert.Equal(new DateTime(2026, 12, 20, 16, 30, 0, DateTimeKind.Utc), entries[1].EndedUtc);   // 終了が開始より前なら次の日
+        Assert.Equal("2026年12月20日 23:00～12月21日 1:30", new ScoreBook(entries).DateText(DateTime.Now, tokyo));
+
+        var onlyTotals = ScoreSheetEditor.BuildEntries(["A", "B", "C"], [new double?[3]], [20.5, -10, -10.5], null, null, null, tokyo);
+        var single = Assert.Single(onlyTotals);
+        Assert.Equal(35000, single.StartingPoints);   // 3 人打ち
+        Assert.Equal([55500, 25000, 24500], single.FinalScores);
+        Assert.Null(single.StartedUtc);
+    }
+
+    [Fact]
     public void 多く対局すると行を増やす()
     {
         var entries = Enumerable.Range(0, 11).Select(_ => Entry(["A", "B", "C", "D"], [25000, 25000, 25000, 25000])).ToList();

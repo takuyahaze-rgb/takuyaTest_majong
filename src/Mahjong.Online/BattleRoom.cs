@@ -146,6 +146,8 @@ public sealed class BattleRoom
     private GameResult? _finalResult;
     private DateTime? _gameStartedUtc;   // いまの対局を始めた時刻(スコアシートに書く)
     private readonly List<ScoreBookEntry> _scoreBook = new();   // この部屋で終わった対局の記録(スコアシート。部屋があるあいだ残す)
+    private int _manualCount;          // _scoreBook の前にある、部屋主が手で入れた行の数
+    private string? _scoreBookLabel;   // 部屋主が手で入れた「部屋番号：」
     private BattleEffect? _effect;
     private int _effectId;
     private int _stampSerial;
@@ -258,6 +260,50 @@ public sealed class BattleRoom
         BroadcastRoom();
         Broadcast();
         OpenGateIfAllReady();
+    }
+
+    /// <summary>
+    /// 部屋主が手で入れたスコアシート(<see cref="ManualScoreBook"/>)を預ける。前に手で入れた行と入れ替え、この部屋で対局した行はその後ろに残す。
+    /// 部屋主だけ、対局していないときだけ。中身がおかしい(人数が 3・4 人でない、名前が空・長すぎる、点が大きすぎる、行が多すぎる)ときは断る。
+    /// </summary>
+    public bool SetManualScoreBook(string playerId, ManualScoreBook book)
+    {
+        if (book?.Entries is null || book.Entries.Count > ManualScoreBook.MaxRows) return false;
+        var rows = new List<ScoreBookEntry>();
+        foreach (var e in book.Entries)
+        {
+            if (e?.Names is null || e.FinalScores is null || e.Names.Count is not (3 or 4) || e.FinalScores.Count != e.Names.Count) return false;
+            var names = e.Names.Select(n => (n ?? "").Trim()).ToArray();
+            if (names.Any(n => n.Length is 0 or > ManualScoreBook.MaxNameLength)) return false;
+            if (e.StartingPoints is <= 0 or > 1_000_000 || e.FinalScores.Any(s => Math.Abs((long)s - e.StartingPoints) > 10_000_000)) return false;
+            rows.Add(new ScoreBookEntry(names, e.FinalScores.ToArray(), e.StartingPoints, 0)
+            {
+                IsManual = true,
+                StartedUtc = e.StartedUtc is DateTime s ? DateTime.SpecifyKind(s, DateTimeKind.Utc) : null,
+                EndedUtc = e.EndedUtc is DateTime t ? DateTime.SpecifyKind(t, DateTimeKind.Utc) : null,
+            });
+        }
+        string? label = string.IsNullOrWhiteSpace(book.Label) ? null : book.Label.Trim();
+        if (label is { Length: > ManualScoreBook.MaxLabelLength }) return false;
+        lock (_lock)
+        {
+            Touch();
+            if (IsPlaying || !IsHostLocked(playerId)) return false;
+            _scoreBook.RemoveRange(0, _manualCount);
+            _scoreBook.InsertRange(0, rows);
+            _manualCount = rows.Count;
+            _scoreBookLabel = label;
+            while (_scoreBook.Count > MaxScoreBook) RemoveOldestScoreLocked();
+        }
+        BroadcastRoom();
+        return true;
+    }
+
+    /// <summary>スコアシートのいちばん古い行を消す(手で入れた行なら、その数も減らす)。</summary>
+    private void RemoveOldestScoreLocked()
+    {
+        _scoreBook.RemoveAt(0);
+        if (_manualCount > 0) _manualCount--;
     }
 
     /// <summary>設定を変える(部屋を作った人だけ。対局中は変えられない)。</summary>
@@ -667,7 +713,12 @@ public sealed class BattleRoom
                 var m = _members.FirstOrDefault(x => x.Seat == s && !x.HasLeft);
                 return new SeatInfo(s, m?.Name, m?.IsHost ?? false, m?.IsConnected ?? false, m?.AiSupport ?? false, m?.Forced);
             }).ToArray();
-            return new RoomState(Code, seats, Settings, me.Seat, IsPlaying) { Version = ++_snapshotVersion };
+            return new RoomState(Code, seats, Settings, me.Seat, IsPlaying)
+            {
+                Version = ++_snapshotVersion,
+                ManualScoreBook = _scoreBook.Take(_manualCount).ToArray(),
+                ScoreBookLabel = _scoreBookLabel,
+            };
         }
     }
 
@@ -757,7 +808,7 @@ public sealed class BattleRoom
                     _finalResult = g.Result;
                     // スコアシートに 1 行足す(多すぎたら古いものから消す)
                     _scoreBook.Add(new ScoreBookEntry(_seatNames.ToArray(), g.Result.FinalScores.ToArray(), Settings.CreateRules().StartingPoints, g.Result.RoundsPlayed) { Keys = _seatKeys.ToArray(), StartedUtc = _gameStartedUtc, EndedUtc = DateTime.UtcNow });
-                    if (_scoreBook.Count > MaxScoreBook) _scoreBook.RemoveAt(0);
+                    if (_scoreBook.Count > MaxScoreBook) RemoveOldestScoreLocked();
                     ResumeLocked();   // 終局したら止めない(終局の画面は誰でも操作できる)
                     break;
             }
@@ -900,6 +951,7 @@ public sealed class BattleRoom
             FinalResult = _finalResult is null ? null : rot.Game(_finalResult),
             // スコアシートは終局の画面でしか使わないので、終局したときだけ付ける(対局中の 1 手ごとの画面を軽くする)
             ScoreBook = _finalResult is null ? [] : _scoreBook.ToArray(),
+            ScoreBookLabel = _finalResult is null ? null : _scoreBookLabel,
             IsRunning = IsPlaying,
             WaitingForOthers = m.IsReady && _roundResult is not null,
             // 局の結果を出している間は、局が終わった時点の出来事(エンジンは次の局の配牌まで進み「東2局 開始」に変わるため)

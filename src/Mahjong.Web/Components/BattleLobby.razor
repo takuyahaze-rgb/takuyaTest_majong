@@ -153,6 +153,26 @@
         </div>
         <p class="help">AI サポートは自分だけの設定です。使うと、対局中に最強の AI(Lv5)がおすすめの牌を枠で教えてくれます(ほかの人にも「AI サポート」と表示されます)。</p>
 
+        @* 前回(別の日)の点をスコアシートに入れて、その続きから対局する(延長戦)。入れるのは部屋主だけ *@
+        <div class="manual-sheet">
+            @if (room.ManualScoreBook.Count > 0)
+            {
+                <p class="help">📒 前回までのスコアシート(@(room.ManualScoreBook.Count) 行分)を入れています。この部屋で対局すると、その続きに記録し、終局のあとのスコアシートに合わせて出します。</p>
+            }
+            @if (host && !room.IsPlaying)
+            {
+                <button class="manual-sheet-open" @onclick="() => sheetEditorOpen = true">📒 スコアシートに前回の点を入力する</button>
+                @if (room.ManualScoreBook.Count == 0)
+                {
+                    <p class="help">別の日に対局した点・合計・名前・日時・部屋番号をスコアシートに入れておくと、その続きから対局できます(延長戦)。</p>
+                }
+            }
+        </div>
+        @if (sheetEditorOpen && host && !room.IsPlaying)
+        {
+            <ScoreSheetEditor Room="room" Client="Client" OnClose="() => sheetEditorOpen = false" />
+        }
+
         @if (room.IsPlaying)
         {
             <p class="lobby-wait"><span class="spinner"></span>対局を始めています…</p>
@@ -176,6 +196,8 @@
 
 @code {
     [Parameter, EditorRequired] public BattleClient Client { get; set; } = default!;
+
+    private bool sheetEditorOpen;   // スコアシートに前回の点を入力する画面を開いているか
 
     /// <summary>対戦サーバーの URL。</summary>
     [Parameter] public string ServerUrl { get; set; } = "";

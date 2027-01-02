@@ -82,6 +82,12 @@ public sealed record RoomState(string Code, IReadOnlyList<SeatInfo> Seats, Battl
 {
     public bool IsHost => Seats.FirstOrDefault(s => s.Seat == YourSeat)?.IsHost ?? false;   // 席が並びに無いとき(人数を減らした直後など)も落ちない
 
+    /// <summary>部屋主が手で入れたスコアシートの行(<see cref="ManualScoreBook"/>。入れていなければ空)。</summary>
+    public IReadOnlyList<ScoreBookEntry> ManualScoreBook { get; init; } = [];
+
+    /// <summary>部屋主が手で入れた「部屋番号：」(入れていなければ null)。</summary>
+    public string? ScoreBookLabel { get; init; }
+
     public int HumanCount => Seats.Count(s => s.Name is not null);
 
     /// <summary>作った順の番号(<see cref="BattleSnapshot.Version"/> と同じ数え方。0 は番号なし)。ブラウザは手元より古い番号のものを捨てる。</summary>
@@ -169,6 +175,27 @@ public sealed record ScoreBookEntry(IReadOnlyList<string> Names, IReadOnlyList<i
 
     /// <summary>その対局が終わった時刻(UTC)。スコアシートの日付の「～〇:〇〇」に使う。古いサーバーからは届かない(null)。</summary>
     public DateTime? EndedUtc { get; init; }
+
+    /// <summary>
+    /// 部屋主が待機画面で手で入れた記録か(別の日の対局の点を入れて、その続きから対局するとき)。手で入れた記録は <see cref="Keys"/> が無く、
+    /// スコアシートは名前で列を分ける(あとの対局で同じ名前の人がいれば、その人の列につなげる)。
+    /// </summary>
+    public bool IsManual { get; init; }
+}
+
+/// <summary>
+/// 待機画面で部屋主が手で入れたスコアシート(別の日の対局の点など)。サーバーは部屋のスコアシートの前にこれを置き、
+/// この部屋で対局すると、その続きの行として足していく。
+/// </summary>
+/// <param name="Entries">手で入れた行(古い順。空なら手で入れた記録を消す)。</param>
+/// <param name="Label">スコアシートの「部屋番号：」に書く番号(null・空ならこの部屋の番号)。</param>
+public sealed record ManualScoreBook(IReadOnlyList<ScoreBookEntry> Entries, string? Label)
+{
+    /// <summary>手で入れられる行の数。</summary>
+    public const int MaxRows = 20;
+
+    /// <summary>名前・部屋番号の長さ(文字)。</summary>
+    public const int MaxNameLength = 12, MaxLabelLength = 12;
 }
 
 /// <summary>演出 1 回分(Mahjong.Web の EffectInfo と同じ意味)。</summary>
@@ -246,6 +273,9 @@ public sealed record BattleSnapshot
     /// </summary>
     public IReadOnlyList<ScoreBookEntry> ScoreBook { get; init; } = [];
 
+    /// <summary>スコアシートの「部屋番号：」に書く番号(部屋主が手で入れたもの。null ならこの部屋の番号)。</summary>
+    public string? ScoreBookLabel { get; init; }
+
     public bool IsRunning { get; init; }
 
     /// <summary>自分は「次へ」を押して、ほかの人を待っているか。</summary>
@@ -292,6 +322,7 @@ public static class BattleHubNames
     public const string SetForcedAuto = nameof(SetForcedAuto);
     public const string ReleaseForcedAuto = nameof(ReleaseForcedAuto);
     public const string SetPaused = nameof(SetPaused);
+    public const string SetManualScoreBook = nameof(SetManualScoreBook);
 
     // サーバー → ブラウザ
     public const string RoomUpdated = nameof(RoomUpdated);

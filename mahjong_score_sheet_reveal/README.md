@@ -1,29 +1,43 @@
 # スコアシートの演出(ペンで記録・合計の発表・総合 1 位)
 
 対戦で同じ部屋の 2 戦目からの終局のあとに出す「スコアシート」(`mahjong_score_book/`)を開いたときの演出です。
+きりの良い熱いバトルが終わったあとなので、豪華にしています。
 
-1. ペンが今回の対局の行を左から右へ通り、ペンが通った列から(1P から順に)今回の点が書かれます(1 列 0.7 秒)。
-2. ペンが通り終わると、合計の欄を **低い順に 1 秒ごと** に、発表の音と共に出します(同じ点なら左の列から)。
-3. 全員の合計を出した 1 秒あとに、「👑 現在総合1位は〇〇です!」をファンファーレと共に出します(同じ点なら「A・B」のように全員)。
+1. 表が下から少し弾んで出ます。
+2. ペンが今回の対局の行を左から右へ通り(その行は黄色く光ります)、ペンが通った列から(1P から順に)今回の点が書かれます(1 列 0.7 秒)。
+3. ペンが通り終わると、ドラムロールが鳴ります。
+4. 合計の欄を **低い順に 1 秒ごと** に、発表の音と共に出します(同じ点なら左の列から)。出すたびに、その欄から光が回りながらはじけます。
+   総合 1 位の人の合計は、大きな金色の光と「ジャーン!」(シンバルと和音)で出します。その 1 秒前から、総合 1 位の人の列が金色に光ります(ゆっくり明滅)。
+5. 全員の合計を出した 1 秒あとに、ファンファーレと共に
+   - 画面の真ん中に大きな赤と金の帯「👑 現在総合1位は〇〇です!」(光が走り、王冠が揺れます。3.6 秒ほどで消えます)
+   - 紙吹雪と花火
+   - 総合 1 位の人の名前の左上に王冠(上から落ちてきます)
+   - 表の下(スマホは右の列)に「👑 現在総合1位は〇〇です!」(帯が消えたあとも残ります)
+   を出します(同じ点なら「A・B」のように全員)。
 
 - 音は「声・効果音」が OFF のときは鳴らしません。
 - 保存する画像・PDF には演出を付けません(全部書いた状態)。
-- 動きを減らす設定(`prefers-reduced-motion`)の端末では、ペンを出さず、すぐに表示します。
+- 紙吹雪・花火・帯は押した操作を邪魔しません(下のボタンを押せます)。
+- 動きを減らす設定(`prefers-reduced-motion`)の端末では、ペン・光・紙吹雪・花火を出さず、すぐに表示します。
 
 ## 素材
 
+- `sounds/sheet_drum.wav` … 合計の発表の前のドラムロール(だんだん速く大きくなる。約 1 秒)
 - `sounds/sheet_reveal.wav` … 合計を 1 人ずつ出すときの発表の音(明るい「ジャン!」。約 0.6 秒)
-- `sounds/sheet_top.wav` … 「現在総合1位は〇〇です!」を出すときのファンファーレ(約 1.9 秒)
+- `sounds/sheet_reveal_top.wav` … 総合 1 位の人の合計を出すときの「ジャーン!」(シンバルと大きな和音。約 1 秒)
+- `sounds/sheet_top.wav` … 「現在総合1位は〇〇です!」を出すときのファンファーレ(シンバル入り。約 2.4 秒)
 - アプリでは `src/Mahjong.Web/wwwroot/sounds/se/` に同じものを置いています。`tools/EffectGen -- --sheet` で作り直すと、両方に書き出します。
 
 ## 作り
 
-- 表の SVG: `src/Mahjong.Web/Game/ScoreBook.cs` の `ToSvg(animate: true)`(ペンの絵と、点・合計の要素ごとの出す時刻 animation-delay を書く)
-- 動き: `src/Mahjong.Web/wwwroot/css/app.css` の `.sheet-pen`・`.sheet-ink`・`.sheet-total`・`.score-book-leader`
-- 音と「1位」の時刻: `src/Mahjong.Web/Components/ScoreBookView.razor`(`ScoreBook.TotalSeconds`・`LeaderSeconds` に合わせて鳴らす)
+- 表の SVG: `src/Mahjong.Web/Game/ScoreBook.cs` の `ToSvg(animate: true)`(ペンの絵・光る行・金色の列・はじける光・王冠と、要素ごとの出す時刻 animation-delay を書く)
+- 動き: `src/Mahjong.Web/wwwroot/css/app.css` の `.sheet-pen`・`.sheet-ink`・`.sheet-total`・`.sheet-row-glow`・`.sheet-burst`・`.sheet-gold`・`.sheet-crown`・`.sheet-celebrate`(紙吹雪・花火・帯)・`.score-book-leader`
+- 音と「1位」の時刻: `src/Mahjong.Web/Components/ScoreBookView.razor`(`ScoreBook.DrumSeconds`・`TotalSeconds`・`LeaderSeconds` に合わせて鳴らす)
 
 ## 見本(screenshots/)
 
 - `1_ペンが記録しているところ.png`
-- `2_総合1位の発表.png`
+- `2_総合1位の発表.png`(真ん中の帯・紙吹雪・花火)
 - `3_スマホ.png`
+- `4_合計の発表.png`(はじける光)
+- `5_総合1位の合計.png`(金色の列と大きな光)

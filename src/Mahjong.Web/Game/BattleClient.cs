@@ -230,6 +230,17 @@ public sealed class BattleClient(IKeyValueStorage storage) : IGameSession, IAsyn
         await TrySendAsync(h => h.InvokeAsync<bool>(BattleHubNames.UpdateSettings, settings));
     }
 
+    /// <summary>待機画面で手で入れたスコアシートを部屋に預ける(部屋主だけ)。返り値は預けられたか。</summary>
+    public async Task<bool> SetManualScoreBookAsync(ManualScoreBook book)
+    {
+        if (_hub is null || Room is null) return false;
+        try { return await _hub.InvokeAsync<bool>(BattleHubNames.SetManualScoreBook, book); }
+        catch (Exception) { return false; }
+    }
+
+    /// <summary>スコアシートの「部屋番号：」に書く番号(部屋主が手で入れたもの。無ければ部屋の番号)。</summary>
+    public string? ScoreBookLabel => _snapshot?.ScoreBookLabel ?? Room?.ScoreBookLabel ?? Room?.Code;
+
     /// <summary>AI サポートを使うかを決める(この端末に保存し、サーバーにも伝えてほかの人に見えるようにする)。</summary>
     public async Task SetAiSupportAsync(bool on)
     {

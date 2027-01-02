@@ -29,7 +29,7 @@
 - サーバー(`src/Mahjong.Online/BattleRoom.cs`): 終局のたびに、その対局の記録(`ScoreBookEntry`。席の順の名前・終局の持ち点・持ち点の初期値・局数・始めた時刻と終わった時刻)を部屋に足し(部屋があるあいだ残す。100 戦まで)、画面(`BattleSnapshot.ScoreBook`)に付けて全員に送ります。
 - 表: `src/Mahjong.Web/Game/ScoreBook.cs`(`ScoreBook.ToSvg` で SVG を作る)
 - 画面: `src/Mahjong.Web/Components/ScoreBookView.razor`
-- 保存: JavaScript は書かず、ブラウザ標準の関数を C# から呼びます。表の SVG を画像の部品に読み込み、canvas に 2 倍の大きさで描いて画像(PNG)にします。PDF は、JPEG にした画像を C# で A4 横の 1 ページの PDF に包みます(`ImagePdf`)。写真は、iPhone・iPad では PNG のファイル(`File`)を作って `navigator.share` に渡し、ほかはダウンロードします。
+- 保存: JavaScript は書かず、ブラウザ標準の関数を C# から呼びます。表の部品(四角・線・字の並び `ScoreBook.Shapes`。画面の SVG も同じ並びから作ります)を canvas に 2 倍の大きさで直接描いて画像(PNG)にします(前は SVG を画像の部品に読み込んで描いていましたが、iPhone などで点の字が抜けた画像になることがあったため、SVG を通さないようにしました)。PDF は、JPEG にした画像を C# で A4 横の 1 ページの PDF に包みます(`ImagePdf`)。写真は、iPhone・iPad では PNG のファイル(`File`)を作って `navigator.share` に渡し、ほかはダウンロードします。
 
 ## 見本
 

@@ -399,9 +399,9 @@ else
                 @* 対局中の合言葉の欄(ドラの枠のいちばん右の牌を 7 回タップしたときだけ出る。入れた合言葉は保存しない) *@
                 <div class="owner-key-popup">
                     <form class="owner-key-form" @onsubmit="SubmitOwnerKeyOnceAsync" @onsubmit:preventDefault>
-                        <input type="password" name="password" autocomplete="off" placeholder="合言葉" @bind="ownerKeyInput" @bind:event="oninput" />
+                        <input type="password" name="password" autocomplete="off" placeholder="合言葉" @ref="ownerKeyBox" @bind="ownerKeyInput" @bind:event="oninput" @onfocus="OwnerKeyFocusedAsync" />
                         <button type="submit" class="primary" disabled="@string.IsNullOrWhiteSpace(ownerKeyInput)">OK</button>
-                        <button type="button" @onclick="() => ownerKeyOpen = false">閉じる</button>
+                        <button type="button" @onclick="CloseOwnerKeyAsync">閉じる</button>
                     </form>
                     @if (ownerKeyResult is { } keyResult)
                     {
@@ -898,7 +898,7 @@ else
         @if (mode == GameMode.Battle && ReferenceEquals(scoreBookFor, g) && Battle.ScoreBook.Count >= ScoreBook.ShowFromGames)
         {
             @* スコアシート(前の対局からの点の表。画像・PDF で保存できる)。連戦する・退局するはここで選ぶ *@
-            <ScoreBookView Entries="Battle.ScoreBook" Number="@Battle.Room?.Code" SoundOn="Play.SoundOn">
+            <ScoreBookView Entries="Battle.ScoreBook" Number="@Battle.ScoreBookLabel" SoundOn="Play.SoundOn">
                 @if (Battle.NextGameStarting)
                 {
                     <p class="continue-note"><span class="spinner"></span>次の対局を始めています…</p>
@@ -1606,6 +1606,65 @@ else
     private bool ownerKeyOpen;        // 対局中の合言葉の欄を出しているか
     private string ownerKeyInput = "";
     private string? ownerKeyResult;   // ✓・×・確認中…など
+    private ElementReference ownerKeyBox;   // 対局中の合言葉の入力欄
+
+    /// <summary>
+    /// 合言葉の入力欄を押した: 対局中は横画面なので、端末が縦向きなら横向きに固定して、キーボードも横向きで出るようにする
+    /// (向きの固定は Android などの全画面表示のときだけ効くので、固定できなければ全画面にしてからもう一度試す。
+    /// iPhone の Safari はウェブページから向きを変えられないため、縦向きのキーボードのまま)。
+    /// </summary>
+    private async Task OwnerKeyFocusedAsync()
+    {
+        try
+        {
+            var portrait = await JS.InvokeAsync<IJSObjectReference>("matchMedia", "(orientation: portrait)");
+            if (!await JS.InvokeAsync<bool>("Reflect.get", portrait, "matches")) return;
+        }
+        catch (JSException) { return; }
+        try
+        {
+            await JS.InvokeVoidAsync("screen.orientation.lock", "landscape");
+            return;
+        }
+        catch (JSException) { }
+        try
+        {
+            await JS.InvokeVoidAsync("document.documentElement.requestFullscreen", new { navigationUI = "hide" });
+            await JS.InvokeVoidAsync("screen.orientation.lock", "landscape");
+        }
+        catch (JSException) { }   // 向きを変えられない端末では何もしない
+        try { await JS.InvokeVoidAsync("HTMLElement.prototype.focus.call", ownerKeyBox); }   // 全画面にしたときに外れた入力欄を戻す
+        catch (JSException) { }
+    }
+
+    /// <summary>
+    /// 合言葉の欄を閉じたあと・入れたあと: キーボードを閉じ、入力欄を押したときにブラウザが勝手に拡大した画面を元の倍率に戻す
+    /// (画面の設定 viewport に一瞬 maximum-scale=1 を足して戻す。入力欄の字は 16px 以上にして、そもそも拡大されにくくしている)。
+    /// </summary>
+    private async Task ResetZoomAsync()
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("HTMLElement.prototype.blur.call", ownerKeyBox);
+        }
+        catch (Exception e) when (e is JSException or InvalidOperationException) { }
+        try
+        {
+            var meta = await JS.InvokeAsync<IJSObjectReference>("document.querySelector", "meta[name=viewport]");
+            string content = await JS.InvokeAsync<string>("Reflect.get", meta, "content");
+            if (content.Contains("maximum-scale", StringComparison.Ordinal)) return;
+            await JS.InvokeVoidAsync("Reflect.set", meta, "content", content + ", maximum-scale=1.0");
+            await Task.Delay(400);
+            await JS.InvokeVoidAsync("Reflect.set", meta, "content", content);
+        }
+        catch (JSException) { }
+    }
+
+    private async Task CloseOwnerKeyAsync()
+    {
+        ownerKeyOpen = false;
+        await ResetZoomAsync();
+    }
 
     private int ownerKeyGame;   // 合言葉の欄の状態を戻した対局(対戦の対局の数え)
 
@@ -1635,6 +1694,7 @@ else
         ownerKeyInput = "";
         ownerKeyResult = "確認中…";
         StateHasChanged();
+        _ = ResetZoomAsync();   // 入れたらキーボードを閉じ、拡大された画面を元に戻す
         var matched = await Battle.TryOwnerKeyOnceAsync(key, mode == GameMode.Battle, battleServerUrl);
         ownerKeyResult = matched switch { true => "✓", false => "×", null => "確かめられませんでした" };
         StateHasChanged();
