@@ -20,7 +20,7 @@
     <div class="dialog score-book-dialog">
         <h2 class="score-book-title">📒 スコアシート <small>(@book.Games.Count 戦)</small></h2>
         @* 表(8 行を超えたらページに分ける。ページは横に並べ、横にスライドして切り替える。どのページも描いたままにして、演出をやり直さない) *@
-        <div class="score-book-sheet @(book.PageCount > 1 ? "paged" : "")" @onpointerdown="SwipeStart" @onpointerup="SwipeEndAsync" @onpointercancel="() => swipeFrom = null">
+        <div class="score-book-sheet @(book.PageCount > 1 ? "paged" : "")" @onpointerdown="SwipeStart" @onpointerup="SwipeEndAsync" @onpointercancel="() => swipeFrom = null" @onpointerleave="() => swipeFrom = null">
             <div class="score-book-pages" style="transform: translateX(-@(page * 100)%)">
                 @for (int i = 0; i < pages.Count; i++)
                 {
