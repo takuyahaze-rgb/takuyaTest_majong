@@ -52,8 +52,11 @@ public sealed class GameSession(AgentFactory factory, ScoreCalculator calculator
     /// <summary>リーチ中の自動ツモ切りで、ツモ牌を見せておく時間(ミリ秒)。</summary>
     public int AutoDiscardDelayMs { get; set; } = 600;
 
-    /// <summary>対局開始の演出(バトルスタート)を見せてから配牌するまでの時間(ミリ秒)。</summary>
-    public int StartEffectMs { get; set; } = 1800;
+    /// <summary>「バトルスタート」を出してから、牌・名札・点数などを全部出すまでの時間(ミリ秒)。対戦の BattleTiming.StartEffectMs と同じにする。</summary>
+    public const int StartEffectDefaultMs = 1000;
+
+    /// <summary>対局開始の演出(バトルスタート)を出してから配牌するまでの時間(ミリ秒)。</summary>
+    public int StartEffectMs { get; set; } = StartEffectDefaultMs;
 
     /// <summary>表示中の局の結果(「次へ」を押すまで残る)。</summary>
     public RoundResult? RoundResult { get; private set; }

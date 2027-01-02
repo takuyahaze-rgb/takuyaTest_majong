@@ -1178,8 +1178,6 @@ img.tile.hand-tile.advice { outline: 0.6cqh solid #00e5ff; outline-offset: 0.2cq
 
 /* ───── モード選択画面 ───── */
 .mode-select .lobby-choices { max-width: 820px; margin-left: auto; margin-right: auto; }
-.mode-choice.heroine { background: rgba(255, 105, 180, 0.22); }
-.mode-choice.battle { background: rgba(192, 57, 43, 0.25); }
 
 /* ───── 対戦の待機画面: 空席ごとの CPU の強さ ───── */
 .seat-list { max-width: 520px; }
@@ -1754,6 +1752,10 @@ img.tile.wait-tile { width: 5cqh; }
 .final-buttons button.primary { background: linear-gradient(180deg, #ffe27a, #e0a823); color: #3a2600; box-shadow: 0 0.5cqh 0 #8a5a00; }
 .final-buttons button:not(.primary) { background: rgba(255, 255, 255, 0.15); color: #fff6dc; }
 .final-buttons .continue-note { flex-basis: 100%; width: 100%; margin: 0.6cqh 0 0; font-size: max(3.8cqh, 17px); font-weight: bold; color: #fff6dc; text-align: center; }   /* 「次の対局を始めています…」。見やすいよう大きく(前は 2.6cqh) */
+/* 終局の順位表の「あと N 秒で自動でスコアシートへ進みます」(局の結果の .next-timer を、暗い背景に合わせて明るくする)。数え始める前も高さを取っておく */
+.final-dialog .final-buttons .next-timer { flex-basis: 100%; width: 100%; margin: 0.4cqh 0 0; min-height: max(6cqh, 30px); font-size: max(2.8cqh, 13px); color: #e8d9a8; text-align: center; }
+.final-dialog .final-buttons .next-timer b { color: #ffe27a; font-size: 1.3em; }
+.final-dialog .final-buttons .next-timer-track { width: min(300px, 90%); margin: 4px auto 0; background: rgba(255, 255, 255, 0.18); }
 .final-confetti { position: absolute; inset: 0; pointer-events: none; z-index: 1; }
 .final-confetti > i {
     position: absolute; top: -4cqh; width: 1.2cqh; height: 2cqh; border-radius: 0.3cqh; opacity: 0.9;
@@ -2239,7 +2241,6 @@ button.heroine-gear.on { background: var(--accent); color: #3a2600; }
 .share-message button.primary { background: var(--accent); }
 
 /* ───── モード選択画面の「リアルで麻雀大会を主催する」(日程調整 Web アプリ「あつまるくん」へ)と、移る前の知らせ ───── */
-.mode-choice.meetup { background: rgba(46, 134, 222, 0.25); }
 .overlay.meetup-confirm { z-index: 25; }
 .overlay.meetup-confirm .dialog { width: min(420px, 100%); text-align: center; }
 .overlay.meetup-confirm p { margin: 0 0 8px; text-align: left; }
@@ -2263,44 +2264,118 @@ button.heroine-gear.on { background: var(--accent); color: #3a2600; }
 }
 
 /* ───── モード選択画面: 4 つのモード(「リアルで麻雀大会を主催する」を含む)を、スクロールなしで 1 画面に収める ─────
-   画面の高さいっぱいの枠にして、カードの段を残りの高さで等分する。幅の広い画面は 2 列、狭い画面(スマホの縦)は 1 列で、
-   カードを横長(名前と説明が左、ボタンが右)にして背を低くする。字の大きさは画面の高さに合わせる */
+   画面の高さいっぱいの枠にして、カードの段を残りの高さで等分する。幅の広い画面は 2 列、狭い画面(スマホの縦)は 1 列。
+   カードごとに背景の絵(.mode-art)と縁の色(--mode-color)を変えて見分けやすくし、左から暗い膜を重ねて白い字を読みやすくする */
+.mode-select-bg { position: fixed; inset: 0; overflow: hidden; background: radial-gradient(ellipse at 50% 0%, #2c3a63 0%, #161d38 48%, #0a0d1c 100%); }
+.mode-select-rays {
+    position: absolute; left: 50%; top: 0; width: 200vmax; height: 200vmax; margin: -100vmax 0 0 -100vmax;
+    background: repeating-conic-gradient(rgba(255, 215, 94, 0.1) 0deg 7deg, transparent 7deg 20deg);
+    -webkit-mask-image: radial-gradient(circle, #000 0%, transparent 52%); mask-image: radial-gradient(circle, #000 0%, transparent 52%);
+    animation: mode-rays 90s linear infinite;
+}
+@keyframes mode-rays { to { transform: rotate(360deg); } }
 .start.mode-select {
-    max-width: 880px;
+    max-width: 1080px;
     height: 100vh;
     height: 100dvh;
     box-sizing: border-box;
-    padding: clamp(10px, 2.2vh, 24px) 14px;
+    padding: clamp(8px, 2.2vh, 24px) 14px;
     display: flex;
     flex-direction: column;
     justify-content: center;   /* 大きな画面では、見出しとカードをまとめて縦の真ん中に置く */
     overflow: hidden;
 }
-.start.mode-select h1 { margin: 0; font-size: clamp(1.5rem, 5vh, 2.4rem); line-height: 1.15; }
-.start.mode-select .sub { margin: 2px 0 clamp(6px, 1.6vh, 14px); font-size: clamp(0.8rem, 1.9vh, 1rem); }
+.start.mode-select h1 {
+    margin: 0; padding-left: 0.3em; font-size: clamp(1.5rem, 6.4vh, 3.4rem); line-height: 1.15; font-weight: 900;
+    font-family: "Yu Mincho", "Hiragino Mincho ProN", "Noto Serif JP", serif;
+    background: linear-gradient(180deg, #fffbe0 0%, #ffd75e 48%, #c98a12 100%); -webkit-background-clip: text; background-clip: text; color: transparent;
+    filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.6));
+}
+.start.mode-select .sub {
+    display: flex; align-items: center; justify-content: center; gap: 12px;
+    margin: 2px 0 clamp(6px, 1.8vh, 18px); font-size: clamp(0.9rem, 2.3vh, 1.2rem); font-weight: bold; color: #fff3cf; opacity: 1;
+}
+.start.mode-select .sub::before, .start.mode-select .sub::after { content: ""; width: min(90px, 12vw); height: 2px; background: linear-gradient(90deg, transparent, #ffd75e); }
+.start.mode-select .sub::after { transform: scaleX(-1); }
 .mode-select .lobby-choices {
     flex: 0 1 auto;   /* 段の高さの上限までの大きさ。入りきらないときは縮めて、残りの高さで等分する */
     min-height: 0;
     width: 100%;
+    max-width: none;
     margin: 0 auto;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-auto-rows: minmax(0, 270px);   /* 遊べるモードが少ないときも、カードが縦に伸びすぎないように */
-    gap: clamp(8px, 1.6vh, 14px);
+    grid-auto-rows: minmax(0, 290px);   /* 遊べるモードが少ないときも、カードが縦に伸びすぎないように */
+    gap: clamp(8px, 1.8vh, 18px);
 }
 /* カードが奇数(3 つ)のときは、最後のカードを 2 列ぶんの幅にする(左に 1 つだけ残らないように) */
 .mode-select .mode-choice:last-child:nth-child(odd) { grid-column: 1 / -1; }
-.mode-select .mode-choice { min-height: 0; overflow: hidden; justify-content: center; gap: clamp(4px, 1vh, 10px); padding: clamp(8px, 1.6vh, 14px) 14px; }
-.mode-select .mode-choice h2 { font-size: clamp(1rem, 2.6vh, 1.25rem); }
-.mode-select .mode-choice p { font-size: clamp(0.72rem, 1.75vh, 0.92rem); line-height: 1.4; }
-.mode-select .mode-choice .primary.big { font-size: clamp(0.9rem, 2.2vh, 1.1rem); padding: clamp(6px, 1.2vh, 12px) 26px; }
-/* 幅の狭い画面(スマホの縦向き): 1 列にして、カードを横長にする */
+.mode-choice.normal { --mode-color: #4fd08a; --mode-dark: 6, 40, 24; }
+.mode-choice.heroine { --mode-color: #ff8fc0; --mode-dark: 52, 12, 40; }
+.mode-choice.battle { --mode-color: #ff6b57; --mode-dark: 36, 8, 30; }
+.mode-choice.meetup { --mode-color: #6cb8ff; --mode-dark: 8, 28, 56; }
+.mode-select .mode-choice {
+    position: relative; isolation: isolate; min-height: 0; overflow: hidden; cursor: pointer;
+    justify-content: center; align-items: flex-start; text-align: left;
+    gap: clamp(4px, 1.3vh, 12px); padding: clamp(6px, 1.8vh, 20px) clamp(14px, 2vw, 24px);
+    border: 2px solid var(--mode-color); border-radius: 16px; background: rgb(var(--mode-dark));
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5), inset 0 0 0 1px rgba(255, 255, 255, 0.25);
+    animation: mode-card-in 0.45s ease-out backwards;
+    transition: transform 0.15s, box-shadow 0.15s;
+    -webkit-tap-highlight-color: transparent;
+}
+.mode-select .mode-choice:nth-child(2) { animation-delay: 0.08s; }
+.mode-select .mode-choice:nth-child(3) { animation-delay: 0.16s; }
+.mode-select .mode-choice:nth-child(4) { animation-delay: 0.24s; }
+@keyframes mode-card-in { from { opacity: 0; transform: translateY(24px) scale(0.97); } }
+@media (hover: hover) {
+    .mode-select .mode-choice:hover { transform: translateY(-3px); box-shadow: 0 10px 26px rgba(0, 0, 0, 0.55), 0 0 22px var(--mode-color); }
+    .mode-select .mode-choice:hover .mode-art { transform: scale(1.05); }
+}
+.mode-select .mode-choice:active { transform: scale(0.985); }
+.mode-select .mode-art { position: absolute; inset: 0; z-index: -2; background: center / cover no-repeat; transition: transform 0.4s; }
+.mode-select .mode-choice.normal .mode-art { background-image: url("../images/tables/green.jpg"); }
+.mode-select .mode-choice.heroine .mode-art { background-image: url("../images/heroine/backgrounds/deck_girls.jpg"); background-position: 50% 42%; }
+.mode-select .mode-choice.heroine .mode-art.zundamon { background-image: url("../images/heroine/backgrounds/zundamon_pc.webp"); }
+.mode-select .mode-choice.battle .mode-art { background-image: url("../images/tables/neon.jpg"); filter: brightness(1.5); }
+.mode-select .mode-choice.meetup .mode-art { background-image: url("../images/tables/sakura_garden.jpg"); filter: brightness(1.25); }
+/* 通常モードの絵は牌(東・發・中)を右に扇の形に並べる */
+.mode-select .mode-choice.normal .mode-art { display: flex; align-items: center; justify-content: flex-end; padding-right: 5%; }
+.mode-select .mode-art img.mode-art-tile { width: auto; height: clamp(48px, 13vh, 108px); margin-left: -8px; }
+.mode-select .mode-art > :nth-child(1) { transform: rotate(-12deg) translateY(6%); }
+.mode-select .mode-art > :nth-child(3) { transform: rotate(12deg) translateY(6%); }
+/* 字の下の暗い膜(左ほど濃い) */
+.mode-select .mode-choice::before {
+    content: ""; position: absolute; inset: 0; z-index: -1;
+    background: linear-gradient(90deg, rgba(var(--mode-dark), 0.95) 0%, rgba(var(--mode-dark), 0.86) 48%, rgba(var(--mode-dark), 0.12) 100%);
+}
+.mode-select .mode-choice h2 {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px;
+    font-size: clamp(1.1rem, 3.6vh, 1.8rem); font-weight: 900; line-height: 1.25; color: #fff; text-shadow: 0 2px 4px rgba(0, 0, 0, 0.8);
+}
+.mode-select .mode-choice .primary.big { gap: 0; }   /* 「日程調整アプリを開く」は 2 つの部品に分けてあるので、間をあけない */
+.mode-select .mode-tag { padding: 0.1em 0.8em; border-radius: 999px; background: var(--mode-color); color: #1b1020; font-size: clamp(0.68rem, 1.7vh, 0.85rem); font-weight: bold; text-shadow: none; white-space: nowrap; }
+.mode-select .mode-choice p { max-width: 66%; font-size: clamp(0.78rem, 2vh, 1.02rem); line-height: 1.5; color: #fff; opacity: 1; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9); }
+.mode-select .mode-choice .primary.big {
+    flex: none; font-size: clamp(0.95rem, 2.5vh, 1.25rem); padding: clamp(5px, 1.2vh, 12px) clamp(22px, 3vw, 40px); border-radius: 999px;
+    background: linear-gradient(180deg, #fff0a8, #f2b92e); color: #3a2600; box-shadow: 0 3px 0 #8a5a00, 0 5px 12px rgba(0, 0, 0, 0.45);
+}
+.mode-select .mode-choice .primary.big::after { content: "▶"; margin-left: 4px; font-size: 0.75em; }
+/* 幅の狭い画面(スマホの縦向き): 1 列にして、カードを横長(名前と説明が左、ボタンが右)にする */
 @media (max-width: 599px) {
+    .start.mode-select { padding-left: 10px; padding-right: 10px; }
     .mode-select .lobby-choices { grid-template-columns: minmax(0, 1fr); grid-auto-rows: minmax(0, 190px); }
-    .mode-select .mode-choice { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "title button" "text button"; align-items: center; align-content: center; column-gap: 10px; text-align: left; }
-    .mode-select .mode-choice h2 { grid-area: title; }
-    .mode-select .mode-choice p { grid-area: text; }
-    .mode-select .mode-choice .primary.big { grid-area: button; padding: 10px 14px; white-space: nowrap; }
-    .mode-select .mode-choice.meetup .primary.big { white-space: normal; width: 6.5em; line-height: 1.3; }
+    .mode-select .mode-choice { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "title title" "text button"; align-items: center; align-content: center; column-gap: 12px; padding-left: 14px; padding-right: 12px; }
+    .mode-select .mode-choice h2 { grid-area: title; font-size: clamp(1.05rem, 2.9vh, 1.5rem); }
+    .mode-select .mode-choice p { grid-area: text; max-width: none; font-size: clamp(0.72rem, 1.75vh, 0.95rem); line-height: 1.4; }
+    .mode-select .mode-choice .primary.big { grid-area: button; padding: 10px 16px; white-space: nowrap; }
+    .mode-select .mode-choice.meetup .primary.big { flex-direction: column; gap: 0; padding: 8px 12px; border-radius: 14px; line-height: 1.3; font-size: 0.82rem; }
+    .mode-select .mode-choice.meetup .primary.big::after { content: none; }
+    .mode-select .mode-choice::before { background: linear-gradient(90deg, rgba(var(--mode-dark), 0.9) 0%, rgba(var(--mode-dark), 0.72) 60%, rgba(var(--mode-dark), 0.3) 100%); }
+    .mode-select .mode-choice.normal .mode-art { align-items: flex-start; padding: 8px 14px 0 0; }
+    .mode-select .mode-art img.mode-art-tile { height: clamp(28px, 5.4vh, 46px); margin-left: -4px; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .mode-select-rays, .mode-select .mode-choice { animation: none; }
 }
 
 /* 対戦の待機画面: スコアシートに前回の点を入力する(ScoreSheetEditor)。紙のスコアシートと同じ青い表で、セルを押して入れる */

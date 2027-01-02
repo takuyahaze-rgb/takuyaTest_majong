@@ -6,18 +6,19 @@
 @inject BattleClient Battle
 @inject IKeyValueStorage Storage
 @inject NavigationManager Nav
+@inject IJSRuntime JS
 
 <button class="credits-button" @onclick="Open">クレジット</button>
 
 @if (open)
 {
-    <div class="overlay" @onclick="() => open = false">
+    <div class="overlay" @onclick="CloseAsync">
         <div class="dialog credits" @onclick:stopPropagation="true">
             <h2 @onclick="SecretTapAsync">クレジット</h2>
             @if (ownerKeyOpen)
             {
                 <form class="owner-key-form" @onsubmit="SaveOwnerKeyAsync" @onsubmit:preventDefault>
-                    <input type="password" name="password" autocomplete="current-password" placeholder="合言葉" @bind="ownerKeyInput" @bind:event="oninput" />
+                    <input type="password" name="password" autocomplete="current-password" placeholder="合言葉" @ref="ownerKeyBox" @bind="ownerKeyInput" @bind:event="oninput" />
                     <button type="submit" class="primary" disabled="@(savingKey || string.IsNullOrWhiteSpace(ownerKeyInput))">OK</button>
                     @if (hasOwnerKey)
                     {
@@ -48,7 +49,7 @@
                     <li><strong>@e.Credit</strong><span>@e.Usage</span></li>
                 }
             </ul>
-            <button class="primary" @onclick="() => open = false">閉じる</button>
+            <button class="primary" @onclick="CloseAsync">閉じる</button>
         </div>
     </div>
 }
@@ -62,6 +63,18 @@
         ownerKeyOpen = false;   // 合言葉の欄は、開くたびに閉じた状態から
         ownerKeyResult = null;
     }
+
+    /// <summary>一覧を閉じる。合言葉の欄を出していたら、スマホで拡大された画面も元の倍率に戻す。</summary>
+    private async Task CloseAsync()
+    {
+        open = false;
+        if (ownerKeyOpen) await ResetZoomAsync();
+    }
+
+    private ElementReference ownerKeyBox;   // 合言葉の入力欄
+
+    /// <summary>キーボードを閉じ、入力欄を押したときにブラウザが勝手に拡大した画面を元の倍率に戻す(対局中の合言葉の欄と同じ)。</summary>
+    private Task ResetZoomAsync() => ViewportZoom.ResetAsync(JS, ownerKeyBox);
 
     // ───── 対戦の管理者の合言葉(見えない入口) ─────
     private readonly SecretTaps secretTaps = new();
@@ -94,6 +107,7 @@
     {
         if (savingKey || string.IsNullOrWhiteSpace(ownerKeyInput)) return;
         savingKey = true;
+        _ = ResetZoomAsync();   // 入れたらすぐ(サーバーの返事を待たずに)キーボードを閉じ、倍率を戻す
         bool? matched;
         try { matched = await Battle.SaveOwnerKeyAsync(ownerKeyInput, ServerUrl); }   // 違う合言葉は保存しない
         finally { savingKey = false; }

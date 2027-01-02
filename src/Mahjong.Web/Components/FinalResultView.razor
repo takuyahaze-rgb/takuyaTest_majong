@@ -83,6 +83,9 @@
     /// <summary>点数を数えあげる時間(札が出てから)。</summary>
     private const double CountUpSeconds = 0.9;
 
+    /// <summary>順位表の演出(札が順に出て、1 位の点数を数えあげ終わるまで)の時間(ミリ秒)。</summary>
+    public static int RevealMs(int players) => (int)((0.3 + (players - 1) * 0.35 + CountUpSeconds) * 1000);
+
     private DateTime shownAt = DateTime.UtcNow;   // 順位表を出した時刻(点数を数えあげる起点)
     private GameResult? countedFor;
     private bool disposed;

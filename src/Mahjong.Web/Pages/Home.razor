@@ -33,26 +33,41 @@
     else if (choosingMode)
     {
         @* モード選択画面: 管理者が URL(?modes=…)で決めた遊べるモードの中から選ぶ *@
+        @* 背景(夜の色に、ゆっくり回る金色の光の筋)は画面全体に敷き、カードごとに背景の絵(mode-art)を敷いて見分けやすくする。カードのどこを押しても選べる
+           (「遊ぶ」のボタンはキーボードでも押せるように残し、押したことはカードに伝わる) *@
+        <div class="mode-select-bg" aria-hidden="true"><div class="mode-select-rays"></div></div>
         <div class="start mode-select">
             @BgmButton("bgm-corner", icon: true, BgmScene.ModeSelect)
-            <h1>麻雀</h1>
-            <p class="sub">遊ぶモードを選んでください</p>
+            <div class="mode-select-head">
+                <h1>麻雀</h1>
+                <p class="sub">遊ぶモードを選んでください</p>
+            </div>
             <div class="lobby-choices">
                 @foreach (var m in allowedModes)
                 {
-                    <section class="lobby-card mode-choice @GameModes.ToQuery(m)">
-                        <h2>@GameModes.DisplayName(m)</h2>
+                    <section class="lobby-card mode-choice @GameModes.ToQuery(m)" @onclick="() => ChooseModeAsync(m)">
+                        <div class="mode-art @(m == GameMode.Heroine && OnlyZundamon ? "zundamon" : "")" aria-hidden="true">
+                            @if (m == GameMode.Normal)
+                            {
+                                @foreach (var t in TileParser.Parse("東發中"))
+                                {
+                                    <TileImage Tile="t" CssClass="mode-art-tile" />
+                                }
+                            }
+                        </div>
+                        <h2>@GameModes.DisplayName(m)<span class="mode-tag">@GameModes.PlayerTag(m)</span></h2>
                         <p>@GameModes.PlayerDescription(m)</p>
-                        <button class="primary big" @onclick="() => ChooseModeAsync(m)">遊ぶ</button>
+                        <button class="primary big">遊ぶ</button>
                     </section>
                 }
                 @if (meetupOn)
                 {
                     @* いちばん下(4 つ目): 日程調整 Web アプリ「あつまるくん」で、リアルの麻雀大会の日程を決める(管理者画面で出すか決める) *@
-                    <section class="lobby-card mode-choice meetup">
+                    <section class="lobby-card mode-choice meetup" @onclick="() => meetupConfirmOpen = true">
+                        <div class="mode-art" aria-hidden="true"></div>
                         <h2>リアルで麻雀大会を主催する</h2>
                         <p>日程調整アプリ「あつまるくん」で、参加する人の都合のいい日を集めて、麻雀大会の日程を決めましょう。</p>
-                        <button class="primary big" @onclick="() => meetupConfirmOpen = true">日程調整アプリを開く</button>
+                        <button class="primary big"><span>日程調整</span><span>アプリを開く</span></button>
                     </section>
                 }
             </div>
@@ -877,6 +892,14 @@ else
                 {
                     @* 同じ部屋の 2 戦目からは、終局の画面のあとにスコアシートを出し、連戦するか退局するかはそこで選ぶ *@
                     <button class="primary" @onclick="() => scoreBookFor = g">📒 スコアシートへ</button>
+                    @* 押されなければ、局の結果の「次へ」と同じように 10 秒で自動で進む。順位表の演出が終わるまでは場所だけ取っておく(出したときに画面がずれないように) *@
+                    <div class="next-timer">
+                        @if (ReferenceEquals(sheetTimerFor, g) && sheetSecondsLeft > 0)
+                        {
+                            <div class="next-timer-text">あと <b>@sheetSecondsLeft</b> 秒で自動でスコアシートへ進みます</div>
+                            <div class="next-timer-track"><div class="next-timer-bar" style="animation-duration:@(NextAutoSeconds)s"></div></div>
+                        }
+                    </div>
                 }
                 else if (mode == GameMode.Battle)
                 {
@@ -1645,28 +1668,8 @@ else
         catch (Exception e) when (e is JSException or InvalidOperationException) { }
     }
 
-    /// <summary>
-    /// 合言葉の欄を閉じたあと・入れたあと: キーボードを閉じ、入力欄を押したときにブラウザが勝手に拡大した画面を元の倍率に戻す
-    /// (画面の設定 viewport に一瞬 maximum-scale=1 を足して戻す。入力欄の字は 16px 以上にして、そもそも拡大されにくくしている)。
-    /// </summary>
-    private async Task ResetZoomAsync()
-    {
-        try
-        {
-            await JS.InvokeVoidAsync("HTMLElement.prototype.blur.call", ownerKeyBox);
-        }
-        catch (Exception e) when (e is JSException or InvalidOperationException) { }
-        try
-        {
-            var meta = await JS.InvokeAsync<IJSObjectReference>("document.querySelector", "meta[name=viewport]");
-            string content = await JS.InvokeAsync<string>("Reflect.get", meta, "content");
-            if (content.Contains("maximum-scale", StringComparison.Ordinal)) return;
-            await JS.InvokeVoidAsync("Reflect.set", meta, "content", content + ", maximum-scale=1.0");
-            await Task.Delay(400);
-            await JS.InvokeVoidAsync("Reflect.set", meta, "content", content);
-        }
-        catch (JSException) { }
-    }
+    /// <summary>合言葉の欄を閉じたあと・入れたあと: キーボードを閉じ、ブラウザが勝手に拡大した画面を元の倍率に戻す(<see cref="ViewportZoom"/>)。</summary>
+    private Task ResetZoomAsync() => ViewportZoom.ResetAsync(JS, ownerKeyBox);
 
     private async Task CloseOwnerKeyAsync()
     {
@@ -2253,8 +2256,41 @@ else
     private bool quitConfirmOpen;   // 対戦の「退局する」の確認を出しているか
     private GameResult? scoreBookFor;   // スコアシートを出している終局の結果(次の対局が始まれば結果が変わるので、自然に閉じる)
 
+    private GameResult? sheetTimerFor;   // スコアシートへ自動で進む数えを始めた終局の結果(同じ結果で数え直さない)
+    private int sheetSecondsLeft;        // スコアシートへ自動で進むまでの残りの秒数(数えていないときは 0)
+
+    /// <summary>終局の順位表が出たら(同じ部屋の 2 戦目から)、スコアシートへ自動で進む数えを始める。</summary>
+    private void StartScoreSheetCountdown()
+    {
+        if (mode == GameMode.Battle && Play.RoundResult is null && !Play.IsRunning && Play.FinalResult is { } g
+            && Battle.ScoreBook.Count >= ScoreBook.ShowFromGames && !ReferenceEquals(sheetTimerFor, g))
+            _ = ScoreSheetCountdownAsync(g);
+    }
+
+    /// <summary>順位表の演出が終わってから数え、10 秒たっても「スコアシートへ」が押されなければ自動で開く(押した・次の対局が始まった・退局したらやめる)。</summary>
+    private async Task ScoreSheetCountdownAsync(GameResult g)
+    {
+        sheetTimerFor = g;
+        sheetSecondsLeft = 0;
+        await Task.Delay(FinalResultView.RevealMs(g.Ranking.Count));
+        for (int left = NextAutoSeconds; left > 0; left--)
+        {
+            if (!StillWaiting()) return;
+            sheetSecondsLeft = left;
+            await InvokeAsync(StateHasChanged);
+            await Task.Delay(1000);
+        }
+        if (!StillWaiting()) return;
+        sheetSecondsLeft = 0;
+        scoreBookFor = g;
+        await InvokeAsync(StateHasChanged);
+
+        bool StillWaiting() => ReferenceEquals(sheetTimerFor, g) && ReferenceEquals(Play.FinalResult, g) && !ReferenceEquals(scoreBookFor, g)
+            && Play.HasGame && !Battle.NextGameStarting;
+    }
+
     // ───── 配牌を見せるタイミング ─────
-    // 局の最初は「バトルスタート」、2 局目からは牌を積み直す演出(RoundIntro)が終わって 1 秒たってから手牌を出す
+    // 局の最初は「バトルスタート」を出して 1 秒後、2 局目からは牌を積み直す演出(RoundIntro)が終わって 1 秒たってから手牌を出す
 
     private DateTime hideHandsUntil;   // この時刻まで手牌(自分と他家)を出さない
     private int lastStartEffectId;     // 手牌を隠した「バトルスタート」の演出
@@ -2293,16 +2329,13 @@ else
         if (showing) HideHandsFor(RoundIntro.HandsHiddenMs);   // 演出が終わってから 1 秒置いて手牌を出す
     }
 
-    /// <summary>新しい「バトルスタート」が来たら、その演出の間は手牌を出さない。</summary>
+    /// <summary>新しい「バトルスタート」が来たら、1 秒のあいだ手牌・名札・真ん中の点数などを出さず、そのあと全部いっしょに出す(「バトルスタート」の絵は、そのあとも少し残る)。</summary>
     private void HideHandsForStartEffect()
     {
         if (Play.Effect is not { Name: "battle_start" } e || e.Id == lastStartEffectId) return;
         lastStartEffectId = e.Id;
-        if (e.IsFresh(DateTime.UtcNow)) HideHandsFor(StartEffectHideMs);
+        if (e.IsFresh(DateTime.UtcNow)) HideHandsFor(GameSession.StartEffectDefaultMs);
     }
-
-    /// <summary>「バトルスタート」の間、手牌を出さない時間(エンジンが配牌を待つ StartEffectMs と同じ)。</summary>
-    private const int StartEffectHideMs = 1800;
 
     // ───── 和了の勝利演出 ─────
 
@@ -2540,6 +2573,7 @@ else
         if (!Play.HasGame) quitConfirmOpen = false;   // 対局が終わったら退局の確認も閉じる(次の対局で出てこないように)
         HideHandsForStartEffect();
         CloseOverlaysOnResult();
+        StartScoreSheetCountdown();
         CheckHeart();
         PlayDiscardSoundIfNeeded();
         AutoPlayIfRequested();

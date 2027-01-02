@@ -20,8 +20,8 @@ public sealed class BattleTiming
     /// <summary>リーチ中の自動ツモ切りで、ツモ牌を見せておく時間。</summary>
     public int AutoDiscardDelayMs { get; init; } = 600;
 
-    /// <summary>「バトルスタート」を見せてから配牌するまでの時間。</summary>
-    public int StartEffectMs { get; init; } = 1800;
+    /// <summary>「バトルスタート」を出してから配牌するまでの時間(Mahjong.Web の GameSession.StartEffectDefaultMs と同じ)。</summary>
+    public int StartEffectMs { get; init; } = 1000;
 
     /// <summary>流局の演出を見せてから結果を出すまでの時間。</summary>
     public int ResultDelayMs { get; init; } = 1500;

@@ -59,4 +59,19 @@ public class ModeSelectTests
         Assert.Equal(url, GameModes.WithMode(BaseUri + "?modes=normal,battle&mode=normal&seed=5", null));
         Assert.Equal(BaseUri, GameModes.WithMode(BaseUri + "?mode=heroine", null));
     }
+
+    [Fact]
+    public void モード選択画面の札は対戦だけオンラインと出す()
+    {
+        Assert.Equal("1人用", GameModes.PlayerTag(GameMode.Normal));
+        Assert.Equal("1人用", GameModes.PlayerTag(GameMode.Heroine));
+        Assert.Equal("オンライン対戦", GameModes.PlayerTag(GameMode.Battle));
+    }
+
+    [Fact]
+    public void バトルスタートから牌を出すまでの時間は1人用と対戦で同じ1秒()
+    {
+        Assert.Equal(1000, GameSession.StartEffectDefaultMs);
+        Assert.Equal(GameSession.StartEffectDefaultMs, new Mahjong.Online.BattleTiming().StartEffectMs);
+    }
 }

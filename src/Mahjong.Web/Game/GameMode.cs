@@ -68,6 +68,9 @@ public static class GameModes
         _ => "CPU 3人と打つ、標準のリーチ麻雀。",
     };
 
+    /// <summary>モード選択画面で、モードの名前の横に付ける短い札(1 人用かオンラインか)。</summary>
+    public static string PlayerTag(GameMode mode) => mode == GameMode.Battle ? "オンライン対戦" : "1人用";
+
     /// <summary>牌画像のフォルダ(wwwroot/images/ からの相対パス)。</summary>
     public static string TileFolder(GameMode mode) => mode switch
     {
