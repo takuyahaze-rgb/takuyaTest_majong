@@ -17,11 +17,11 @@ public static class GameModes
 {
     /// <summary>
     /// モード選択画面のいちばん下の「リアルで麻雀大会を主催する」を出すかの URL の設定(meetup=1 で出す)。
-    /// 遊べるモードとは別に、管理者画面で付け外しする。押すと、日程調整 Web アプリ「あつまる」に移る。
+    /// 遊べるモードとは別に、管理者画面で付け外しする。押すと、日程調整 Web アプリ「あつまるくん」に移る。
     /// </summary>
     public const string MeetupKey = "meetup";
 
-    /// <summary>「リアルで麻雀大会を主催する」で移る、日程調整 Web アプリ「あつまる」の URL。</summary>
+    /// <summary>「リアルで麻雀大会を主催する」で移る、日程調整 Web アプリ「あつまるくん」の URL。</summary>
     public const string MeetupUrl = "https://atsumaru-curo.onrender.com/";
 
     /// <summary>URL の meetup= の値から、「リアルで麻雀大会を主催する」を出すかを決める(1 なら出す)。</summary>

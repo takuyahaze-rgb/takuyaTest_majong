@@ -57,11 +57,11 @@
                     <span class="desc">@GameModes.Description(m)</span>
                 </button>
             }
-            @* モードではないが、モード選択画面のいちばん下に出すかを選ぶ(押すと日程調整 Web アプリ「あつまる」に移る) *@
+            @* モードではないが、モード選択画面のいちばん下に出すかを選ぶ(押すと日程調整 Web アプリ「あつまるくん」に移る) *@
             <button class="mode-option meetup @(meetup ? "on" : "")" @onclick="() => meetup = !meetup">
                 <span class="check">@(meetup ? "☑" : "☐")</span>
                 <span class="name">リアルで麻雀大会を主催する</span>
-                <span class="desc">モード選択画面のいちばん下に出すボタン。押すと、移る前に「しばらく誰も使っていないと、サーバーの起動に時間がかかります」と知らせ、「OK」で日程調整 Web アプリ「あつまる」(@GameModes.MeetupUrl)に移る。チェックすると、遊べるモードが 1 つでもモード選択画面を出す。</span>
+                <span class="desc">モード選択画面のいちばん下に出すボタン。押すと、移る前に「しばらく誰も使っていないと、サーバーの起動に時間がかかります」と知らせ、「OK」で日程調整 Web アプリ「あつまるくん」(@GameModes.MeetupUrl)に移る。チェックすると、遊べるモードが 1 つでもモード選択画面を出す。</span>
             </button>
         </div>
     </section>

@@ -73,7 +73,7 @@
                         <div class="link-voice">
                             <span>モード選択画面</span>
                             <button class="toggle small @(ShareLinks.MeetupOf(l) ? "on" : "")" disabled="@(busy || !Repo.HasToken)"
-                                    title="モード選択画面のいちばん下に「リアルで麻雀大会を主催する」(日程調整 Web アプリ「あつまる」へ)を出すか"
+                                    title="モード選択画面のいちばん下に「リアルで麻雀大会を主催する」(日程調整 Web アプリ「あつまるくん」へ)を出すか"
                                     @onclick="() => SetMeetupAsync(l, !ShareLinks.MeetupOf(l))">@(ShareLinks.MeetupOf(l) ? "☑" : "☐") リアルで麻雀大会を主催する</button>
                         </div>
                         <div class="link-voice">

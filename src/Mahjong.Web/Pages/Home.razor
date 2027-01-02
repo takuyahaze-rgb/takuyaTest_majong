@@ -48,10 +48,10 @@
                 }
                 @if (meetupOn)
                 {
-                    @* いちばん下(4 つ目): 日程調整 Web アプリ「あつまる」で、リアルの麻雀大会の日程を決める(管理者画面で出すか決める) *@
+                    @* いちばん下(4 つ目): 日程調整 Web アプリ「あつまるくん」で、リアルの麻雀大会の日程を決める(管理者画面で出すか決める) *@
                     <section class="lobby-card mode-choice meetup">
                         <h2>リアルで麻雀大会を主催する</h2>
-                        <p>日程調整アプリ「あつまる」で、参加する人の都合のいい日を集めて、麻雀大会の日程を決めましょう。</p>
+                        <p>日程調整アプリ「あつまるくん」で、参加する人の都合のいい日を集めて、麻雀大会の日程を決めましょう。</p>
                         <button class="primary big" @onclick="() => meetupConfirmOpen = true">日程調整アプリを開く</button>
                     </section>
                 }
@@ -63,7 +63,7 @@
             <div class="overlay meetup-confirm">
                 <div class="dialog">
                     <h2>日程調整アプリを開きます</h2>
-                    <p>日程調整 Web アプリ「あつまる」は、しばらくの間だれも使っていないと、サーバーの起動に時間がかかります(1 分ほどかかることがあります)。</p>
+                    <p>日程調整 Web アプリ「あつまるくん」は、しばらくの間だれも使っていないと、サーバーの起動に時間がかかります(1 分ほどかかることがあります)。</p>
                     <p>画面が出るまで、閉じずにそのままお待ちください。</p>
                     <button class="primary" @onclick="OpenMeetup">OK</button>
                     <button @onclick="() => meetupConfirmOpen = false">キャンセル</button>
@@ -1756,12 +1756,12 @@ else
     }
 
     private bool meetupOn;            // モード選択画面に「リアルで麻雀大会を主催する」を出すか
-    private bool meetupConfirmOpen;   // 「あつまる」に移る前の知らせを出しているか
+    private bool meetupConfirmOpen;   // 「あつまるくん」に移る前の知らせを出しているか
 
     /// <summary>モード選択画面があるか(遊べるモードが 2 つ以上か、「リアルで麻雀大会を主催する」を出すとき)。</summary>
     private bool HasModeSelect => allowedModes.Count > 1 || meetupOn;
 
-    /// <summary>知らせで「OK」を押した。日程調整 Web アプリ「あつまる」に移る(このページから離れる)。</summary>
+    /// <summary>知らせで「OK」を押した。日程調整 Web アプリ「あつまるくん」に移る(このページから離れる)。</summary>
     private void OpenMeetup()
     {
         meetupConfirmOpen = false;
